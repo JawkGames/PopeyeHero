@@ -160,6 +160,8 @@ export class Run {
     this.nextXp = 5 * XP_COST_MULTIPLIER;
     this.result = null;
     this.offers = null;
+    this.adBuff = { xp: 0, dmg: 0, rate: 0, magnet: 0, guard: 0 }; // ödüllü reklam güçleri (sn)
+    this.revived = false;
     this.skillReady = 0;
     this.boss = null;
     this.ranks = Object.fromEntries(upgrades.map((u) => [u.id, 0]));
@@ -198,7 +200,7 @@ export class Run {
   damage() {
     const r = this.ranks;
     return (
-      (1 + this.stats.damage * 0.08) * (1 + r.punch * 0.25 + r.focus * 0.15) * (this.player.power > 0 ? 1.45 : 1) * this.active.damage() * 16
+      (1 + this.stats.damage * 0.08) * (1 + r.punch * 0.25 + r.focus * 0.15) * (this.player.power > 0 ? 1.45 : 1) * this.active.damage() * (this.adBuff.dmg > 0 ? 2 : 1) * 16
     );
   }
 
@@ -209,6 +211,11 @@ export class Run {
     this.xp -= this.nextXp;
     this.nextXp += XP_COST_MULTIPLIER * (3 + Math.floor(this.level / 6));
     this.level++;
+    this.rollOffers();
+  }
+  rollOffers() {
+    const p = this.player,
+      st = this.stats;
     const pool = upgrades.filter((u) => {
       if (this.ranks[u.id] >= u.cap) return false;
       if(u.activeId&&!this.active.equipped(u.activeId))return false;
@@ -254,6 +261,43 @@ export class Run {
     if (u.id === 'gem') for (const d of this.drops) if (d.kind === 'gem') d.pull = true;
     this.player.invul = Math.max(this.player.invul, 0.48);
     return true;
+  }
+  // Ödüllü reklam ödülleri
+  chooseAll() {
+    const list = this.offers;
+    if (!list || this.result) return false;
+    for (let i = 0; i < list.length; i++) { this.offers = list; this.choose(i); }
+    return true;
+  }
+  reroll() {
+    if (!this.offers || this.result) return false;
+    this.offers = null;
+    this.rollOffers();
+    return !!this.offers;
+  }
+  extraCard() {
+    if (this.offers || this.result) return false;
+    this.level++;
+    this.rollOffers();
+    return !!this.offers;
+  }
+  adBomb() {
+    const p = this.player;
+    for (const e of this.enemies) {
+      if (e.boss) e.hp = Math.max(1, e.hp - e.maxHp * 0.1);
+      else e.hp = 0;
+    }
+    this.emit('splash', p.x, p.z, 6);
+    this.reap();
+  }
+  revive() {
+    const p = this.player;
+    this.result = null;
+    this.revived = true;
+    p.hp = Math.round(p.maxHp * 0.6);
+    p.invul = 1;
+    this.adBuff.guard = Math.max(this.adBuff.guard, 4);
+    this.emit('heal', p.x, p.z, p.hp);
   }
 
   spawnEnemy(index, x, z, boss = false, baby = false) {
@@ -459,7 +503,7 @@ export class Run {
       this.fireVolley(target);
       for (let i = 1; i <= r.burstfire; i++) this.pendingVolleys.push(this.time + i * 0.105);
       this.pendingVolleys.sort((a,b) => a-b);
-      this.attack = Math.max(this.weapon===7?.065:.12, w.period / (1 + this.stats.rate * 0.04) / (1 + r.haste * 0.22 + r.evolve * 0.16) / (p.power > 0 ? 1.55 : 1) / this.active.rate());
+      this.attack = Math.max(this.weapon===7?.065:.12, w.period / (1 + this.stats.rate * 0.04) / (1 + r.haste * 0.22 + r.evolve * 0.16) / (p.power > 0 ? 1.55 : 1) / this.active.rate() / (this.adBuff.rate > 0 ? 2 : 1));
     }
     if (r.nova && !this.clock.nova) {
       this.clock.nova = 6.4 - r.nova * 0.75;
@@ -506,7 +550,7 @@ export class Run {
   }
   hurt(base) {
     const p = this.player;
-    if (p.invul > 0 || p.hp <= 0 || this.active.protected()) return;
+    if (p.invul > 0 || p.hp <= 0 || this.adBuff.guard > 0 || this.active.protected()) return;
     if (p.guard) {
       p.guard = false;
       p.invul = 0.85;
@@ -1035,7 +1079,7 @@ export class Run {
     this.drops = this.drops.filter((d) => {
       d.age += dt;
       const r = distance(d, p);
-      if (r < radius || d.age > 21 || this.drops.length > MAX_DROPS) d.pull = true;
+      if (r < radius || this.adBuff.magnet > 0 || d.age > 21 || this.drops.length > MAX_DROPS) d.pull = true;
       if (!d.pull) return true;
       if (r > 0.52) {
         const f = Math.min(1, (dt * (11 + Math.min(12, r))) / r);
@@ -1046,7 +1090,7 @@ export class Run {
       if (d.kind === 'heart') this.heal(d.value);
       if (d.kind === 'spinach') this.active.spinachPickup(d.value);
       if (d.kind === 'coin') this.gold += d.value;
-      if (d.kind === 'gem') this.xp = Math.round((this.xp + d.value * GEM_XP_MULTIPLIER * (1 + 0.5 * this.ranks.gem))*1000)/1000;
+      if (d.kind === 'gem') this.xp = Math.round((this.xp + d.value * GEM_XP_MULTIPLIER * (1 + 0.5 * this.ranks.gem) * (this.adBuff.xp > 0 ? 2 : 1))*1000)/1000;
       this.emit('pickup', d.x, d.z, d.kind);
       return false;
     });
@@ -1071,6 +1115,7 @@ export class Run {
       this.time += dt;
       decay(p, ['flash', 'invul', 'power', 'firing', 'firingLeft', 'firingRight'], dt);
       decay(this.clock, ['mine', 'wave', 'guard', 'fish', 'storm', 'nova', 'siphon'], dt);
+      decay(this.adBuff, ['xp', 'dmg', 'rate', 'magnet', 'guard'], dt);
       this.attack = Math.max(0, this.attack - dt);
       if (r.guard && !this.clock.guard) p.guard = true;
       const motion=!!this.active.motion;

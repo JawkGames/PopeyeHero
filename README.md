@@ -4,6 +4,15 @@
 
 Türkçe, dikey, tek oyunculu 3B aksiyon oyunu. Popeye ile 6 denizde 30 adayı keşfet. Her adada 5 bölüm var. Üç süreli dalgayı atlatıp kaptanı yenerek bir sonraki bölümü aç.
 
+## v1.5.0 — Çoklu reklam sistemi (AdMob)
+
+- Tek ortak sistem `www/js/ads.js`: kimlikler `AD_CONFIG`, teklifler tek tablolarda (`FIELD_OFFERS`, `DRAFT_OFFERS`, `RESULT_OFFERS`, `REVIVE_OFFER`). Yeni teklif = yeni satır. Ödüller yalnız reklam sonunda ödül olayı gelince verilir; tüm teklifler isteğe bağlıdır.
+- Oyun sırasında sağdan/soldan kayan dokunulabilir teklifler (ilk 20 sn yok, 24–38 sn arayla, 9 sn kalır, aynı teklif 60 sn tekrar etmez, can %35 altında can teklifi öne çıkar): Tam Can, 2 Kat XP (60 sn), 2 Kat Hasar (45 sn), Seri Ateş (30 sn), Süper Mıknatıs (60 sn), Ispanak Kalkanı (15 sn), Ispanak Bombası, Altın Kesesi (40 + bölüm×6), Ekstra Güç kartı, Kaptan Paketi (2 reklam, dört güç birden 45 sn).
+- Güç seçiminde: Kartları yenile (bölümde 3 kez), Üçünü de al (bölümde 1 kez).
+- Yenilince: kaldığın yerden devam (can %60, 4 sn koruma, bölüm başına 1). Bölüm sonunda: altını 2 kat (1 reklam) veya toplu ödül 5 kat (3 reklam).
+- Geçiş reklamı bölüm sonu ekranından çıkarken: ilk 3 bölümde yok, sonra en az 60 sn arayla ve ödüllü reklamdan 45 sn sonra.
+- Android: `mobile/ads/.../AdBridge.java` (Google Mobile Ads + UMP izin penceresi, ödüllü geçiş + geçiş, hata olursa 30 sn → 5 dk tekrar), `window.HeroAds`. AdMob'lu derleme Gradle ile: `mobile/gradle` (R8 + kaynak küçültme, yerel semboller FULL). `mobile/build.sh` reklamsız offline derleme olarak kalır. Tarayıcıda reklam yok, teklifler test için hemen ödül verir.
+
 ## v1.4.0 — Tersane Marketi ve aktif yetenekler
 
 - 20 ortak aktif yetenek: atılış, takla, ıspanak, sprint, görünmezlik, kalkan, dokunulmazlık, öfke, dalga, kasırga, can, donma, yıldırım, alev izi, zehir bulutu, sahte denizci, mayın, kaya, mıknatıs ve zaman yavaşlatma.

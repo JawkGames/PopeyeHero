@@ -1,0 +1,62 @@
+// Popeye Hero Android (AdMob'lu) derlemesi: Google Play AAB + test APK.
+// Kaynaklar ortak: mobile/ (manifest, Java, res) ve www/ (oyun). Offline reklamsız derleme: mobile/build.sh
+plugins { id 'com.android.application' }
+
+def mobileDir = file('../..')
+def wwwDir = file('../../../www')
+def manifestSrc = new File(mobileDir, 'AndroidManifest.xml').text
+// AGP 8: paket adı namespace'ten gelir; manifestteki package / uses-sdk çıkarılır.
+def manifestOut = new File(buildDir, 'gen/AndroidManifest.xml')
+manifestOut.parentFile.mkdirs()
+manifestOut.text = manifestSrc.replaceFirst(/\s+package="[^"]*"/, '').replaceFirst(/\s*<uses-sdk[^>]*\/>/, '')
+def appVersion = (manifestSrc =~ /versionName="([^"]+)"/)[0][1]
+def appCode = ((manifestSrc =~ /versionCode="(\d+)"/)[0][1]) as int
+
+android {
+    namespace 'com.jawk.popeyehero'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'com.jawk.popeyehero'
+        minSdk 26
+        targetSdk 35
+        versionCode appCode
+        versionName appVersion
+        ndk { debugSymbolLevel 'FULL' }
+    }
+    sourceSets {
+        main {
+            manifest.srcFile manifestOut
+            java.srcDirs = [new File(mobileDir, 'src'), new File(mobileDir, 'ads')]
+            res.srcDirs = [new File(mobileDir, 'res'), file('res')]
+            assets.srcDirs = [wwwDir]
+        }
+    }
+    signingConfigs {
+        release {
+            if (System.getenv('RELEASE_STORE')) {
+                storeFile file(System.getenv('RELEASE_STORE'))
+                storePassword System.getenv('RELEASE_STORE_PASSWORD')
+                keyAlias System.getenv('RELEASE_ALIAS')
+                keyPassword System.getenv('RELEASE_KEY_PASSWORD')
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            if (System.getenv('RELEASE_STORE')) signingConfig signingConfigs.release
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    androidResources { noCompress 'ogg', 'glb' }
+}
+
+dependencies {
+    implementation 'com.google.android.gms:play-services-ads:24.5.0'
+    implementation 'com.google.android.ump:user-messaging-platform:3.2.0'
+}

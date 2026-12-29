@@ -1210,3 +1210,42 @@ h2 {
 .legacyWeapons .art{width:1.6rem;height:1.6rem}
 @media(max-width:370px){.skillShop{gap:.28rem;padding-left:.19rem;padding-right:.19rem}.skillCard{min-height:4.8rem}.skillCard .art{width:2.1rem;height:2.1rem}.skillDetail{padding:.25rem}.skillDetail p{font-size:.70rem}}
 @media(min-width:720px) and (orientation:landscape){.skillShop{grid-template-columns:1.5fr 1fr;max-width:48rem}.skillGrid{grid-template-columns:repeat(4,minmax(0,1fr))}.skillSide{display:grid;grid-template-columns:1fr 1fr;align-items:start}.layoutTitle,.layoutHint{grid-column:1/-1}.skillDetail{grid-column:2;grid-row:2}#skillEditor{grid-column:1;grid-row:2}}
+
+/* Reklam teklifleri (js/ads.js) */
+.adBubble {
+  position: absolute;
+  top: 34%;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  max-width: 11.5rem;
+  padding: 0.35rem 0.7rem 0.55rem 0.4rem;
+  border: 0.14rem solid var(--ink);
+  background: linear-gradient(#ffe46b, var(--sun));
+  color: var(--ink);
+  font-size: 0.9rem;
+  text-align: left;
+  box-shadow: 0 0.2rem #0005;
+  animation: adIn 0.35s ease-out, adPulse 1.2s 0.35s ease-in-out infinite;
+  overflow: hidden;
+}
+.adBubble.left { left: 0; border-left: 0; border-radius: 0 1.2rem 1.2rem 0; --from: -110%; }
+.adBubble.right { right: 0; border-right: 0; border-radius: 1.2rem 0 0 1.2rem; --from: 110%; flex-direction: row-reverse; text-align: right; }
+.adBubble .art { width: 2.4rem; height: 2.4rem; flex: none; }
+.adBubble small { display: block; font-size: 0.68rem; opacity: 0.8; }
+.adBubble::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 0.28rem;
+  width: var(--t, 100%);
+  background: var(--navy);
+}
+@keyframes adIn { from { transform: translateX(var(--from)); } }
+@keyframes adPulse { 50% { transform: scale(1.05); } }
+.adRow { flex-wrap: wrap; justify-content: center; gap: 0.4rem; }
+.adSteps { display: flex; justify-content: center; gap: 0.4rem; margin: 0.3rem 0; }
+.adSteps i { width: 1.6rem; height: 0.55rem; border-radius: 0.3rem; background: #0003; border: 0.1rem solid var(--ink); }
+.adSteps i.on { background: #5bd52d; }

@@ -104,9 +104,20 @@ public final class MainActivity extends Activity {
         options.setTextZoom(100);
         game.setWebChromeClient(new WebChromeClient());
         game.setWebViewClient(new OfflineClient());
+        attachAds();
         setContentView(game);
         immersive();
         game.loadUrl(START);
+    }
+
+    // AdMob köprüsü (AdBridge) yalnız Gradle derlemesinde vardır; offline build.sh'de oyun reklamsız açılır.
+    private void attachAds() {
+        try {
+            Object bridge = Class.forName("com.jawk.popeyehero.AdBridge")
+                .getConstructor(Activity.class, WebView.class).newInstance(this, game);
+            game.addJavascriptInterface(bridge, "HeroAds");
+        } catch (Throwable ignored) {
+        }
     }
 
     @SuppressWarnings("deprecation")

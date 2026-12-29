@@ -9,6 +9,7 @@ import { creatures } from './creatures.js';
 import { Run, weapons, upgrades, bossForStage } from './combat.js';
 import { bossProfile, bossCycle, cycleName } from './bosses.js';
 import * as audio from './audio.js';
+import { initAds, adsNative, rewardReady, rewardAd, interstitialAd, pickFieldOffer, FIELD, DRAFT_OFFERS, RESULT_OFFERS, REVIVE_OFFER } from './ads.js';
 
 const $ = (s) => document.querySelector(s),
   ui = $('#ui'),
@@ -212,7 +213,7 @@ function goHome() {
       btn('shop', img('harbor-market') + 'Tersane') +
       btn('book', img('book') + 'Günlük') +
       btn('tasks', img('chest') + 'Görevler', goals().some((g) => g.ready) ? 'notice' : '') +
-      '</nav><small class="build-label">v1.4.0</small>',
+      '</nav><small class="build-label">v1.5.0</small>',
     'home',
   );
 }
@@ -598,6 +599,10 @@ function launch() {
     }
     if (type === 'skill') save.skills++;
   }, save.classId, activeSetup(save,previewUnlock.active));
+  run.adUses = {};
+  res = null;
+  adFlow = null;
+  field = { offer: null, left: 0, next: FIELD.firstDelay, side: 0, recent: {}, shown: -1e9, pct: -1 };
   if (save.tutorial) {
     for (let i = 0; i < 3; i++) {
       let a = [-0.73, 1.19, 3.29][i];
@@ -705,6 +710,13 @@ function offers() {
           ),
         )
         .join('') +
+      (rewardReady()
+        ? '<div class="row adRow">' +
+          DRAFT_OFFERS.map((o, i) =>
+            (run.adUses[o.id] || 0) < o.limit ? btn('draftAd:' + i, img(o.icon) + (adsNative() ? '' : 'TEST · ') + o.name, 'small yellow') : '',
+          ).join('') +
+          '</div>'
+        : '') +
       '<small>Bu güçler bölüm sonuna kadar sende.</small>',
     'choices',
   );
@@ -728,10 +740,70 @@ function pause() {
         btn('quit', 'Limana dön', 'option red'),
     );
 }
-function finish() {
+// ---- Reklam teklifleri: tek ortak akış (ads.js tabloları) ----
+let adFlow = null, res = null, field = null;
+function adOffer(o, opt = {}) {
+  adFlow = { o, done: 0, busy: false, give: opt.give, cancel: opt.cancel };
+  adModal();
+}
+function adModal() {
+  const f = adFlow, o = f.o, off = f.busy ? 'disabled' : '';
+  modal(
+    'adOffer',
+    '<h2>' + o.name + '</h2>' + img(o.icon, 'giant') + '<p>' + (o.desc ? o.desc(run) : '') + '</p>' +
+      (o.ads > 1
+        ? '<div class="adSteps">' + Array.from({ length: o.ads }, (_, i) => '<i class="' + (i < f.done ? 'on' : '') + '"></i>').join('') +
+          '</div><small>' + f.done + ' / ' + o.ads + ' reklam izlendi</small>'
+        : '') +
+      btn('adWatch', img('chest') + (adsNative() ? '' : 'TEST · ') + 'Kısa reklam izle', 'action go', off) +
+      btn('adSkip', 'Vazgeç', 'option', off),
+    'adPanel',
+  );
+}
+function fieldTick(dt) {
+  const f = field;
+  if (f.offer) {
+    f.left -= dt;
+    const el = $('#adBubble');
+    if (!el || f.left <= 0) {
+      el?.remove();
+      f.offer = null;
+      f.next = run.time + FIELD.gap[0] + Math.random() * (FIELD.gap[1] - FIELD.gap[0]);
+      return;
+    }
+    const pct = Math.ceil((100 * f.left) / FIELD.life);
+    if (pct !== f.pct) el.style.setProperty('--t', (f.pct = pct) + '%');
+    return;
+  }
+  if (run.time < FIELD.firstDelay) return;
+  const low = run.player.hp < run.player.maxHp * 0.35 && run.time - f.shown >= FIELD.lowHpGap;
+  if (run.time < f.next && !low) return;
+  if (!rewardReady()) { f.next = run.time + 5; return; }
+  const o = pickFieldOffer(run, f.recent);
+  if (!o) { f.next = run.time + 8; return; }
+  f.offer = o; f.left = FIELD.life; f.recent[o.id] = f.shown = run.time; f.side ^= 1; f.pct = -1;
+  ui.querySelector('.battle')?.insertAdjacentHTML(
+    'beforeend',
+    '<button id="adBubble" class="adBubble ' + (f.side ? 'right' : 'left') + '" data-cmd="fieldOffer">' + img(o.icon) +
+      '<span><small>' + (adsNative() ? '' : 'TEST · ') + 'Reklam izle</small>' + o.name + '</span></button>',
+  );
+}
+function finish(skipRevive) {
+  if (!res && run.result === 'lose' && !run.revived && !skipRevive && rewardReady()) {
+    adOffer(REVIVE_OFFER, {
+      give: () => { run.revive(); audio.fx('level'); last = performance.now(); },
+      cancel: () => finish(true),
+    });
+    return;
+  }
+  if (!res) commitResult();
+  showResult();
+}
+function commitResult() {
   const win = run.result === 'win',
     hp = run.player.hp / run.player.maxHp,
     n = 1 + (hp >= 0.4) + (hp >= 0.75);
+  res = { win, hp, n, gold: run.gold, mult: 1 };
   if (win) {
     save.cleared = Math.max(stage, save.cleared);
     save.stars[stage] = Math.max(n, save.stars[stage] || 0);
@@ -741,6 +813,9 @@ function finish() {
   save.coins += run.gold;
   store();
   audio.music(false);
+}
+function showResult() {
+  const { win, hp, n } = res;
   modal(
     'result',
     '<h1>' +
@@ -753,7 +828,7 @@ function finish() {
       stage +
       '</h3><div class="row">' +
       pill('skull', run.kills) +
-      pill('coin', '+' + run.gold) +
+      pill('coin', '+' + res.gold * res.mult) +
       '</div>' +
       '<p>' +
       (win
@@ -764,14 +839,72 @@ function finish() {
             : 'Kalan can %' + Math.ceil(hp * 100) + ' · Seviye ' + run.level
         : 'Kristalleri topla ve kırmızı alanlardan uzak dur.') +
       '</p>' +
-      btn(win && stage < 150 ? 'next' : 'start', win && stage < 150 ? 'Sonraki bölüm' : 'Tekrar oyna', 'action go') +
+      (res.mult === 1 && res.gold > 0 && rewardReady()
+        ? RESULT_OFFERS.map((o, i) => btn('resultAd:' + i, img(o.icon) + (adsNative() ? '' : 'TEST · ') + o.name + (o.ads > 1 ? ' · ' + o.ads + ' reklam' : ''), 'action yellow')).join('')
+        : '') +
+      btn(win && stage < 150 ? 'leave:next' : 'leave:start', win && stage < 150 ? 'Sonraki bölüm' : 'Tekrar oyna', 'action go') +
       '<div class="row">' +
-      btn('home', 'Ana ekran', 'small') +
-      btn('mapBack', 'Harita', 'small yellow') +
+      btn('leave:home', 'Ana ekran', 'small') +
+      btn('leave:mapBack', 'Harita', 'small yellow') +
       '</div>',
   );
 }
 Object.assign(actions, {
+  fieldOffer: () => {
+    const o = field?.offer;
+    if (!o || page !== 'play' || panel || run.result) return;
+    $('#adBubble')?.remove();
+    field.offer = null;
+    field.next = run.time + FIELD.gap[0];
+    adOffer(o, { give: () => { o.give(run); toast(o.name + ' alındı!'); audio.fx('level'); } });
+  },
+  draftAd: (i) => {
+    const o = DRAFT_OFFERS[i];
+    if (!o || panel !== 'draft' || !run.offers || (run.adUses[o.id] || 0) >= o.limit) return;
+    adOffer(o, { give: () => { run.adUses[o.id] = (run.adUses[o.id] || 0) + 1; o.give(run); audio.fx('level'); } });
+  },
+  resultAd: (i) => {
+    const o = RESULT_OFFERS[i];
+    if (!o || panel !== 'result' || !res || res.mult !== 1) return;
+    adOffer(
+      { ...o, desc: () => 'Bu bölümde kazandığın ' + res.gold + ' altın ' + o.mult + ' kat olur (+' + res.gold * (o.mult - 1) + ').' },
+      { give: () => { save.coins += res.gold * (o.mult - 1); res.mult = o.mult; store(); audio.fx('level'); showResult(); }, cancel: showResult },
+    );
+  },
+  adWatch: async () => {
+    const f = adFlow;
+    if (!f || f.busy || panel !== 'adOffer') return;
+    f.busy = true;
+    adModal();
+    audio.suspend(true);
+    let ok = false;
+    try { ok = await rewardAd(); } catch (e) {}
+    audio.suspend(pausedApp);
+    if (adFlow !== f) return;
+    f.busy = false;
+    if (!ok) { toast('Reklam tamamlanmadı, ödül verilmedi.'); adModal(); return; }
+    if (++f.done < f.o.ads) { adModal(); return; }
+    adFlow = null;
+    close();
+    f.give?.();
+    store();
+  },
+  adSkip: () => {
+    const f = adFlow;
+    if (!f || f.busy) return;
+    adFlow = null;
+    close();
+    f.cancel?.();
+  },
+  // Bölüm sonu: ilk 3 bölümde geçiş reklamı yok, sonra en az 60 sn arayla
+  leave: (name) => {
+    if (panel !== 'result' || !actions[name]) return;
+    const go = () => { close(); actions[name](); };
+    if (!adsNative()) { go(); return; }
+    modal('adWait', '<h2>Bir saniye…</h2>');
+    audio.suspend(true);
+    interstitialAd(stage).catch(() => false).finally(() => { audio.suspend(pausedApp); go(); });
+  },
   home: goHome,
   regions,
   region: (k) => map(k * 5 + Math.floor(Math.min(24, Math.max(0, next() - k * 25 - 1)) / 5)),
@@ -937,6 +1070,8 @@ Object.assign(actions, {
 
 });
 function back() {
+  if (panel === 'adOffer') { actions.adSkip(); return; }
+  if (panel === 'adWait') return;
   if(panel==='testSkillReward'){actions.skillAdCancel();return;}
   if(panel==='replaceSkill'){actions.replaceCancel();return;}
   if(panel==='testReward'){actions.rewardCancel();return;}
@@ -1102,6 +1237,7 @@ function frame(now) {
       updateHud();
       gameTime = 0;
     }
+    if (!run.result && !run.offers) fieldTick(dt);
     world.tick(dt, run);
     if (run.result) finish();
     else if (run.offers) offers();
@@ -1111,6 +1247,7 @@ async function start() {
   await world.init();
   world.resize([1, 1.65, 3][save.quality]);
   audio.mute(save.sound);
+  initAds();
   bind();
   goHome();
   requestAnimationFrame(frame);
