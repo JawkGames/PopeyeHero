@@ -4,6 +4,10 @@
 
 Türkçe, dikey, tek oyunculu 3B aksiyon oyunu. Popeye ile 6 denizde 30 adayı keşfet. Her adada 5 bölüm var. Üç süreli dalgayı atlatıp kaptanı yenerek bir sonraki bölümü aç.
 
+## v1.3.1 — Tarayıcı test erişimi
+
+Geliştirici önizlemesinde L tuşu ardından 559255 girildiğinde tüm kostümler, klasik renkler ve silahlar oturum boyunca denenebilir. Bu test erişimi altın veya mağaza satın alımı oluşturmaz; yerel Android/iOS uygulamasında etkin değildir.
+
 ## v1.3.0 — 25 Kaptan
 
 Her bölüm ayrı bir kaptanla sona erer. 25 farklı kaptan tamamlandıktan sonra döngü baştan başlar; altı dünyada her yeni döngüde çevre ve kaptan paleti değişir, canı/hızı ve saldırı temposu artar. 15 yeni 3B kaptanın ayrı modeli ve saldırı dizisi vardır (toplam 75 yaratık, 25 kaptan). Kaptan günlüğü tümünü gösterir. Önceki üç kat XP eşiği korunurken kristal başına XP 0,25'ten 0,50'ye yükseltildi (elit 1,50). O tuşu tarayıcı tam ekranını açar veya kapatır.

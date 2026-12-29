@@ -1,5 +1,6 @@
 import { outfits } from './hero.js';
 import { classes, classById, hydrateClasses, unlockClass, finishReward } from './classes.js';
+import { createPreviewUnlock } from './preview-unlock.js';
 import { World } from './world.js';
 import { islands } from './islands.js';
 import { creatures } from './creatures.js';
@@ -60,6 +61,10 @@ const save = {
   ...read(),
 };
 hydrateClasses(save);
+const previewUnlock=createPreviewUnlock({hostname:location.hostname,native:!!window.Capacitor?.isNativePlatform?.(),storage:sessionStorage});
+const hasClass=id=>previewUnlock.active||save.classOwned.includes(id);
+const hasWeapon=i=>previewUnlock.active||save.owned.includes(i);
+const hasColor=i=>previewUnlock.active||outfits[i][1]<=sumStars();
 const equippedWeapon=()=>classById(save.classId).weapon??save.weapon;
 const setHero=()=>{world.hero.userData.costume(classById(save.classId).style,save.outfit);world.previewWeapon=null;};
 function read() {
@@ -71,7 +76,12 @@ function read() {
 }
 function store() {
   try {
-    localStorage.setItem(key, JSON.stringify(save));
+    // Test choices do not become owned products or leak into a real save.
+    const persisted=previewUnlock.active?{...save,
+      classId:save.classOwned.includes(save.classId)?save.classId:'sailor',
+      weapon:save.owned.includes(save.weapon)?save.weapon:0,
+      outfit:outfits[save.outfit]?.[1]<=sumStars()?save.outfit:0}:save;
+    localStorage.setItem(key, JSON.stringify(persisted));
   } catch {
     toast('Cihazda kayıt alanı açılamadı.');
   }
@@ -198,7 +208,7 @@ function goHome() {
       btn('shop', img('cannon') + 'Tersane') +
       btn('book', img('book') + 'Günlük') +
       btn('tasks', img('chest') + 'Görevler', goals().some((g) => g.ready) ? 'notice' : '') +
-      '</nav><small class="build-label">v1.3.0</small>',
+      '</nav><small class="build-label">v1.3.1</small>',
     'home',
   );
 }
@@ -326,7 +336,7 @@ let fitting = 0, oldFitting=0, adPending=false;
 const testAds=location.protocol!=='file:' && location.hostname!=='appassets.androidplatform.net' && new URLSearchParams(location.search).get('testads')==='1';
 function wardrobe(i=classes.findIndex(c=>c.id===save.classId)){
   fitting=(i+classes.length)%classes.length;
-  const c=classes[fitting],owned=save.classOwned.includes(c.id),w=weapons[c.weapon??save.weapon];
+  const c=classes[fitting],owned=hasClass(c.id),w=weapons[c.weapon??save.weapon];
   if(page!=='wardrobe')playfield('home',isle);
   world.hero.userData.costume(c.style,save.outfit);
   world.previewWeapon=c.weapon??save.weapon;
@@ -336,7 +346,7 @@ function wardrobe(i=classes.findIndex(c=>c.id===save.classId)){
   display('wardrobe',header('Kaptan Koleksiyonu','backShop')+
     '<div class="col className"><h1>'+c.name+'</h1><div class="pill">'+c.title+' · '+(fitting+1)+'/'+classes.length+'</div></div>'+
     '<div class="mapNav">'+btn('suit:-1','‹','circle yellow')+btn('suit:1','›','circle yellow')+'</div>'+
-    '<div class="classCloset col"><div class="classRail">'+classes.map((q,j)=>btn('try:'+j,img('class-'+q.id)+(save.classOwned.includes(q.id)?'': '<span>'+img('lock')+'</span>'),'classTile '+(j===fitting?'chosen':''),'aria-label="'+q.name+'"')).join('')+'</div>'+
+    '<div class="classCloset col"><div class="classRail">'+classes.map((q,j)=>btn('try:'+j,img('class-'+q.id)+(hasClass(q.id)?'': '<span>'+img('lock')+'</span>'),'classTile '+(j===fitting?'chosen':''),'aria-label="'+q.name+'"')).join('')+'</div>'+
     '<div class="classInfo"><div>'+img(w.icon)+'<div><h3>'+w.name+'</h3><small>'+w.desc+'</small></div></div><p>'+c.trait+'</p>'+
     (c.mode==='ads'&&!owned?'<small>'+(testAds?'Yalnız tarayıcı test reklamı.':'Gerçek reklam mobil bağlantı hazır olduğunda açılır.')+'</small>':'')+
     (c.premiumSku?'<small>Gerçek para seçeneği daha sonra etkinleştirilecek.</small>':'')+'</div>'+unlock+
@@ -346,7 +356,7 @@ function wardrobe(i=classes.findIndex(c=>c.id===save.classId)){
 function colors(i=save.outfit) {
   oldFitting=(i+outfits.length)%outfits.length;
   const [name, need] = outfits[oldFitting],
-    open = sumStars() >= need;
+    open = hasColor(oldFitting);
   if (page !== 'wardrobe') playfield('home', isle);
   world.hero.userData.costume(0,oldFitting);
   world.previewWeapon=null;
@@ -405,7 +415,7 @@ function shop(which = tab, offset = 0) {
         ? '<div class="grid">' +
           weapons.slice(0,6)
             .map((w, i) => {
-              let owned = save.owned.includes(i),
+              let owned = hasWeapon(i),
                 active = save.weapon === i;
               return (
                 '<div class="box ' +
@@ -788,7 +798,7 @@ Object.assign(actions, {
   try: wardrobe,
   wear: () => {
     const c=classes[fitting];
-    if(save.classOwned.includes(c.id)){save.classId=c.id;store();audio.fx('level');actions.backShop();}
+    if(hasClass(c.id)){save.classId=c.id;store();audio.fx('level');actions.backShop();}
   },
   buySuit: () => {
     const c=classes[fitting];
@@ -820,7 +830,7 @@ Object.assign(actions, {
   suitColor: k=>colors(oldFitting+k),
   tryColor: colors,
   wearColor: () => {
-    if(outfits[oldFitting][1]<=sumStars()){
+    if(hasColor(oldFitting)){
       save.outfit=oldFitting;save.classId='sailor';store();audio.fx('level');wardrobe(0);
     }
   },
@@ -837,11 +847,16 @@ Object.assign(actions, {
     shop(1);
   },
   tab: (k) => shop(k),
-  gun: (k) =>
-    purchase(save.owned.includes(k) ? 0 : prices[k], () => {
-      save.weapon = k;
-      if (!save.owned.includes(k)) save.owned.push(k);
-    }),
+  gun: (k) => {
+    if(!Number.isInteger(k)||k<0||k>=6)return;
+    if(previewUnlock.active){
+      save.weapon=k;store();audio.fx('pickup');shop(tab,$('.scroll').scrollTop);return;
+    }
+    purchase(save.owned.includes(k)?0:prices[k],()=>{
+      save.weapon=k;
+      if(!save.owned.includes(k))save.owned.push(k);
+    });
+  },
   buy: (k) => purchase(50 + (save.stats[k] || 0) * 25, () => (save.stats[k] = (save.stats[k] || 0) + 1)),
   book: () => book(),
   mob: (i) => {
@@ -966,6 +981,16 @@ function bind() {
     });
   addEventListener('keydown', (e) => {
     if (e.repeat) return;
+    const unlock=previewUnlock.key(e);
+    if(unlock){
+      e.preventDefault();
+      if(unlock==='unlocked'){
+        if(page==='wardrobe')wardrobe(fitting);
+        else if(page==='shop')shop(tab,$('.scroll')?.scrollTop||0);
+        toast('TEST: Tüm kostüm ve silahlar açık!',2500);
+      }
+      return;
+    }
     if(e.code==='KeyO'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!['INPUT','TEXTAREA','SELECT'].includes(e.target?.tagName)&&!e.target?.isContentEditable){
       e.preventDefault();
       const full=document.fullscreenElement||document.webkitFullscreenElement;
