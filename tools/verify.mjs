@@ -22,7 +22,7 @@ const enemyCount = creatures.map((e, i) => inspect(makeEnemy(i)));
 assert.equal(creatures.length, 75);
 assert.equal(creatures.filter((c) => c.boss).length, 25);
 assert.equal(weapons.length, 10);
-assert.equal(upgrades.length, 48);
+assert.equal(upgrades.length, 68);
 assert.equal(outfits.length, 8);
 assert.equal(islands.length, 30);
 for (let { icon } of [...weapons, ...upgrades]) assert(fs.existsSync('www/art/' + icon + '.webp'));
@@ -43,7 +43,7 @@ for (let i = 0; i < 30; i++) {
   }
 }
 assert.equal(patterns.size, 150);
-let r = new Run(1);
+let r = new Run(1,{},0,()=>{},'sailor',{levels:{spinach:1},slots:[{id:'spinach',x:.75,y:.79}]});
 r.skillReady = 1;
 assert(r.skill());
 assert(!r.skill());

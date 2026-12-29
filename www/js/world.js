@@ -90,6 +90,11 @@ export class World {
     this.ship = cutter();
     scene.add(this.ship);
     this.play = group(scene);
+    this.skillAura=new T.Mesh(new T.SphereGeometry(1,28,20),new T.MeshPhysicalMaterial({
+      color:0x54cbff,roughness:.13,metalness:0,transparent:true,opacity:.20,depthWrite:false,side:T.DoubleSide
+    }));
+    this.skillAura.visible=false;this.skillAura.renderOrder=5;this.play.add(this.skillAura);
+    this.ghosted=false;
     this.ordnance = ordnance(this.play);
     this.guns = this.hero.userData.grips.map(grip =>
       Array.from({ length: weapons.length }, (_, i) => {
@@ -181,6 +186,8 @@ export class World {
   show(mode, i, id, variation) {
     this.site(i, variation, mode === 'play');
     this.mode = mode;
+    if(this.ghosted){this.ghosted=false;this.hero.traverse(o=>{if(o.isMesh)for(const m of(Array.isArray(o.material)?o.material:[o.material]))if(m.userData.heroOpacity){[m.transparent,m.opacity,m.depthWrite]=m.userData.heroOpacity;delete m.userData.heroOpacity;m.needsUpdate=true;}});}
+    if(this.skillAura)this.skillAura.visible=false;
     this.previewWeapon=null;
     this.arrive = 0.55;
     this.ship.visible = mode === 'map';
@@ -220,6 +227,13 @@ export class World {
     return [(point.x + 1) * innerWidth * 0.5, (1 - point.y) * innerHeight * 0.5];
   }
   effect(type, x, z, v) {
+    if(type==='activeSkill'){
+      const tint={dash:0xffe06b,roll:0xcddaea,spinach:0x75ff49,sprint:0xffd347,stealth:0xb6d7ed,shield:0x53c9ff,invincible:0xffdd60,rage:0xff633c,wave:0x44c5ff,whirl:0x93bcdf,heal:0x72fa9e,freeze:0x90e9ff,lightning:0xffe45b,firetrail:0xff7025,poison:0x88e63c,decoy:0xaab8f8,mine:0xffb145,boulder:0xd1b08c,magnet:0x60e6d4,time:0xb489ff};
+      const col=tint[v.id]||0xffdd75;
+      if(this.wakes.length<110)this.wakes.push({x,z,c:col,t:0,r:2.2});
+      for(let i=0;i<8&&this.puffs.length<230;i++){const a=i*Math.PI/4;this.puffs.push({x,z,dx:Math.cos(a)*1.5,dz:Math.sin(a)*1.5,t:0,life:.35,c:col});}
+      return;
+    }
     if(type==='enemyShoot'){
       for(let i=0;i<6&&this.puffs.length<230;i++){
         const a=i*Math.PI/3;
@@ -269,6 +283,33 @@ export class World {
     for (let f of [this.sphere, this.bits, this.ring, this.disc, this.stripe, this.spark]) f();
     const h = this.hero;
     this.ordnance.reset();
+    const a=run.active,shield=a.buff('shield'),invincible=a.buff('invincible');
+    this.skillAura.visible=!!(shield||invincible);
+    if(this.skillAura.visible){this.skillAura.position.set(p.x,.92,p.z);this.skillAura.scale.setScalar(1.12+.04*sin(t*5));this.skillAura.material.color.setHex(invincible?0xffd15c:0x55dfff);}
+    if(this.ghosted!==a.invisible()){
+      this.ghosted=a.invisible();
+      h.traverse(o=>{if(!o.isMesh)return;for(const m of (Array.isArray(o.material)?o.material:[o.material])){
+        if(this.ghosted){if(!m.userData.heroOpacity)m.userData.heroOpacity=[m.transparent,m.opacity,m.depthWrite];m.transparent=true;m.opacity=.24;m.depthWrite=false;}
+        else if(m.userData.heroOpacity){[m.transparent,m.opacity,m.depthWrite]=m.userData.heroOpacity;delete m.userData.heroOpacity;}m.needsUpdate=true;
+      }});
+    }
+    if(a.buff('rage'))this.ring(p.x,.064,p.z,1.00,1.00,1,0xff702d);
+    if(a.buff('sprint'))this.ring(p.x,.075,p.z,.85,.85,1,0xffce48);
+    if(a.buff('time'))this.ring(p.x,.07,p.z,2.6,2.6,1,0xa995ff);
+    if(a.buff('whirl')){
+      for(let i=0;i<3;i++){const v=t*7+i*Math.PI*2/3;this.bits(p.x+Math.sin(v)*1.7,.36,p.z+Math.cos(v)*1.7,.20,.18,.28,0xafc3de,v);}
+    }
+    if(a.decoy){
+      this.disc(a.decoy.x,.04,a.decoy.z,.7,.7,1,0x83d9e8);
+      this.sphere(a.decoy.x,.6,a.decoy.z,.29,.57,.29,0x74c4d5);this.sphere(a.decoy.x,1.20,a.decoy.z,.29,.29,.29,0xbbecf2);
+      this.sphere(a.decoy.x,1.45,a.decoy.z,.35,.095,.29,0xf5f4df);this.ring(a.decoy.x,.06,a.decoy.z,.74,.74,1,0x89e8ff);
+    }
+    for(const q of a.zones){
+      const col=q.kind==='poison'?0x7cde36:q.kind==='mine'?0xf0be52:0xff7038;
+      this.disc(q.x,.035,q.z,q.r,q.r,1,col);this.ring(q.x,.06,q.z,q.r,q.r,1,col);
+      if(q.kind==='mine'){this.sphere(q.x,.19,q.z,.25,.17,.25,0x394552);this.bits(q.x,.32,q.z,.07,.10,.07,0xffcd4a);}
+      else for(let i=0;i<3;i++){const v=t*2+i*2.094;this.spark(q.x+Math.sin(v)*q.r*.57,.18+.20*Math.abs(Math.sin(t*4+i)),q.z+Math.cos(v)*q.r*.57,.11,.15,.11,col);}
+    }
     this.guns.forEach((hand, i) => hand.forEach((g,j) => {
       g.visible = j===run.weapon && (i===1 || !!run.ranks.dual);
       g.scale.setScalar(1 + 0.10*run.ranks.evolve);
@@ -281,8 +322,8 @@ export class World {
     }));
     h.position.set(p.x, 0.012, p.z);
     h.scale.setScalar((p.power ? 0.66 : 0.56) * (p.flash ? 0.93 : 1));
-    h.rotation.y += Math.atan2(sin(p.yaw - h.rotation.y), cos(p.yaw - h.rotation.y)) * Math.min(1, 21 * dt);
-    h.userData.pose(t, dt, p.moving, p.firing, !!p.power, false, true, !!run.ranks.dual, p.firingLeft, p.firingRight);
+    const aim=a.motion?.yaw??p.yaw;h.rotation.y += Math.atan2(sin(aim - h.rotation.y), cos(aim - h.rotation.y)) * Math.min(1, 21 * dt);
+    h.userData.pose(t, dt, p.moving, p.firing, !!p.power, false, true, !!run.ranks.dual, p.firingLeft, p.firingRight,a.motion?.roll?Math.PI*2*Math.max(0,Math.min(1,1-a.motion.remaining/a.motion.distance)):0);
     // Each flashed weapon uses its real rig muzzle, not the character origin.
     h.updateMatrixWorld(true);
     this.guns.forEach((hand, i) => {
@@ -321,7 +362,7 @@ export class World {
       m.scale.set(k * (1 + f), k * (1 - f), k * (1 + f));
       m.position.set(e.x, 0.01, e.z);
       m.rotation.y = e.yaw;
-      m.userData.animate(t + e.index * 0.17 + e.age * 0.4, !e.wind && !(e.frozen>0), e.slow > 0, e.charge > 0);
+      m.userData.animate(t + e.index * 0.17 + e.age * 0.4, !a.invisible() && !e.wind && !(e.frozen>0), e.slow > 0, e.charge > 0);
       m.updateMatrixWorld(true);
       m.traverse(part => {
         if(!part.isMesh) return;

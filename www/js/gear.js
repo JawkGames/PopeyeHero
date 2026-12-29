@@ -127,7 +127,7 @@ export function launcher(kind) {
 // Batch projectiles by shape, including multi-shot builds.
 export function ordnance(parent) {
   const models = {};
-  for (let key of ['anchor', 'boomerang', 'harpoon', 'fish', 'ice', 'bomb']) {
+  for (let key of ['anchor', 'boomerang', 'harpoon', 'fish', 'ice', 'bomb','boulder']) {
     let g = new T.Group();
     if (key === 'anchor') {
       let a = group(g);
@@ -161,6 +161,10 @@ export function ordnance(parent) {
       a.rotation.x = turn;
       drum(a, 0x91faff, 0, 0.46, 0, 0, 1, 1.52, 5);
       drum(a, 0x009fed, 0, -0.805, 0, 1, 0, 1, 5);
+    }
+    if(key==='boulder'){
+      const rock=part(g,new T.DodecahedronGeometry(1,1),0x796857,0,0,0);rock.scale.set(1,.90,1.08);
+      for(const [x,y,z] of [[.28,.40,.25],[-.37,.16,.39],[.04,-.20,.55]]){const q=part(g,new T.IcosahedronGeometry(.42,0),0x9c8064,x,y,z);q.scale.set(1,.8,1);}
     }
     if (key === 'bomb') {
       ball(g, dark, 0, 0, 0, 1);
@@ -227,7 +231,7 @@ export function ordnance(parent) {
       if (!m || a.enemy || (!fusion&&a.element) || m.count >= (fusion?MAX_SHOTS:180)) return false;
       dummy.position.set(a.x, a.y, a.z);
       dummy.rotation.set(0,a.kind==='boomerang'?t*19:a.yaw,0);
-      if(fusion)dummy.rotateZ(t*7+a.age*5);
+      if(fusion)dummy.rotateZ(t*7+a.age*5);else if(a.kind==='boulder')dummy.rotateX(a.age*a.speed/Math.max(.2,a.size));
       dummy.scale.setScalar(a.size*(fusion?1.25:1));
       dummy.updateMatrix();
       m.setMatrixAt(m.count++, dummy.matrix);

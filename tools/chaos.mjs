@@ -41,8 +41,8 @@ e.hp=e.maxHp=f.hp=f.maxHp=1000;
 r.ranks.stormshot=2;
 r.applyShotEffects(e,{kind:'cannon',damage:30,element:'stormshot'});
 assert(f.hp<1000);
-assert.equal(upgrades.length,48);assert.equal(weapons.length,10);
-console.log('Chaos: sixfold arena, dense safe spawns, distinct dual-hand trajectories, delayed volleys, bomb element effects, electric chain and 48 cards passed.');
+assert.equal(upgrades.length,68);assert.equal(weapons.length,10);
+console.log('Chaos: sixfold arena, dense safe spawns, distinct dual-hand trajectories, delayed volleys, bomb element effects, electric chain and 68 cards passed.');
 
 // Every successive XP threshold is exactly three times the original curve.
 r=new Run(1);

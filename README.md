@@ -4,6 +4,15 @@
 
 Türkçe, dikey, tek oyunculu 3B aksiyon oyunu. Popeye ile 6 denizde 30 adayı keşfet. Her adada 5 bölüm var. Üç süreli dalgayı atlatıp kaptanı yenerek bir sonraki bölümü aç.
 
+## v1.4.0 — Tersane Marketi ve aktif yetenekler
+
+- 20 ortak aktif yetenek: atılış, takla, ıspanak, sprint, görünmezlik, kalkan, dokunulmazlık, öfke, dalga, kasırga, can, donma, yıldırım, alev izi, zehir bulutu, sahte denizci, mayın, kaya, mıknatıs ve zaman yavaşlatma.
+- Her yetenek beş kalıcı seviyelidir; bir sonraki rank altın maliyeti iki katına çıkar. Reklam alternatifinde tamamlanan ödüllü reklam sayısı 1/2/4/8/16'dır. Gerçek reklam köprüsü bağlanmadan yalnız ?testads=1 açık test akışı çalışır. İptal edilen reklam ödül vermez; premium satın alma taklidi yapılmaz.
+- En çok beş yetenek takılır. Altıncı seçim hangi tuşun değişeceğini sorar. Sağdaki yerleşimde basılı tutup sürükle; yakındaki iki tuş birbirine yapışır, oyun içinde tek basış iki hazır yeteneği çalıştırır; uzaklaştırınca ayrılır. Tuş konumları ve bağlantılar kayıtta saklanır. Klavyede 1–5; boşluk ıspanak varsa onu, yoksa ilk takılı yeteneği çalıştırır.
+- Ispanak artık başlangıçta verilmez. Yalnız takılıyken ilgili bölüm kartları, ıspanak ganimeti ve bekleme süresi etkileri kullanılabilir. Mevcut 48 temel kart korunur; takılı her yetenek kendi iki rütbeli, her rütbede %10 artışlı geçici kartını ekler (68 kart tanımı).
+- Klasik silah satışı kaldırıldı. Satın alınmış eski klasik silahlar klasikte seçilebilir; yeni kostümler kendi silahlarını kullanır. Tarayıcı test kodu tüm yetenekleri de 5. seviyede denemeye izin verir, gerçek sahiplik oluşturmaz.
+- İlham: [Pickle Pete](https://play.google.com/store/apps/details?hl=en&id=com.frojo.pickle) anlık kaçış hareketleri ve [Hades](https://www.supergiantgames.com/blog/hades-the-blood-price-update-patch-notes/) hareket/savunma yetenekleri. Modeller, ikonlar ve mekanikler özgündür.
+
 ## v1.3.1 — Tarayıcı test erişimi
 
 Geliştirici önizlemesinde L tuşu ardından 559255 girildiğinde tüm kostümler, klasik renkler ve silahlar oturum boyunca denenebilir. Bu test erişimi altın veya mağaza satın alımı oluşturmaz; yerel Android/iOS uygulamasında etkin değildir.
@@ -41,9 +50,9 @@ Savaş alanı önceki alanın tam 6 katıdır (yarıçap √6 kat). Kamera oyun 
 
 - Hareket etmek için ekranda sürükle. En yakın düşmana otomatik ateş edilir. Kırmızı çizgiler ve halkalar yaklaşan saldırının alanını gösterir.
 - Yeşil kristallerle seviye atla ve 48 güç arasından sunulan üç karttan birini seç. Kartlar bölüm sonunda sıfırlanır.
-- Sağ alttaki ıspanak dolunca dokun. Çevrendekileri iterek kısa süreli hasar bağışıklığı ve atış desteği kazanırsın.
+- Tersane Marketi'nden yetenek edin, en fazla beşini sağ alttaki tuşlara yerleştir ve dolduğunda dokun. Satın alınmış Ispanak, kısa süreli dokunulmazlık ve atış desteği sağlar.
 - Zaferde kalan cana göre 1–3 yıldız alırsın. %40 ve %75 can eşiklerini geçerek ek yıldızları al. Bölüm başına en yüksek derece saklanır.
-- Tersanede altınla 8 özelliği 20’şer kez geliştir, 6 silahtan birini kuşan. Yıldızlar 8 klasik renk seçeneğini açar; yeni kostümler Kaptan Koleksiyonu'ndadır. Görev ödüllerini sandıktan topla.
+- Tersanede altınla 8 özelliği 20’şer kez geliştir, kostümüne uygun silahı kuşan. Yıldızlar 8 klasik renk seçeneğini açar; yeni kostümler Kaptan Koleksiyonu'ndadır. Görev ödüllerini sandıktan topla.
 - Haritada adalar arasında kaydır, günlükte 75 canlıyı incele ve döndür. Bunların 25’i kaptan.
 - Klavyede WASD veya oklar, boşluk, P ve kartlar için 1–3 kullanılabilir.
 

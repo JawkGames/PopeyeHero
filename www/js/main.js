@@ -1,6 +1,8 @@
 import { outfits } from './hero.js';
 import { classes, classById, hydrateClasses, unlockClass, finishReward } from './classes.js';
 import { createPreviewUnlock } from './preview-unlock.js';
+import { ACTIVE_SKILLS, skillDef, hydrateActive, skillLevel, skillGold, skillAdCount,
+  skillValues, buySkillRank, rewardSkillRank, equipSkill, unequipSkill, moveSkillSlot, unpair, activeSetup } from './active-skills.js';
 import { World } from './world.js';
 import { islands } from './islands.js';
 import { creatures } from './creatures.js';
@@ -61,6 +63,7 @@ const save = {
   ...read(),
 };
 hydrateClasses(save);
+hydrateActive(save);
 const previewUnlock=createPreviewUnlock({hostname:location.hostname,native:!!window.Capacitor?.isNativePlatform?.(),storage:sessionStorage});
 const hasClass=id=>previewUnlock.active||save.classOwned.includes(id);
 const hasWeapon=i=>previewUnlock.active||save.owned.includes(i);
@@ -80,7 +83,8 @@ function store() {
     const persisted=previewUnlock.active?{...save,
       classId:save.classOwned.includes(save.classId)?save.classId:'sailor',
       weapon:save.owned.includes(save.weapon)?save.weapon:0,
-      outfit:outfits[save.outfit]?.[1]<=sumStars()?save.outfit:0}:save;
+      outfit:outfits[save.outfit]?.[1]<=sumStars()?save.outfit:0,
+      activeSlots:save.activeSlots.filter(s=>save.activeLevels[s.id]>0)}:save;
     localStorage.setItem(key, JSON.stringify(persisted));
   } catch {
     toast('Cihazda kayıt alanı açılamadı.');
@@ -205,10 +209,10 @@ function goHome() {
       btn('start', save.cleared ? 'DEVAM ET' : 'OYNA', 'action go') +
       '</div><nav class="dock">' +
       btn('regions', img('compass') + 'Harita') +
-      btn('shop', img('cannon') + 'Tersane') +
+      btn('shop', img('harbor-market') + 'Tersane') +
       btn('book', img('book') + 'Günlük') +
       btn('tasks', img('chest') + 'Görevler', goals().some((g) => g.ready) ? 'notice' : '') +
-      '</nav><small class="build-label">v1.3.1</small>',
+      '</nav><small class="build-label">v1.4.0</small>',
     'home',
   );
 }
@@ -314,7 +318,7 @@ function map(i = isle, n) {
       (creatures[boss].name.startsWith('Kaptan') ? '' : 'Kaptan ') +
       creatures[boss].name + (bossCycle(stage)?' · '+cycleName(stage)+' '+(bossCycle(stage)+1):'') +
       '</p></div>' +
-      btn('loadout', img(weapons[equippedWeapon()].icon), '', 'aria-label="Silah seç"') +
+      btn('loadout', img('harbor-market'), '', 'aria-label="Yetenek seç"') +
       '</div>' +
       (locked
         ? btn('latest', img('lock') + 'Bölüm ' + next() + ' · Dön', 'action yellow')
@@ -350,6 +354,7 @@ function wardrobe(i=classes.findIndex(c=>c.id===save.classId)){
     '<div class="classInfo"><div>'+img(w.icon)+'<div><h3>'+w.name+'</h3><small>'+w.desc+'</small></div></div><p>'+c.trait+'</p>'+
     (c.mode==='ads'&&!owned?'<small>'+(testAds?'Yalnız tarayıcı test reklamı.':'Gerçek reklam mobil bağlantı hazır olduğunda açılır.')+'</small>':'')+
     (c.premiumSku?'<small>Gerçek para seçeneği daha sonra etkinleştirilecek.</small>':'')+'</div>'+unlock+
+    (c.id==='sailor'&&(previewUnlock.active||save.owned.length>1)?'<div class="legacyWeapons">'+weapons.slice(0,6).map((w,j)=>hasWeapon(j)?btn('gun:'+j,img(w.icon),'small '+(save.weapon===j?'yellow':''),'aria-label="'+w.name+'"'):'').join('')+'</div>':'')+
     btn('colors','Klasik renkler','small')+'</div>','shade');
   const el=$('.classRail .chosen');if(el)el.scrollIntoView({block:'nearest',inline:'center'});
 }
@@ -398,72 +403,59 @@ function colors(i=save.outfit) {
     'shade',
   );
 }
+let selectedSkill='dash', skillDrag=null, pendingSkillReward=null, pendingReplace=null;
+const activeLevel=id=>skillLevel(save,id,previewUnlock.active);
+function slotMarkup(slots,editor=false){
+  return slots.map((slot,i)=>{
+    const skill=skillDef(slot.id),level=editor?activeLevel(slot.id):run.active.levels[slot.id];
+    const linked=!!slot.link, label=skill.name+' · '+level+'/5'+(linked?' · Birlikte çalışır':'');
+    return '<button class="activeSlot '+(editor?'editorSkill':'battleSkill')+(linked?' linked':'')+'" data-slot="'+slot.id+'" '+
+      (editor?'':'data-cmd="skillUse:'+slot.id+'"')+' style="left:'+slot.x*100+'%;top:'+slot.y*100+'%;--charge:100%" aria-label="'+label+'" title="'+label+'">'+
+      img(skill.icon)+'<b>'+(editor?level:'')+'</b>'+(linked?'<em>↔</em>':'')+'</button>';
+  }).join('');
+}
+function skillShopMarkup(){
+  const def=skillDef(selectedSkill)||ACTIVE_SKILLS[0], lv=activeLevel(def.id),own=lv>0,equipped=save.activeSlots.some(s=>s.id===def.id),max=lv>=5;
+  const cur=own?skillValues(def.id,lv):null,up=skillValues(def.id,Math.min(5,lv+1));
+  const selected='<div class="skillDetail"><div class="skillDetailHead">'+img(def.icon)+'<div><h3>'+def.name+'</h3><small>'+def.kind+' · '+lv+'/5</small></div></div>'+
+    '<p>'+def.desc+'</p><small>Etki '+Math.round((cur?.factor||1)*100)+'%'+(max?'':' → '+Math.round(up.factor*100)+'%')+' · Bekleme '+(cur||up).cooldown.toFixed(1)+' sn'+(up.duration?' · Süre '+(cur||up).duration.toFixed(1)+' sn':'')+'</small>'+
+    (max?'<p class="skillMax">Azami seviye</p>':
+      '<div class="skillBuy">'+btn('skillGold:'+def.id,img('coin')+skillGold(def.id,lv).toLocaleString('tr-TR'),'small yellow',adPending?'disabled':'')+
+      btn('skillAd:'+def.id,img('chest')+(testAds?'TEST ':'')+(save.activeAds[def.id]||0)+'/'+skillAdCount(lv)+' reklam','small',adPending?'disabled':'')+'</div>')+
+    (own?btn((equipped?'skillRemove:':'skillEquip:')+def.id,equipped?'Çıkar':'Tuşlara tak','small '+(equipped?'':'green')):'')+'</div>';
+  return '<div class="skillShop"><div class="skillList scroll"><div class="skillGrid">'+ACTIVE_SKILLS.map(k=>{
+    const n=activeLevel(k.id),on=save.activeSlots.some(s=>s.id===k.id);
+    return btn('skillSelect:'+k.id,img(k.icon)+'<small>'+k.name+'</small><b>'+n+'/5'+(on?' ✓':'')+'</b>','skillCard '+(k.id===def.id?'chosen ':'')+(n?'':'lockedSkill'));
+  }).join('')+'</div></div><div class="skillSide"><div class="layoutTitle">Oyun tuşları · '+save.activeSlots.length+'/5</div>'+
+    '<div id="skillEditor" class="skillLayout"><div class="skillGuide">OYUN EKRANI</div>'+slotMarkup(save.activeSlots,true)+'</div>'+
+    '<small class="layoutHint">Basılı tut ve sürükle. Üst üste getir: birlikte çalışır. Uzaklaştır: ayır.</small>'+selected+'</div></div>';
+}
 function shop(which = tab, offset = 0) {
-  tab = which;
-  display(
-    'shop',
-    header('Tersane', shoppingFromMap ? 'mapBack' : 'home') +
-      '<div class="tabs">' +
-      btn('tab:0', 'Eğitim', 'small ' + (!tab ? 'yellow' : '')) +
-      btn('tab:1', 'Klasik silahlar', 'small ' + (tab ? 'yellow' : '')) +
-      btn('wardrobe', 'Kostümler', 'small') +
-      '</div>' +
-      '<div class="scroll"><p class="intro">' +
-      (tab ? 'Klasik Popeye için silah seç. Özel kostümler kendi silahını kullanır.' : 'Kalıcı eğitimler her bölümde geçerli.') +
-      '</p>' +
-      (tab
-        ? '<div class="grid">' +
-          weapons.slice(0,6)
-            .map((w, i) => {
-              let owned = hasWeapon(i),
-                active = save.weapon === i;
-              return (
-                '<div class="box ' +
-                (active ? 'equipped' : '') +
-                '">' +
-                img(w.icon) +
-                '<h3>' +
-                w.name +
-                '</h3><p>' +
-                w.desc +
-                '</p>' +
-                btn(
-                  'gun:' + i,
-                  active ? 'Kuşanıldı' : owned ? 'Kuşan' : img('coin') + prices[i],
-                  'small ' + (active ? 'green' : owned ? '' : 'yellow'),
-                  active ? 'disabled' : '',
-                ) +
-                '</div>'
-              );
-            })
-            .join('') +
-          '</div>'
-        : statDefs
-            .map(([k, ic, name, desc]) => {
-              let n = save.stats[k] || 0;
-              return (
-                '<div class="card">' +
-                img(ic) +
-                '<div><h3>' +
-                name +
-                ' <small>' +
-                n +
-                '/20</small></h3><p>' +
-                desc +
-                '</p></div>' +
-                btn(
-                  'buy:' + k,
-                  n === 20 ? 'Tamam' : img('coin') + (50 + 25 * n),
-                  'small yellow',
-                  n === 20 ? 'disabled' : '',
-                ) +
-                '</div>'
-              );
-            })
-            .join('')) +
-      '</div>',
-  );
-  $('.scroll').scrollTop = offset;
+  tab=which;
+  display('shop',header('Tersane Marketi',shoppingFromMap?'mapBack':'home')+
+    '<div class="tabs">'+btn('tab:0','Eğitim','small '+(!tab?'yellow':''))+btn('tab:1','Aktif yetenekler','small '+(tab?'yellow':''))+btn('wardrobe','Kostümler','small')+'</div>'+
+    (tab?skillShopMarkup():'<div class="scroll"><p class="intro">Kalıcı eğitimler her bölümde geçerli.</p>'+
+      statDefs.map(([k,ic,name,desc])=>{
+        const n=save.stats[k]||0;
+        return '<div class="card">'+img(ic)+'<div><h3>'+name+' <small>'+n+'/20</small></h3><p>'+desc+'</p></div>'+
+          btn('buy:'+k,n===20?'Tamam':img('coin')+(50+25*n),'small yellow',n===20?'disabled':'')+'</div>';
+      }).join('')+'</div>'));
+  const scrollEl=$('.scroll');if(scrollEl)scrollEl.scrollTop=offset;
+}
+const refreshSkills=()=>shop(1,$('.skillList')?.scrollTop||0);
+function equipOrPrompt(id){
+  if(save.activeSlots.some(s=>s.id===id)){refreshSkills();return;}
+  if(equipSkill(save,id,null,previewUnlock.active)){store();refreshSkills();return;}
+  pendingReplace=id;
+  modal('replaceSkill','<h2>Beş tuş dolu</h2><p>'+skillDef(id).name+' için hangisini çıkaralım?</p>'+
+    save.activeSlots.map(s=>btn('skillReplace:'+s.id,img(skillDef(s.id).icon)+skillDef(s.id).name,'option')).join('')+
+    btn('replaceCancel','Daha sonra','small'));
+}
+function finishSkillAd(){
+  const req=pendingSkillReward;if(!req)return;
+  const result=rewardSkillRank(save,req.id,true,req.rank);
+  if(result.accepted){store();audio.fx('level');if(result.rankUp&&page==='shop'&&tab===1){equipOrPrompt(req.id);return;}}
+  if(page==='shop'&&tab===1)refreshSkills();
 }
 function purchase(cost, then) {
   if (cost > save.coins) {
@@ -594,7 +586,7 @@ function launch() {
   audio.music(true, chapter(s));
   setHero();
   run = new Run(s, save.stats, save.weapon, (type, x, z, v) => {
-    audio.fx(type==='enemyShoot'?'shoot':type);
+    audio.fx(type==='enemyShoot'?'shoot':type==='activeSkill'?(v.id==='spinach'?'click':'skill'):type);
     world.effect(type, x, z, v);
     if (type === 'wave') toast('Dalga ' + v + ' / 3');
     if (type === 'boss') toast(creatures[v].name + ' geldi!');
@@ -605,7 +597,7 @@ function launch() {
       save.elims++;
     }
     if (type === 'skill') save.skills++;
-  }, save.classId);
+  }, save.classId, activeSetup(save,previewUnlock.active));
   if (save.tutorial) {
     for (let i = 0; i < 3; i++) {
       let a = [-0.73, 1.19, 3.29][i];
@@ -629,7 +621,7 @@ function launch() {
       pill('coin', '<b id="gold"></b>') +
       '</div></div>' +
       '<div id="boss" class="bar"><i></i><b></b></div><div id="combo"></div>' +
-      btn('skill', img('spinach') + '<b></b>', '', 'id="skill" aria-label="Ispanak gücü"') +
+      '<div id="activeSkills" class="skillLayout battleLayout">'+slotMarkup(run.active.slots,false)+'</div>'+
       (save.tutorial
         ? '<div class="tutorial">Hareket etmek için sürükle<p>Atış otomatik · Yeşil kristalleri topla</p></div>'
         : ''),
@@ -674,12 +666,14 @@ function updateHud() {
     $('#boss i').style.width = (100 * run.boss.hp) / run.boss.maxHp + '%';
     txt('#boss b', creatures[run.boss.index].name+(run.bossCycle?' · '+cycleName(stage)+' '+(run.bossCycle+1):''));
   }
-  $('#skill').style.setProperty('--charge', run.skillReady * 100 + '%');
-  $('#skill').classList.toggle('ready', run.skillReady >= 1);
-  txt(
-    '#skill b',
-    p.power ? Math.ceil(p.power) + ' sn' : run.skillReady >= 1 ? 'Ispanak' : Math.floor(run.skillReady * 100) + '%',
-  );
+  for(const s of run.active.slots){
+    const el=$('#activeSkills [data-slot="'+s.id+'"]');if(!el)continue;
+    const remaining=run.active.left(s.id),effect=run.active.buff(s.id);
+    el.style.setProperty('--charge',100*run.active.fraction(s.id)+'%');
+    el.classList.toggle('ready',run.active.ready(s.id));el.classList.toggle('running',!!effect);
+    const label=effect?Math.ceil(effect.left)+'s':remaining>0?Math.ceil(remaining)+'s':String(run.active.slots.indexOf(s)+1);
+    if(el.querySelector('b').textContent!==label)el.querySelector('b').textContent=label;
+  }
   if (p.moving || run.time > 6) {
     $('.tutorial')?.remove();
     save.tutorial = false;
@@ -848,15 +842,39 @@ Object.assign(actions, {
   },
   tab: (k) => shop(k),
   gun: (k) => {
-    if(!Number.isInteger(k)||k<0||k>=6)return;
-    if(previewUnlock.active){
-      save.weapon=k;store();audio.fx('pickup');shop(tab,$('.scroll').scrollTop);return;
-    }
-    purchase(save.owned.includes(k)?0:prices[k],()=>{
-      save.weapon=k;
-      if(!save.owned.includes(k))save.owned.push(k);
-    });
+    if(!Number.isInteger(k)||k<0||k>=6||!hasWeapon(k))return;
+    save.weapon=k;store();audio.fx('pickup');if(page==='wardrobe')wardrobe(0);
   },
+  skillSelect:id=>{if(skillDef(id)){selectedSkill=id;refreshSkills();}},
+  skillGold:id=>{
+    if(adPending||previewUnlock.active)return;
+    if(!buySkillRank(save,id)){toast('Yeterli altın yok veya azami seviye.');return;}
+    store();audio.fx('level');equipOrPrompt(id);
+  },
+  skillAd:id=>{
+    const rank=skillLevel(save,id);if(adPending||previewUnlock.active||rank>=5||!skillDef(id))return;
+    pendingSkillReward={id,rank};adPending=true;
+    if(testAds){
+      modal('testSkillReward','<h2>TEST REKLAMI</h2><p>'+skillDef(id).name+' · '+(save.activeAds[id]||0)+'/'+skillAdCount(rank)+'</p>'+btn('skillAdDone','Tamamla','action go','disabled')+btn('skillAdCancel','İptal','option'));
+      setTimeout(()=>{const b=$('[data-cmd="skillAdDone"]');if(b)b.disabled=false;},1500);return;
+    }
+    const bridge=window.HeroRewardBridge;
+    if(!bridge||typeof bridge.request!=='function'){adPending=false;pendingSkillReward=null;toast('Ödüllü reklam henüz bağlanmadı.');return;}
+    Promise.resolve().then(()=>bridge.request('skill:'+id)).then(r=>{
+      adPending=false;if(r?.rewarded===true)finishSkillAd();else toast('Reklam tamamlanmadı.');
+    }).catch(()=>{adPending=false;toast('Reklam hazır değil.');}).finally(()=>{pendingSkillReward=null;});
+  },
+  skillAdDone:()=>{
+    if(!adPending||!testAds||panel!=='testSkillReward'||$('[data-cmd="skillAdDone"]')?.disabled)return;
+    adPending=false;close();finishSkillAd();pendingSkillReward=null;
+  },
+  skillAdCancel:()=>{adPending=false;pendingSkillReward=null;close();refreshSkills();},
+  skillEquip:id=>equipOrPrompt(id),
+  skillRemove:id=>{unequipSkill(save,id);store();refreshSkills();},
+  skillReplace:id=>{
+    if(pendingReplace&&equipSkill(save,pendingReplace,id,previewUnlock.active)){store();pendingReplace=null;close();refreshSkills();}
+  },
+  replaceCancel:()=>{pendingReplace=null;close();refreshSkills();},
   buy: (k) => purchase(50 + (save.stats[k] || 0) * 25, () => (save.stats[k] = (save.stats[k] || 0) + 1)),
   book: () => book(),
   mob: (i) => {
@@ -914,11 +932,13 @@ Object.assign(actions, {
       updateHud();
     }
   },
-  skill: () => {
-    if (!panel && run && !run.skill() && !run.player.power) toast('Ispanak gücü doluyor.', 740);
-  },
+  skillUse:id=>{if(!panel&&run){const used=run.useActive(id);if(!used.length)toast('Yetenek doluyor.',650);}},
+  skill:()=>{if(run&&!panel){const id=run.active.equipped('spinach')?'spinach':run.active.slots[0]?.id;if(id)actions.skillUse(id);}},
+
 });
 function back() {
+  if(panel==='testSkillReward'){actions.skillAdCancel();return;}
+  if(panel==='replaceSkill'){actions.replaceCancel();return;}
   if(panel==='testReward'){actions.rewardCancel();return;}
   if (panel === 'draft') return;
   if (panel === 'result') {
@@ -962,6 +982,13 @@ function bind() {
   });
   addEventListener('pointerdown', (e) => {
     audio.unlock();
+    const node=e.target.closest('.editorSkill');
+    if(node&&!panel){
+      const slot=save.activeSlots.find(s=>s.id===node.dataset.slot),box=$('#skillEditor');
+      if(!slot||!box)return;
+      e.preventDefault();node.setPointerCapture?.(e.pointerId);
+      skillDrag={id:e.pointerId,slot:slot.id,node,box,x:e.clientX,y:e.clientY,moved:false,original:slot.link,oldSlots:save.activeSlots.map(s=>({...s}))};return;
+    }
     if (e.target.closest('button') || panel) return;
     if (page === 'play' && !stick) {
       stick = { x: e.clientX, y: e.clientY, id: e.pointerId };
@@ -969,9 +996,31 @@ function bind() {
       move(e);
     } else if (['map', 'mob'].includes(page)) swipe = { x: e.clientX, id: e.pointerId };
   });
-  addEventListener('pointermove', move);
+  addEventListener('pointermove',e=>{
+    if(skillDrag?.id===e.pointerId){
+      const d=skillDrag,rect=d.box.getBoundingClientRect();
+      if(!d.moved&&Math.hypot(e.clientX-d.x,e.clientY-d.y)<6)return;
+      if(!d.moved){d.moved=true;unpair(save.activeSlots,d.slot);}
+      moveSkillSlot(save.activeSlots,d.slot,(e.clientX-rect.left)/rect.width,(e.clientY-rect.top)/rect.height,false);
+      const slot=save.activeSlots.find(s=>s.id===d.slot);
+      d.node.style.left=slot.x*100+'%';d.node.style.top=slot.y*100+'%';d.node.style.zIndex=9;return;
+    }
+    move(e);
+  });
   for (let name of ['pointerup', 'pointercancel'])
     addEventListener(name, (e) => {
+      if(skillDrag?.id===e.pointerId){
+        const d=skillDrag;skillDrag=null;
+        if(name==='pointercancel'){save.activeSlots=d.oldSlots;refreshSkills();return;}
+        if(d.moved){
+          const slot=save.activeSlots.find(s=>s.id===d.slot);
+          const result=moveSkillSlot(save.activeSlots,d.slot,slot.x,slot.y,name==='pointerup');
+          store();refreshSkills();
+          if(result.link)toast('Bu iki tuş artık birlikte çalışır.');
+          else if(d.original)toast('Tuşlar ayrıldı.');
+        }else toast('Basılı tutup sürükleyerek tuşu taşı.');
+        return;
+      }
       if (stick?.id === e.pointerId) release();
       if (swipe?.id === e.pointerId) {
         if (page === 'map' && name === 'pointerup' && Math.abs(e.clientX - swipe.x) > 55)
@@ -987,7 +1036,7 @@ function bind() {
       if(unlock==='unlocked'){
         if(page==='wardrobe')wardrobe(fitting);
         else if(page==='shop')shop(tab,$('.scroll')?.scrollTop||0);
-        toast('TEST: Tüm kostüm ve silahlar açık!',2500);
+        toast('TEST: Tüm kostümler, silahlar ve yetenekler açık!',2500);
       }
       return;
     }
@@ -1009,6 +1058,7 @@ function bind() {
       actions.skill();
     }
     if (panel === 'draft' && /^Digit[123]$/.test(e.code)) actions.choose(+e.key - 1);
+    else if(page==='play'&&!panel&&/^Digit[1-5]$/.test(e.code)){const id=run.active.slots[+e.key-1]?.id;if(id)actions.skillUse(id);}
   });
   addEventListener('keyup', (e) => held.delete(e.code));
   addEventListener('resize', () => {

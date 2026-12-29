@@ -4,6 +4,7 @@ import { creatures } from './creatures.js';
 import { classById } from './classes.js';
 import { bossAt, bossProfile, bossCycle } from './bosses.js';
 import { activeElements, elementMask } from './elements.js';
+import { ACTIVE_SKILLS, ActiveSkills } from './active-skills.js';
 import { ARENA_RADIUS, PLAYER_RADIUS, MAX_ENEMIES, MAX_SHOTS, MAX_DROPS, enemyLimit, muzzle } from './arena.js';
 
 const TAU = 2 * Math.PI,
@@ -99,6 +100,7 @@ const legendary = new Set(['dual','evolve','surge','blast','cross']);
 const rare = new Set(['gem','burstfire','stormshot','firebrand','frostbite','venom','nova','siphon','leech','rear','guard','fury','double','ember']);
 const uncommon = new Set(['ricochet','pierce','fan','focus','crit','heavy','range','seek','splash','precision','breaker','shatter','anchor','wave','mine','fish','watch','flame','regain','reserve']);
 for(const u of upgrades)u.rarity=legendary.has(u.id)?3:rare.has(u.id)?2:uncommon.has(u.id)?1:0;
+for(const skill of ACTIVE_SKILLS)upgrades.push({id:'active_'+skill.id,icon:skill.icon,name:skill.name+' +',desc:'Takılı yeteneğin etkisi ve süresi bu bölümde %10 artar.',cap:2,rarity:1,activeId:skill.id});
 // Per card slot; never promote a common roll to a legendary just because a tier is empty.
 export function rollTier(random,luck=0) {
   const bonus=Math.min(.02,Math.max(0,luck)*.001);
@@ -118,7 +120,7 @@ creatures.forEach((c,i)=>{if(!c.boss&&i<60)pools[Math.floor(i/10)].push(i);});
 export function bossForStage(stage){return bossAt(Math.max(1,Math.floor(stage)));}
 
 export class Run {
-  constructor(stage, stats = {}, weapon = 0, emit = () => {}, classId = 'sailor') {
+  constructor(stage, stats = {}, weapon = 0, emit = () => {}, classId = 'sailor', activeSetup = {}) {
     this.stage = clamp(Math.floor(stage), 1, 150);
     this.region = Math.floor((this.stage - 1) / 25);
     this.bossCycle=bossCycle(this.stage);
@@ -158,10 +160,12 @@ export class Run {
     this.nextXp = 5 * XP_COST_MULTIPLIER;
     this.result = null;
     this.offers = null;
-    this.skillReady = 0.5;
+    this.skillReady = 0;
     this.boss = null;
     this.ranks = Object.fromEntries(upgrades.map((u) => [u.id, 0]));
     Object.assign(this.ranks, this.character.starter || {});
+    this.active=new ActiveSkills(this,activeSetup,ARENA_RADIUS,PLAYER_RADIUS);
+    this.skillReady=this.active.equipped('spinach')?1:0;
     this.time = 0;
     this.attack = 0;
     this.spawn = 0.3;
@@ -189,21 +193,12 @@ export class Run {
     this.duration = 22 + this.wave * 3 + this.local + Math.min(4, this.region);
     this.timeLeft = this.duration;
   }
-  skill() {
-    if (this.result || this.offers || this.skillReady < 1 || this.player.power > 0) return false;
-    const p = this.player;
-    this.skillReady = 0;
-    p.power = 4 + 2 * this.ranks.fury;
-    p.invul = p.power;
-    this.emit('skill', p.x, p.z, p.power);
-    this.explode(p.x, p.z, 4.3, this.damage() * 2.4, true);
-    for (const s of this.shots) if (s.enemy) s.life = 0;
-    return true;
-  }
+  skill(){return this.active.use('spinach');}
+  useActive(id){return this.active.useGroup(id);}
   damage() {
     const r = this.ranks;
     return (
-      (1 + this.stats.damage * 0.08) * (1 + r.punch * 0.25 + r.focus * 0.15) * (this.player.power > 0 ? 1.45 : 1) * 16
+      (1 + this.stats.damage * 0.08) * (1 + r.punch * 0.25 + r.focus * 0.15) * (this.player.power > 0 ? 1.45 : 1) * this.active.damage() * 16
     );
   }
 
@@ -216,6 +211,8 @@ export class Run {
     this.level++;
     const pool = upgrades.filter((u) => {
       if (this.ranks[u.id] >= u.cap) return false;
+      if(u.activeId&&!this.active.equipped(u.activeId))return false;
+      if(['watch','fury','reserve','regain'].includes(u.id)&&!this.active.equipped('spinach'))return false;
       if (u.id === 'shell' && this.stats.armor * 0.025 + this.ranks.shell * 0.15 >= 0.65) return false;
       if (u.id === 'freeze' && this.weapon === 5) return false;
       if (u.id === 'evolve' && this.level < 5) return false;
@@ -462,7 +459,7 @@ export class Run {
       this.fireVolley(target);
       for (let i = 1; i <= r.burstfire; i++) this.pendingVolleys.push(this.time + i * 0.105);
       this.pendingVolleys.sort((a,b) => a-b);
-      this.attack = Math.max(this.weapon===7?.065:.12, w.period / (1 + this.stats.rate * 0.04) / (1 + r.haste * 0.22 + r.evolve * 0.16) / (p.power > 0 ? 1.55 : 1));
+      this.attack = Math.max(this.weapon===7?.065:.12, w.period / (1 + this.stats.rate * 0.04) / (1 + r.haste * 0.22 + r.evolve * 0.16) / (p.power > 0 ? 1.55 : 1) / this.active.rate());
     }
     if (r.nova && !this.clock.nova) {
       this.clock.nova = 6.4 - r.nova * 0.75;
@@ -509,7 +506,7 @@ export class Run {
   }
   hurt(base) {
     const p = this.player;
-    if (p.invul > 0 || p.hp <= 0) return;
+    if (p.invul > 0 || p.hp <= 0 || this.active.protected()) return;
     if (p.guard) {
       p.guard = false;
       p.invul = 0.85;
@@ -522,7 +519,7 @@ export class Run {
       Math.round(
         base *
           (1 + 0.017 * (this.stage - 1)) *
-          (1 - Math.min(0.65, this.stats.armor * 0.025 + this.ranks.shell * 0.15)),
+          (1 - Math.min(0.65, this.stats.armor * 0.025 + this.ranks.shell * 0.15)) * (1-this.active.shield()),
       ),
     );
     p.hp = Math.max(0, p.hp - dmg);
@@ -674,8 +671,9 @@ export class Run {
             continue;
           }
         }
-        s.x += sin(s.yaw) * s.speed * dt;
-        s.z += cos(s.yaw) * s.speed * dt;
+        const pace=s.enemy?this.active.enemySpeed():1;
+        s.x += sin(s.yaw) * s.speed * dt * pace;
+        s.z += cos(s.yaw) * s.speed * dt * pace;
         if (s.kind === 'bomb') {
           const f = Math.min(1, (s.age * s.speed) / Math.max(0.01, s.range));
           s.y = (1-f)*s.originY + 0.25*f + sin(f * Math.PI) * 1.3;
@@ -769,7 +767,7 @@ export class Run {
     e.wind = duration;
     e.windTotal = duration;
     e.move = pattern;
-    e.aim = e.yaw = bearing(e, this.player);
+    e.aim = e.yaw = bearing(e, e.boss?this.player:this.active.target(this.player));
     e.length = (pattern === 'rush'||pattern==='stampede') ? Math.min(e.boss ? 7 : 5.6, distance(this.player, e) + 1.2) : e.role==='shoot'?9.2:6;
   }
   release(e) {
@@ -890,10 +888,16 @@ export class Run {
         if (e.hp <= 0) continue;
       }
       if (e.poison && !e.poisonTick) { this.strike(e, e.poisonPower, 'dot'); e.poisonTick = 0.65; if (e.hp <= 0) continue; }
-      const a = bearing(e, p),
-        d = distance(e, p);
+      if(this.active.invisible()){
+        if(e.searchYaw===undefined){e.searchYaw=e.yaw;e.wind=0;e.charge=0;e.cd=Math.max(e.cd,.65);}
+        e.yaw=e.searchYaw+Math.sin(this.time*3+e.side)*.72;e.tell=0;continue;
+      }
+      e.searchYaw=undefined;
+      const target=e.boss?p:this.active.target(p);
+      const a = bearing(e, target),
+        d = distance(e, target);
       let move = a,
-        speed = e.speed * (e.poison ? 0.83 : 1) * (e.slow > 0 ? (e.boss ? 0.68 : 0.42) : 1);
+        speed = e.speed * this.active.enemySpeed() * (e.poison ? 0.83 : 1) * (e.slow > 0 ? (e.boss ? 0.68 : 0.42) : 1);
       e.tell = 0;
       if (e.frozen > 0) continue;
       if (e.wind > 0) {
@@ -914,7 +918,7 @@ export class Run {
         }
       } else if (e.charge > 0) {
         move = e.aim;
-        speed = Math.min(e.boss ? 9 : 8, e.charge / dt);
+        speed = Math.min(e.boss ? 9 : 8, e.charge / dt)*this.active.enemySpeed();
         e.charge = Math.max(0, e.charge - speed * dt);
       } else {
         e.yaw = a;
@@ -949,6 +953,7 @@ export class Run {
       inside(e, ARENA_RADIUS - e.r);
     }
     // Spatial buckets avoid checking all pairs in dense waves.
+    if(this.active.invisible())return;
     const cells = new Map(), cellSize = 3.0, key = (x,z) => x*1024+z;
     for (const e of this.enemies) {
       if (e.hp <= 0) continue;
@@ -1004,7 +1009,7 @@ export class Run {
         const luck = 1 + this.stats.luck * 0.02 + this.ranks.luck * 0.35;
         if (!e.baby || rnd() < 0.55) this.drop(e, 'gem', e.elite ? 3 : 1);
         const chance = rnd() / luck;
-        if (chance < 0.024) this.drop(e, 'spinach', 0.35);
+        if (chance < 0.024 && this.active.equipped('spinach')) this.drop(e, 'spinach', 0.35);
         else if (chance < 0.052) this.drop(e, 'heart', 13);
         else if (chance < 0.235) this.drop(e, 'coin', 2 + this.ranks.gold + Math.floor(this.stage / 28));
         if (this.ranks.ember && e.fire && !e.baby) {
@@ -1039,7 +1044,7 @@ export class Run {
         return true;
       }
       if (d.kind === 'heart') this.heal(d.value);
-      if (d.kind === 'spinach') { this.skillReady = Math.min(1, this.skillReady + d.value + 0.08*this.ranks.reserve); this.heal(4*this.ranks.reserve); }
+      if (d.kind === 'spinach') this.active.spinachPickup(d.value);
       if (d.kind === 'coin') this.gold += d.value;
       if (d.kind === 'gem') this.xp = Math.round((this.xp + d.value * GEM_XP_MULTIPLIER * (1 + 0.5 * this.ranks.gem))*1000)/1000;
       this.emit('pickup', d.x, d.z, d.kind);
@@ -1056,7 +1061,7 @@ export class Run {
     if (this.result || this.offers || !Number.isFinite(dt) || dt <= 0) return;
     const p = this.player,
       r = this.ranks;
-    const speed = 4.1 * (1 + 0.02 * this.stats.speed) * (1 + 0.15 * r.speed) * (this.character.speed||1);
+    const speed = 4.1 * (1 + 0.02 * this.stats.speed) * (1 + 0.15 * r.speed) * (this.character.speed||1) * this.active.speed();
     const len = hypot(dx, dz);
     p.moving = len > 0.03;
     // Prevent tunnelling even if the display falls below 30 frames per second.
@@ -1068,12 +1073,14 @@ export class Run {
       decay(this.clock, ['mine', 'wave', 'guard', 'fish', 'storm', 'nova', 'siphon'], dt);
       this.attack = Math.max(0, this.attack - dt);
       if (r.guard && !this.clock.guard) p.guard = true;
-      if (!p.power) this.skillReady = Math.min(1, this.skillReady + (dt * (1 + r.watch * 0.35)) / 20);
-      if (p.moving) {
+      const motion=!!this.active.motion;
+      this.active.step(dt);
+      if (len>0.03&&!motion&&!this.active.motion) {
         p.x += (dx * speed * dt) / Math.max(1, len);
         p.z += (dz * speed * dt) / Math.max(1, len);
         inside(p, PLAYER_RADIUS);
-        if (!p.firing) p.yaw = Math.atan2(dx, dz);
+        p.moveYaw=Math.atan2(dx,dz);
+        if (!p.firing) p.yaw = p.moveYaw;
       }
       this.director(dt);
       this.hazards(dt);

@@ -1166,3 +1166,47 @@ h2 {
 @media (max-height:680px) {.classCloset {gap:.22rem}.classRail .classTile {height:2.8rem;flex-basis:2.8rem}.classInfo {padding:.24rem .45rem}.className {top:3.8rem}.classCloset .action {min-height:2.2rem}}
 
 .classRail {touch-action:pan-x}
+
+/* The shipyard market and its actual battle button placement preview. */
+.skillShop {display:grid;grid-template-columns:minmax(0,1.06fr) minmax(0,1fr);gap:.55rem;width:min(98%,42rem);min-height:0;flex:1;padding:.42rem .35rem calc(var(--foot) + .15rem);align-items:stretch}
+.skillList.scroll {width:100%;padding:.18rem .04rem;overflow:auto;gap:.2rem;min-height:0}
+.skillGrid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.35rem}
+.skillCard {position:relative;display:flex;flex-direction:column;justify-content:center;gap:.12rem;min-height:5.4rem;background:linear-gradient(150deg,#c4edf5,#7cb4d6);color:#153754;padding:.22rem .12rem;border:2px solid #205d86;border-radius:.7rem;box-shadow:0 .12rem #11395c;text-align:center}
+.skillCard .art{width:2.6rem;height:2.6rem;object-fit:contain;filter:drop-shadow(0 .05rem #1f395f55)}
+.skillCard small{font-size:.65rem;line-height:1.12;max-width:100%;overflow-wrap:anywhere}
+.skillCard b{font-size:.72rem;background:#184a73;color:#f7f8ca;padding:.08rem .3rem;border-radius:.35rem}
+.skillCard.lockedSkill .art{opacity:.88}
+.skillCard.chosen{border-color:#ffdb56;box-shadow:0 0 .3rem #ffdd57}
+.skillSide{display:flex;flex-direction:column;gap:.3rem;min-width:0;overflow:auto;padding:.08rem .04rem;touch-action:pan-y}
+.layoutTitle{font-size:.81rem;text-align:center;color:#fff6ba}
+.skillLayout {position:relative;aspect-ratio:13/15}
+#skillEditor {width:100%;flex-shrink:0;max-height:40vh;border:2px solid #6bb6d5;border-radius:1rem;background:radial-gradient(ellipse at 50% 42%,#759da5,#183c56);overflow:hidden;touch-action:none}
+.skillGuide{position:absolute;left:0;right:0;top:42%;text-align:center;color:#c5dce0aa;font-size:.67rem;pointer-events:none}
+.layoutHint{font-size:.65rem;line-height:1.25;color:#daf0ff;text-align:center}
+.skillDetail{background:#123f67;color:#fff3c8;border:1px solid #7bc3de;border-radius:.65rem;padding:.44rem;min-width:0}
+.skillDetailHead{display:flex;align-items:center;gap:.23rem}
+.skillDetailHead>.art{width:2.3rem;height:2.3rem}
+.skillDetail h3{font-size:.86rem;line-height:1.1;margin:.04rem 0}
+.skillDetail p{font: .75rem Body,sans-serif;line-height:1.2;margin:.28rem 0;color:#fff5e6}
+.skillDetail small{display:block;font-size:.68rem;line-height:1.23;color:#cdeefb}
+.skillBuy{display:flex;flex-direction:column;gap:.3rem;margin:.35rem 0}
+.skillBuy button,.skillDetail>.small{width:100%;min-height:1.9rem;font-size:.70rem;padding:.20rem .18rem}
+.skillBuy .art{width:1rem;height:1rem}
+.skillMax{text-align:center;color:#cef7a0!important}
+.activeSlot{position:absolute;transform:translate(-50%,-50%);display:grid;place-items:center;border:2px solid #0b2548;border-radius:50%;background:conic-gradient(#ffdb50 var(--charge,100%),#193957 var(--charge,100%));box-shadow:0 .15rem #102e4c;pointer-events:auto;touch-action:none;transition:none!important}
+.activeSlot::before{content:'';position:absolute;inset:12%;border-radius:50%;background:linear-gradient(#61d4e4,#225694);pointer-events:none}
+.activeSlot>.art{position:relative;width:76%;height:76%;object-fit:contain;pointer-events:none}
+.activeSlot>b{position:absolute;bottom:-.25rem;right:0;background:#102f50;color:#ffefba;border-radius:.4rem;padding:.06rem .24rem;font-size:.72rem;line-height:1.0;pointer-events:none}
+.activeSlot em{position:absolute;top:-.33rem;left:35%;right:auto;color:#ffe45c;background:#23476a;border-radius:.5rem;font-size:.70rem;font-style:normal;pointer-events:none}
+.activeSlot.linked{border-color:#ffda4f;box-shadow:0 .12rem #b17b32,0 0 .25rem #ffde62}
+.editorSkill{width:30%;aspect-ratio:1}
+.battleLayout{position:absolute;right:max(1.3%,env(safe-area-inset-right));bottom:calc(var(--foot) + .4rem);width:min(47vw,13rem);height:min(43vh,15rem);pointer-events:none;z-index:4}
+.battleSkill{width:30%;max-width:4rem;aspect-ratio:1}
+.battleSkill.ready::before{background:linear-gradient(#b8ed7c,#168d6b)}
+.battleSkill.running::before{background:linear-gradient(#ffe070,#df6d27)}
+.battleSkill.running{box-shadow:0 0 .42rem #ffd966}
+.legacyWeapons{display:flex;justify-content:center;flex-wrap:wrap;gap:.15rem}
+.legacyWeapons .small{width:2.5rem;min-width:0;height:2rem;padding:.08rem}
+.legacyWeapons .art{width:1.6rem;height:1.6rem}
+@media(max-width:370px){.skillShop{gap:.28rem;padding-left:.19rem;padding-right:.19rem}.skillCard{min-height:4.8rem}.skillCard .art{width:2.1rem;height:2.1rem}.skillDetail{padding:.25rem}.skillDetail p{font-size:.70rem}}
+@media(min-width:720px) and (orientation:landscape){.skillShop{grid-template-columns:1.5fr 1fr;max-width:48rem}.skillGrid{grid-template-columns:repeat(4,minmax(0,1fr))}.skillSide{display:grid;grid-template-columns:1fr 1fr;align-items:start}.layoutTitle,.layoutHint{grid-column:1/-1}.skillDetail{grid-column:2;grid-row:2}#skillEditor{grid-column:1;grid-row:2}}

@@ -10,7 +10,7 @@ browser(async(p,u)=>{
   assert.equal(await p.locator('.classTile span').count(),0);
   await tap('try:8');await tap('wear');assert.equal(await p.evaluate(()=>test.save.classId),'cosmic');
   assert.deepEqual(await p.evaluate(()=>test.save.classOwned),['sailor']);
-  await tap('tab:1');await tap('gun:5');assert.equal(await p.evaluate(()=>test.save.weapon),5);
+  await tap('wardrobe');await tap('try:0');await tap('gun:5');await tap('try:8');await tap('wear');assert.equal(await p.evaluate(()=>test.save.weapon),5);
   assert.deepEqual(await p.evaluate(()=>test.save.owned),[0]);assert.equal(await p.evaluate(()=>test.save.coins),0);
   await tap('home');await tap('start');
   assert.equal(await p.evaluate(()=>test.run.character.id),'cosmic');assert.equal(await p.evaluate(()=>test.run.weapon),4);

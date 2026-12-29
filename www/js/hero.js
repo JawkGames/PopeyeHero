@@ -397,21 +397,23 @@ export async function makeHero() {
   root.userData.grips = grips;
   root.userData.forearms=forearms;
   let phase = 0;
-  root.userData.pose = (time, dt, moving = false, firing = 0, power = false, home = false, armed = false, dual = false, left = 0, right = firing) => {
+  root.userData.pose = (time, dt, moving = false, firing = 0, power = false, home = false, armed = false, dual = false, left = 0, right = firing, roll = 0) => {
     phase += dt * (moving ? 12 : 4);
     let pace = moving ? Math.sin(phase) : 0;
     body.position.y = 1.12 + (moving ? 0.105 * Math.abs(pace) : 0.022 * Math.sin(time * 3));
     body.rotation.z = 0.043 * (moving ? pace : Math.sin(time * 2));
-    body.rotation.x = (moving ? 0.06 : 0) - firing * 0.25;
+    body.rotation.x = (moving ? 0.06 : 0) - firing * 0.25 + roll;
+    if(roll){body.position.y+=.15*Math.sin(Math.min(Math.PI,roll*.5));}
     neck.rotation.y = (home ? 0.18 : 0.05) * Math.sin(time * 1.9);
     neck.rotation.x = home ? 0.03 * Math.cos(time * 2) : -0.12;
     legs.forEach((l, i) => {
       let s = i ? 1 : -1;
-      l.rotation.x = s * pace * 0.72;
+      l.rotation.x = roll ? -0.97 : s * pace * 0.72;
       l.rotation.z = s * 0.066;
       let a = arms[i], fore = forearms[i];
       const hasGun = armed && (i === 1 || dual), recoil = i === 1 ? right : left;
-      if (hasGun) {
+      if(roll){a.rotation.set(-1.10,0,s*.10);fore.rotation.set(-.80,0,0);}
+      else if (hasGun) {
         a.rotation.set(-0.72 - recoil*0.42, 0, s*0.12);
         fore.rotation.set(-0.85 - recoil*1.1, 0, s*0.035);
         grips[i].rotation.set(pi/2 + recoil*0.5,0,0);

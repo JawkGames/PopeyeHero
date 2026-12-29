@@ -25,10 +25,17 @@ for(const [stage,c] of cases){
  let s=Math.min(20,Math.floor((Number(stage)-1)/7)),stats=Object.fromEntries(['hp','damage','speed','rate','armor','magnet','luck','crit'].map(k=>[k,s]));
  let result;
  for(let attempt=0;attempt<3;attempt++){
-  let r=new Run(Number(stage),stats,0,()=>{},c),dir=[1,0];
+  const choices=Number(stage)===1?[]:Number(stage)<25?['spinach','dash']:['spinach','rage','heal','lightning','wave'];
+  const levels=Object.fromEntries(choices.map(id=>[id,Math.min(5,1+Math.floor(Number(stage)/30))]));
+  const slots=choices.map((id,i)=>({id,x:i%2?.3:.75,y:.15+i*.16}));
+  let r=new Run(Number(stage),stats,0,()=>{},c,{levels,slots}),dir=[1,0];
   for(let i=0;i<720*30&&!r.result;i++){
     if(r.offers){r.choose(r.offers.reduce((a,v,j)=>priority.indexOf(v.id)<priority.indexOf(r.offers[a].id)?j:a,0));}
-    if(r.skillReady===1)r.skill();
+    if(r.active.ready('spinach'))r.skill();
+    if(r.active.ready('heal')&&r.player.hp<r.player.maxHp*.65)r.useActive('heal');
+    if(r.active.ready('rage')&&r.enemies.length>4)r.useActive('rage');
+    if(r.active.ready('lightning')&&r.enemies.length>4)r.useActive('lightning');
+    if(r.active.ready('wave')&&r.enemies.some(e=>Math.hypot(e.x-r.player.x,e.z-r.player.z)<2))r.useActive('wave');
     if(i%6===0)dir=direction(r,r.time);
     r.step(1/30,...dir);
   }
