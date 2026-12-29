@@ -282,6 +282,7 @@ export class World {
     for (let f of [this.sphere, this.bits, this.ring, this.disc, this.stripe, this.spark]) f();
     const h = this.hero;
     this.ordnance.reset();this.fx.begin();
+    if(!run.defeatedBoss&&this.defeatedModel){this.play.remove(this.defeatedModel);this.defeatedModel=null;}
     if(run.defeatedBoss){
       const e=run.defeatedBoss;if(!this.defeatedModel){this.defeatedModel=makeEnemy(e.index,e.cycle);this.play.add(this.defeatedModel);}
       const m=this.defeatedModel,u=Math.max(0,Math.min(1,1-run.defeatDelay/1.7));

@@ -4,6 +4,11 @@
 
 Türkçe, dikey, tek oyunculu 3B aksiyon oyunu. Popeye ile sonsuz deniz seferinde 30 biyomu keşfet. Her biyomda dört normal ada ve bir kaptan adası var. Dalgalardan sağ çıkıp bir sonraki bölümü aç.
 
+## v1.8.3 — Gerçek düşman temizliği
+
+- Her zamanlı dalganın kesin ana düşman kotası önceden belirlenir. Saha doluysa doğumlar sırada bekler; zaman dolunca kalanlar çıkmaya devam eder. Son düşman ölmeden ve sırada bekleyen doğumlar bitmeden normal bölüm kazanılmaz. Kaptan yenilince çağırdığı canlı düşmanlar da temizlenmelidir. Bölünen düşmanların yavruları eksiksiz sayılır.
+- Alttaki çubuk gerçek düşman temizleme ilerlemesini gösterir; düşman sayısı yazmaz. Kaptan portresi ve ayrı dalga süresi korunur.
+
 ## v1.8.2 — İki kat dalga süresi ve savaş ilerlemesi
 
 - Üç zamanlı dalganın her biri eski sürenin tam iki katı. Kaptan dövüşü ve normal son düşman temizliği değişmez. Alttaki ince çizgi üç dalganın toplam ilerlemesini, dalga sonu işaretlerini ve kaptan adasındaki gerçek kaptan portresini gösterir.

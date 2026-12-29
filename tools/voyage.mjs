@@ -27,7 +27,7 @@ for(let n=1;n<=600;n++){
  assert.equal(r.nextXp,r.bossStage?10:15);assert(r.roster.every(i=>!creatures[i].boss));
  if(r.bossStage)assert(creatures[r.bossIndex].boss);else assert.equal(r.bossIndex,null);
 }
-const regular=new Run(1);regular.wave=3;regular.timeLeft=0;regular.director(.016);assert.equal(regular.boss,null);assert(regular.clearing>0);regular.director(.016);assert.equal(regular.result,'win');
+const regular=new Run(1);regular.wave=3;regular.timeLeft=0;regular.director(.016);assert.equal(regular.boss,null);assert(regular.clearing>0);regular.director(.016);assert.equal(regular.result,null);assert(regular.wavePlan.some(w=>w.spawned<w.quota));
 const r=new Run(5),enemy=r.spawnEnemy(r.roster[0],0,4);r.shot({x:0,z:1,y:.5},'enemyBolt',0,3,13,.2,{enemy:true});r.addZone(0,0,3,.5);r.warnings.push({x:0,z:0});
 r.wave=3;r.timeLeft=0;r.director(.016);assert(r.boss&&r.bossIntro>2);assert.equal(r.enemies.length,1);assert(!r.shots.some(s=>s.enemy));assert.equal(r.zones.length,0);assert.equal(r.warnings.length,0);
 const before=r.time,px=r.player.x,pz=r.player.z;for(let i=0;i<135;i++)r.step(1/60,1,1);assert.equal(r.time,before);assert.equal(r.player.x,px);assert.equal(r.player.z,pz);r.director(20);assert.equal(r.enemies.length,1);

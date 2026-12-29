@@ -166,6 +166,27 @@ const roles = {
 export function bossForStage(stage){return bossAt(Math.max(1,Math.floor(stage)));}
 export const TIMED_WAVES=3,WAVE_DURATION_MULTIPLIER=2;
 export function timedWaveSeconds(wave,local,region){return WAVE_DURATION_MULTIPLIER*(22+wave*3+local+Math.min(4,region));}
+// Fixed, bounded primary-enemy quota for each timed wave. Calibrated against
+// the former nominal spawn cadence (65% to account for live-cap congestion).
+// The schedule distributes them over the doubled duration, with unspawned
+// members carried forward instead of discarded whenever the arena is full.
+export function plannedWaveQuota(stage,wave){
+ const local=stopFor(stage),region=Math.floor(biomeFor(stage)/5),scale=stageSpeed(stage);
+ const batch=3+(wave-1)+Number(local===1);
+ const delay=Math.max(.31,(.88-wave*.12-(scale-1)*.15)*(local===1?1.15:1));
+ return Math.max(batch,Math.min(650,Math.round(timedWaveSeconds(wave,local,region)*batch/delay*.65)));
+}
+export function enemyProgress(run){
+ const planned=run.wavePlan.reduce((sum,w)=>sum+w.quota,0);
+ const pending=run.wavePlan.reduce((sum,w)=>sum+Math.max(0,w.quota-w.spawned),0);
+ const live=run.enemies.length,children=run.pendingChildren.length;
+ const total=planned+run.extraTotal,remaining=pending+live+children,resolved=Math.max(0,total-remaining);
+ // Captain encounter and summons have their own health/cleanup phase.
+ // Pre-captain bar fills only once the real boss has arrived.
+ const arrived=run.bossStage&&run.bossStarted;
+ const fraction=run.result==='win'||arrived?1:Math.min(.995,total>0?resolved/total:0);
+ return {planned,pending,live,children,total,remaining,resolved,fraction};
+}
 // Derived from exactly the same timed-wave schedule as the encounter director.
 // Normal clearing and boss combat are distinct untimed/cleanup phases.
 export function waveProgress(run){
@@ -185,7 +206,9 @@ export class Run {
     this.bossStage=isBossStage(this.stage);this.bossCycle=bossCycle(this.stage);
     this.arenaRadius=ARENA_RADIUS*(this.bossStage?1.19:1);
     this.playerRadius=PLAYER_RADIUS*(this.bossStage?1.19:1);
-    this.bossIntro=0;this.clearing=0;this.defeatDelay=0;this.defeatedBoss=null;
+    this.bossIntro=0;this.clearing=0;this.defeatDelay=0;this.defeatedBoss=null;this.bossStarted=false;this.bossDefeated=false;this.bossArrivalPrepared=false;
+    this.wavePlan=Array.from({length:TIMED_WAVES},(_,i)=>({quota:plannedWaveQuota(this.stage,i+1),spawned:0,due:0}));
+    this.pendingChildren=[];this.extraTotal=0;
     this.emit = emit;
     this.character = classById(classId);
     this.gear={...neutralGear(),...(gear||{})};
@@ -373,7 +396,7 @@ export class Run {
     this.emit('heal', p.x, p.z, p.hp);
   }
 
-  spawnEnemy(index, x, z, boss = false, baby = false) {
+  spawnEnemy(index, x, z, boss = false, baby = false, plannedWave = null, countedExtra = false) {
     const role = baby ? 'chase' : creatures[index].role;
     const [hp, move, size] = roles[role] || roles.chase;
     const elite = !baby && !boss && this.local === 3 && rnd() < 0.19;
@@ -416,13 +439,19 @@ export class Run {
     inside(o, this.arenaRadius - o.r);
     o.yaw = bearing(o, this.player);
     this.enemies.push(o);
+    if(boss)this.bossStarted=true;
+    const plan=Number.isInteger(plannedWave)?this.wavePlan[plannedWave]:null;
+    if(plan&&plan.spawned<plan.quota){plan.spawned++;o.plannedWave=plannedWave;}
+    else if(!countedExtra)this.extraTotal++;
     return o;
   }
-  spawnGroup(boss = false) {
+  spawnGroup(boss = false, scheduled = false) {
     const p = this.player;
     if(!boss)this.spawnGroupCount++;
     const cap = boss ? MAX_ENEMIES : enemyLimit(this.wave, this.region, !!this.boss);
-    const amount = boss ? 1 : Math.min(cap - this.enemies.length, 3 + (this.wave - 1) + Number(this.local === 1) + Number(this.burst > 0));
+    const eligible=w=>scheduled?w.due:w.quota;
+    const available=this.wavePlan.reduce((sum,w)=>sum+Math.max(0,eligible(w)-w.spawned),0);
+    const amount = boss ? 1 : Math.min(Math.max(0,cap - this.enemies.length), available, 3 + (this.wave - 1) + Number(this.local === 1) + Number(this.burst > 0));
     // All advertised species take turns; never spawn an unlisted ranged enemy.
     const n=this.roster.length;
     const a = rnd() * TAU;
@@ -446,59 +475,103 @@ export class Run {
         if (clearance > score) { pos = candidate; score = clearance; }
         if (clearance > 1.25) break;
       }
+      // Deterministic rescue search on land avoids a stuck queue at a shore
+      // or unlucky random ring. Never spawn inside the player or another tank.
+      if(!pos||score<.75){
+        for(let ring=1;ring<=3;ring++)for(let j=0;j<24;j++){
+          const rad=(this.arenaRadius-2)*ring/3,ang=a+j*TAU/24;
+          const candidate={x:sin(ang)*rad,z:cos(ang)*rad};
+          if(distance(candidate,p)<5)continue;
+          let clearance=3;for(const e of this.enemies)clearance=Math.min(clearance,distance(candidate,e));
+          if(clearance>score){score=clearance;pos=candidate;}
+        }
+      }
       if (!pos || score < 0.75) continue;
-      const e = this.spawnEnemy(index, pos.x, pos.z, boss);
+      const planned=boss?null:this.wavePlan.findIndex(w=>w.spawned<eligible(w));
+      if(!boss&&planned<0)continue;
+      const e = this.spawnEnemy(index, pos.x, pos.z, boss,false,planned);
       if (boss) {
         this.boss=e;this.bossIntro=2.35;e.cd=1.5;
         this.emit('boss',e.x,e.z,index);
       }
     }
   }
-  clearThreats(){
-    // Remove only ordinary enemies/hazards; this is not a kill chain or loot farm.
-    this.enemies=this.enemies.filter(e=>e.boss&&e.hp>0);
+  clearHazards(){
     this.shots=this.shots.filter(s=>!s.enemy);this.zones.length=0;this.warnings.length=0;
     for(const d of this.drops)d.pull=true;
   }
+  clearThreats(){
+    // Captain's explicit arrival is the only permitted ordinary-body purge.
+    // Existing live bodies receive a visible effect but no kill/loot credit.
+    // Undeployed planned members and unborn split offspring are cancelled.
+    for(const e of this.enemies)if(!e.boss&&e.hp>0)this.emit('purge',e.x,e.z,e.r);
+    this.enemies=this.enemies.filter(e=>e.boss&&e.hp>0);
+    this.extraTotal=Math.max(0,this.extraTotal-this.pendingChildren.length);this.pendingChildren.length=0;
+    for(const w of this.wavePlan){w.quota=w.spawned;w.due=w.spawned;}
+    this.clearHazards();
+  }
+  flushChildren(){
+    const cap=enemyLimit(this.wave,this.region,false);
+    while(this.pendingChildren.length&&this.enemies.length<cap){
+      const child=this.pendingChildren.shift();
+      this.spawnEnemy(child.index,child.x,child.z,false,true,null,true);
+    }
+  }
+  updateSpawnDue(){
+    const index=this.wave-1;
+    for(let i=0;i<this.wavePlan.length;i++){
+      const w=this.wavePlan[i];
+      if(i<index||this.clearing)w.due=w.quota;
+      else if(i===index)w.due=Math.min(w.quota,Math.max(w.due,Math.ceil(w.quota*(1-this.timeLeft/this.duration))));
+    }
+  }
+  scheduledSpawns(dt){
+    this.flushChildren();
+    this.spawn-=dt;this.burst-=dt;
+    if(this.spawn<=0){
+      const limit=enemyLimit(this.wave,this.region,false);
+      if(this.enemies.length<limit)this.spawnGroup(false,true);
+      const delay=Math.max(.31,(.88-this.wave*.12-(this.scale-1)*.15)*(this.local===1?1.15:1));
+      this.spawn=delay*(.92+rnd()*.16);
+    }
+  }
   completeStage(){
-    if(this.result||this.player.hp<=0)return;
+    // No victory while a dead body still needs reap (it may split), while a
+    // live enemy remains, or while any ordinary quota/child is still queued.
+    if(this.result||this.player.hp<=0||this.defeatDelay>0||this.bossIntro>0||!this.clearing||this.enemies.length||this.pendingChildren.length||this.wavePlan.some(w=>w.spawned<w.quota)||this.bossStage&&!this.bossDefeated)return false;
     for(const d of this.drops)if(d.kind==='coin')this.gold+=d.value;
-    this.drops.length=0;this.clearThreats();this.boss=null;
+    this.drops.length=0;this.clearHazards();this.boss=null;
     this.gold+=Math.round(((this.bossStage?45:22)+this.stage*(this.bossStage?1.15:.72))*(1+Math.min(.60,this.gear.gold+(this.character.gold||0))));
-    this.finish('win');
+    this.finish('win');return true;
   }
   director(dt) {
-    if(this.boss)return; // only explicitly summoning bosses create reinforcements.
+    if(this.boss)return;
     if(this.clearing){
-      this.clearing=Math.max(.001,this.clearing-dt);
-      if(!this.enemies.length||this.clearing<=.001)this.completeStage();
-      return;
+      // Unlimited final cleanup. All scheduled enemies and split offspring
+      // eventually spawn under the cap, then only true field clearance wins.
+      if(!this.bossStage){this.updateSpawnDue();this.scheduledSpawns(dt);}
+      else this.flushChildren();
+      this.completeStage();return;
     }
     const overflow=Math.max(0,dt-this.timeLeft);
     this.timeLeft=Math.max(0,this.timeLeft-dt);
+    this.updateSpawnDue();
     if(!this.timeLeft){
       for(const d of this.drops)d.pull=true;
       if(this.wave===TIMED_WAVES){
         if(this.bossStage){
-          this.clearThreats();
+          if(!this.bossArrivalPrepared){this.clearThreats();this.bossArrivalPrepared=true;}
           this.spawnGroup(true);
           if(this.boss)this.player.invul=Math.max(this.player.invul,2.85);
-          // A failed safe spawn retries next frame, never spawns ordinary enemies after the final wave.
           return;
-        }else{this.clearing=9;return;}
+        }else{this.clearing=1;this.updateSpawnDue();this.scheduledSpawns(dt);this.completeStage();return;}
       }else{
         this.wave++;this.setWave();this.timeLeft=Math.max(0,this.timeLeft-overflow);this.spawn=1.3;this.heal(6);
-        this.emit('wave',this.player.x,this.player.z,this.wave);
+        this.updateSpawnDue();this.emit('wave',this.player.x,this.player.z,this.wave);
       }
     }
     if(this.local===2&&this.timeLeft%9<2)this.burst=.3;
-    this.spawn-=dt;this.burst-=dt;
-    if(this.spawn<=0){
-      const limit=enemyLimit(this.wave,this.region,false);
-      if(this.enemies.length<limit)this.spawnGroup();
-      const delay=Math.max(.31,(.88-this.wave*.12-(this.scale-1)*.15)*(this.local===1?1.15:1));
-      this.spawn=delay*(.92+rnd()*.16);
-    }
+    this.scheduledSpawns(dt);
     if(this.bossStage&&this.clock.storm===0){this.clock.storm=6;this.addZone(this.player.x,this.player.z,1.4,1.4);}
   }
   nearest(pos, exclude = null) {
@@ -1155,8 +1228,7 @@ export class Run {
   }
   reap() {
     // Resolve chains once per body, even if one explosion fells another enemy.
-    let defeated = false,
-      dead;
+    let defeatedCaptain=null,dead;
     do {
       dead = this.enemies.filter((e) => e.hp <= 0);
       if (dead.length === 0) break;
@@ -1167,12 +1239,12 @@ export class Run {
         if (this.ranks.regain && this.kills % 8 === 0) this.heal(4 * this.ranks.regain);
         if(this.gear.killHeal>0&&!e.baby&&!e.exploded)this.gearHeal(this.gear.killHeal);
         if (e.boss) {
-          defeated = true;
+          defeatedCaptain=e;
           continue;
         }
         if (e.exploded) continue;
-        if (e.role === 'split' && !e.baby && this.enemies.length < MAX_ENEMIES - 2) {
-          for (const dir of [-1, 1]) this.spawnEnemy(e.index, e.x + dir * 0.5, e.z, false, true);
+        if (e.role === 'split' && !e.baby) {
+          for (const dir of [-1, 1]){this.pendingChildren.push({index:e.index,x:e.x+dir*.5,z:e.z});this.extraTotal++;}
         }
         const luck=1+this.stats.luck*.02+this.ranks.luck*.35+this.gear.luck;
         if (!e.baby || rnd() < 0.55) this.drop(e, 'gem', e.elite ? 3 : 1);
@@ -1189,10 +1261,15 @@ export class Run {
         if (this.ranks.blast && !e.baby)
           this.explode(e.x, e.z, 1.55, this.damage() * 0.65 * this.ranks.blast, false, 'blast');
       }
-    } while (this.ranks.blast);
-    if(defeated&&this.player.hp>0){
-      const captain=this.boss||dead.find(e=>e.boss);if(captain){this.defeatedBoss={index:captain.index,cycle:captain.cycle,x:captain.x,z:captain.z,yaw:captain.yaw,scale:captain.scale};this.defeatDelay=1.7;this.boss=null;this.clearThreats();this.emit('bossDefeat',captain.x,captain.z,captain.index);}
-      else this.completeStage();
+    } while (true);
+    this.flushChildren();
+    if(defeatedCaptain&&!this.bossDefeated){
+      const captain=defeatedCaptain;this.bossDefeated=true;this.clearing=1;this.boss=null;
+      // Keep all living summoned adds; resume play after the cinematic and
+      // require the player to defeat them. No residual captain hazards.
+      this.clearHazards();
+      if(this.player.hp>0){this.defeatedBoss={index:captain.index,cycle:captain.cycle,x:captain.x,z:captain.z,yaw:captain.yaw,scale:captain.scale};this.defeatDelay=1.7;this.emit('bossDefeat',captain.x,captain.z,captain.index);}
+      else{this.defeatedBoss=null;this.defeatDelay=0;}
     }
   }
   collect(dt) {
@@ -1219,6 +1296,7 @@ export class Run {
   }
   finish(result) {
     if (this.result) return;
+    if(result==='win'&&(this.player.hp<=0||this.defeatDelay>0||this.bossIntro>0||!this.clearing||this.enemies.length||this.pendingChildren.length||this.wavePlan.some(w=>w.spawned<w.quota)||this.bossStage&&!this.bossDefeated))return;
     this.result = result;
     this.offers = null;
     this.emit(result, this.player.x, this.player.z, this.gold);
@@ -1234,7 +1312,7 @@ export class Run {
     const steps = Math.ceil(Math.min(dt, 0.25) * 60);
     dt = Math.min(dt, 0.25) / steps;
     for (let i = 0; i < steps; i++) {
-      if(this.defeatDelay>0){this.defeatDelay=Math.max(0,this.defeatDelay-dt);p.moving=false;if(this.defeatDelay<=0){this.completeStage();return;}continue;}
+      if(this.defeatDelay>0){this.defeatDelay=Math.max(0,this.defeatDelay-dt);p.moving=false;if(this.defeatDelay<=0){this.defeatedBoss=null;if(this.completeStage())return;}continue;}
       if(this.bossIntro>0){this.bossIntro=Math.max(0,this.bossIntro-dt);p.moving=false;continue;}
       this.time += dt;
       decay(p, ['flash', 'invul', 'power', 'firing', 'firingLeft', 'firingRight'], dt);
@@ -1259,9 +1337,10 @@ export class Run {
       this.attackPlayer();
       this.moveShots(dt);
       this.reap();
-      if(this.defeatDelay>0)continue;
       if (p.hp <= 0) this.finish('lose');
       if (this.result) return;
+      if(this.defeatDelay>0)continue;
+      if(this.clearing&&this.completeStage())return;
       this.collect(dt);
       this.draft();
       if (this.offers) return;

@@ -8,7 +8,7 @@ import { SLOTS, RARITIES, SETS, hydrateEquipment, gearBonuses, itemStats, itemIc
 import { GRAPHICS, graphicsLevel } from './graphics.js';
 import { islands } from './islands.js';
 import { creatures } from './creatures.js';
-import { Run, weapons, upgrades, bossForStage, waveProgress } from './combat.js';
+import { Run, weapons, upgrades, bossForStage, waveProgress, enemyProgress } from './combat.js';
 import { bossProfile, bossCycle, cycleName } from './bosses.js';
 import { BIOMES,groupFor,biomeFor,cycleFor,stopFor,stageRoster,voyageBoss,isBossStage,groupStage,nextStage,stopName } from './voyage.js';
 import * as audio from './audio.js';
@@ -211,7 +211,7 @@ function goHome() {
       btn('shop', img('harbor-market') + 'Tersane') +
       btn('book', img('book') + 'Günlük') +
       btn('tasks', img('chest') + 'Görevler', goals().some((g) => g.ready) ? 'notice' : '') +
-      '</nav><small class="build-label">v1.8.2</small>',
+      '</nav><small class="build-label">v1.8.3</small>',
     'home',
   );
 }
@@ -557,7 +557,7 @@ function renderSettings(){
       (!adsNative()&&location.hostname!=='appassets.androidplatform.net'&&location.protocol!=='file:'?btn('fullscreen',img('ui-fullscreen','uiGlyph')+' Tam ekran · O','option'):'')+
       btn('help', 'Nasıl oynanır?', 'option yellow') +
       btn('applySettings', img('ui-check','uiGlyph')+' Tamam', 'action go') +
-      btn('cancelSettings',img('ui-back','uiGlyph')+' Geri','option')+'<small>Jawk · Popeye Hero 1.8.2</small>',
+      btn('cancelSettings',img('ui-back','uiGlyph')+' Geri','option')+'<small>Jawk · Popeye Hero 1.8.3</small>',
   );
 }
 function help() {
@@ -578,7 +578,7 @@ function introCaptain(index){
 const countdown=seconds=>{const n=Math.max(0,Math.ceil(seconds-1e-8));return Math.floor(n/60)+':'+String(n%60).padStart(2,'0');};
 function waveProgressMarkup(run){
  const w=waveProgress(run),portrait=run.bossStage&&Number.isInteger(run.bossIndex)?'<span class="waveEndpoint" role="img" aria-label="Kaptan: '+creatures[run.bossIndex].name+'" data-boss-index="'+run.bossIndex+'">'+mob(run.bossIndex)+'</span>':'';
- return '<div class="waveProgress" id="waveProgress" data-phase="'+w.phase+'"><div class="waveLine"><small id="waveProgressLabel"></small><div class="waveTrack" role="progressbar" aria-label="Bölümün zamanlı dalgaları" aria-valuemin="0" aria-valuemax="'+w.total+'" aria-valuenow="0"><i id="waveProgressFill"></i>'+w.markers.map((m,i)=>'<span class="waveTick" style="left:'+m*100+'%" aria-label="Dalga '+(i+1)+' sonu"></span>').join('')+'</div></div>'+portrait+'</div>';
+ return '<div class="waveProgress" id="waveProgress" data-phase="'+w.phase+'"><div class="waveLine"><small id="waveProgressLabel"></small><div class="waveTrack" role="progressbar" aria-label="Düşmanları temizleme ilerlemesi" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="waveProgressFill"></i></div></div>'+portrait+'</div>';
 }
 function launch() {
   const s = stage;
@@ -606,7 +606,7 @@ function launch() {
   if (save.tutorial) {
     for (let i = 0; i < 3; i++) {
       let a = [-0.73, 1.19, 3.29][i];
-      let e = run.spawnEnemy(run.roster[i === 1 ? 1 : 0], Math.sin(a) * 4.8, Math.cos(a) * 4.8);
+      let e = run.spawnEnemy(run.roster[i === 1 ? 1 : 0], Math.sin(a) * 4.8, Math.cos(a) * 4.8,false,false,0);
       e.age = 0.2;
     }
     run.spawn = 1.64;
@@ -622,7 +622,6 @@ function launch() {
       '<span class="stroke">Bölüm ' +
       s +
       '</span><div class="row">' +
-      pill('skull', '<b id="count"></b>') +
       pill('coin', '<b id="gold"></b>') +
       '</div></div>' +
       '<div id="boss" class="bar"><i></i><b></b></div><div id="combo"></div>' +
@@ -661,16 +660,15 @@ function updateHud() {
   txt('#hpTxt', Math.ceil(p.hp) + ' / ' + p.maxHp);
   $('#xp').style.width = Math.min(100, (100 * run.xp) / run.nextXp) + '%';
   txt('#lv', 'Sv. ' + run.level);
-  txt('#count', run.kills);
   txt('#gold', run.gold);
   txt('#wave',run.boss?'KAPTAN':run.clearing?'SON DÜŞMANLAR':'DALGA '+run.wave+'/3');
-  txt('#clock',run.boss?'VS':countdown(run.clearing||run.timeLeft));
-  const w=waveProgress(run),progress=$('#waveProgress');
+  txt('#clock',run.boss?'VS':run.clearing?'—':countdown(run.timeLeft));
+  const w=waveProgress(run),g=enemyProgress(run),progress=$('#waveProgress');
   if(progress){
     progress.dataset.phase=w.phase;
-    $('#waveProgressFill').style.width=(w.fraction*100)+'%';
-    progress.querySelector('.waveTrack').setAttribute('aria-valuenow',w.elapsed.toFixed(2));
-    const label=w.phase==='finished'?'Bölüm tamamlandı':w.phase==='defeat'?'Kaptan yenildi!':w.phase==='arrival'?'Kaptan geliyor!':w.phase==='boss'?'Kaptan savaşı':w.phase==='clearing'?'Son düşmanlar · '+countdown(run.clearing):'Dalga '+run.wave+'/3 · '+(run.bossStage?'Kaptana':'Bölüm sonuna')+' '+countdown(w.remaining);
+    $('#waveProgressFill').style.width=(g.fraction*100)+'%';
+    progress.querySelector('.waveTrack').setAttribute('aria-valuenow',(g.fraction*100).toFixed(2));
+    const label=w.phase==='finished'?'Bölüm tamamlandı':w.phase==='defeat'?'Kaptan yenildi!':w.phase==='arrival'?'Kaptan geliyor!':w.phase==='boss'?'Kaptan savaşı':w.phase==='clearing'?(run.bossDefeated?'Kaptan yenildi · Son düşmanları temizle':'Son düşmanları temizle'):run.bossStage?'Kaptana doğru':'Düşmanları temizle';
     txt('#waveProgressLabel',label);
   }
   if(!run.bossIntro)$('.captainIntro')?.remove();

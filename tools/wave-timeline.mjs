@@ -16,7 +16,7 @@ for(const stage of [1,2,5,26,50,75,100,150,151,155,300,100000]){
  }
  assert.equal(waveProgress(r).fraction,1);assert.equal(waveProgress(r).remaining,0);
  if(r.bossStage){assert.equal(r.boss.index,bossForStage(stage));assert.equal(r.bossIntro,2.35);assert.equal(waveProgress(r).phase,'arrival');const hp=r.boss.hp;r.director(60);assert.equal(r.boss.hp,hp);assert.equal(r.wave,3);}
- else assert.equal(r.clearing,9);
+ else{assert.equal(r.clearing,1);assert.equal(r.result,null);}
 }
 const r=new Run(1);r.director(r.duration+.04);assert(Math.abs(r.timeLeft-(r.duration-.04))<1e-8);
 assert.equal(waveProgress(r).markers.length,2);assert(waveProgress(r).markers[0]<waveProgress(r).markers[1]);
