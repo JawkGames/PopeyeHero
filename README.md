@@ -4,6 +4,10 @@
 
 Türkçe, dikey, tek oyunculu 3B aksiyon oyunu. Popeye ile 6 denizde 30 adayı keşfet. Her adada 5 bölüm var. Üç süreli dalgayı atlatıp kaptanı yenerek bir sonraki bölümü aç.
 
+## v1.1.2 — Sekme ve delme
+
+Mermiler önce sekme haklarını kullanır, son isabetten sonra delme hakları devreye girer. Sekme hedefi uzak veya hareketli olabilir; diğer güçler yönlendirmeyi bozmaz. Bomba ve bumerang da sekebilir.
+
 ## v1.1.1 — Seviye dengesi
 
 Bölüm içi seviye atlama XP gereksinimi her seviyede önceki sürümün tam üç katıdır. İlk güç seçimi 5 yerine 15 XP ister. Diğer savaş ve kalıcı gelişim kuralları değişmedi.

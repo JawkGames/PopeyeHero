@@ -51,7 +51,7 @@ export const upgrades = [
   ['wave', 'wave', 'Gelgit', 'Çevrende itici bir dalga yaratır. Her rütbede güçlenir.', 3, 1],
   ['watch', 'clock', 'Hızlı Saat', 'Ispanak gücü %35 hızlı dolar.', 3, 1],
   ['regain', 'spinach', 'Taze Ispanak', 'Her 8 düşmanda 4 can yenilersin.', 3, 1],
-  ['ricochet', 'boomerang', 'Sekme', 'Mermilerin bir hedefe daha seker.', 3, 1],
+  ['ricochet', 'boomerang', 'Sekme', 'Her rütbede bir ek hedefe seker; delme son sekmeden sonra başlar.', 3, 1],
   ['mine', 'bomb', 'Derinlik Mayını', 'Kalabalığa otomatik bomba atarsın. Her rütbede hızlanır.', 3, 1],
   ['fish', 'fish', 'Uçan Balık', 'Ek bir güdümlü balık düzenli olarak hedef arar.', 3, 1],
   ['guard', 'bubble', 'Köpük Kalkanı', 'Her 12 saniyede bir darbeyi engeller. Rütbeyle hızlanır.', 3, 1],
@@ -205,8 +205,8 @@ export class Run {
       if (u.id === 'shell' && this.stats.armor * 0.025 + this.ranks.shell * 0.15 >= 0.65) return false;
       if (u.id === 'freeze' && this.weapon === 5) return false;
       if (u.id === 'evolve' && this.level < 5) return false;
-      // Returning blades already pierce and bombs detonate on first contact.
-      if ((u.id === 'pierce' || u.id === 'ricochet') && (this.weapon === 2 || this.weapon === 3)) return false;
+      // Returning blades already pierce; bombs detonate rather than pierce.
+      if (u.id === 'pierce' && (this.weapon === 2 || this.weapon === 3)) return false;
       return true;
     });
     if (!pool.length) {
@@ -378,8 +378,8 @@ export class Run {
       life: 1.5,
       age: 0,
       enemy: false,
-      pierce: 0,
-      bounce: 0,
+      pierce: extra.enemy || extra.orbit || kind === 'bomb' || kind === 'boomerang' ? 0 : this.ranks.pierce,
+      bounce: extra.enemy || extra.orbit ? 0 : this.ranks.ricochet,
       hits: new Set(),
       ...extra,
     });
@@ -404,7 +404,7 @@ export class Run {
         (this.weapon === 3 ? 0.26 : 0.19) * (1 + 0.2 * r.heavy + 0.12 * r.evolve), {
           life: 2.25 * (1 + 0.25 * r.range),
           element,
-          pierce: (this.weapon === 1 ? 3 : 0) + r.pierce,
+          pierce: this.weapon === 2 || this.weapon === 3 ? 0 : (this.weapon === 1 ? 3 : 0) + r.pierce,
           bounce: r.ricochet,
           homing: Boolean(r.seek) && this.weapon !== 2,
           turnRate: 2.2 + 1.7 * r.seek,
@@ -570,10 +570,42 @@ export class Run {
       }
     }
   }
+  aimBounce(s, target) {
+    s.bounceTarget = target;
+    s.yaw = bearing(s, target);
+    const travel = distance(s, target) / Math.max(0.1, s.speed);
+    s.life = Math.max(s.life, travel + 1.0);
+    if (s.kind === 'bomb') {
+      s.age = 0;
+      s.originY = s.y;
+      s.range = Math.max(0.01, distance(s, target));
+    }
+  }
+  ricochet(s) {
+    if (s.bounce <= 0 || s.orbit) return false;
+    const next = this.nearest(s, s.hits);
+    if (!next) return false;
+    s.bounce--;
+    s.didBounce = true;
+    this.aimBounce(s, next);
+    return true;
+  }
+  impactBomb(s, e = null) {
+    // The bomb still explodes on every landing. Chain only to untouched living targets.
+    if (!e) {
+      const nearest = this.nearest(s, s.hits);
+      if (nearest && distance(s, nearest) <= 1.8 + this.ranks.splash * 0.25 + nearest.r) e = nearest;
+    }
+    if (e) s.hits.add(e);
+    this.explode(s.x, s.z, 1.8 + this.ranks.splash * 0.25, s.damage, false, 'bomb', s);
+    s.bounceTarget = null;
+    if (!e || !this.ricochet(s)) s.life = 0;
+  }
   moveShots(dt) {
     const p = this.player;
     for (const s of this.shots) {
       if (s.life <= 0) continue;
+      const oldX = s.x, oldZ = s.z;
       s.age += dt;
       s.life -= dt;
       if (s.orbit) {
@@ -587,14 +619,21 @@ export class Run {
           s.hits.clear();
         }
       } else {
-        if (s.homing && s.age > 0.14) {
+        if (s.bounceTarget && (s.bounceTarget.hp <= 0 || s.hits.has(s.bounceTarget))) {
+          const next = this.nearest(s, s.hits);
+          s.bounceTarget = null;
+          if (next) this.aimBounce(s, next);
+        }
+        if (s.bounceTarget) {
+          s.yaw = bearing(s, s.bounceTarget);
+        } else if (s.homing && s.age > 0.14 && !s.didBounce) {
           const target = this.nearest(s, s.hits);
           if (target) {
             const delta = bearing(s, target) - s.yaw;
             s.yaw += clamp(Math.atan2(sin(delta), cos(delta)), -dt * (s.turnRate || 9), dt * (s.turnRate || 9));
           }
         }
-        if (s.kind === 'boomerang' && (s.returning || s.age >= 0.79 * (1 + 0.15 * this.ranks.range) || hypot(s.x, s.z) > ARENA_RADIUS + 0.5)) {
+        if (s.kind === 'boomerang' && !s.bounceTarget && (s.returning || s.age >= 0.79 * (1 + 0.15 * this.ranks.range) || hypot(s.x, s.z) > ARENA_RADIUS + 0.5)) {
           if (!s.returning) {
             s.hits.clear();
             s.returning = true;
@@ -610,9 +649,8 @@ export class Run {
         if (s.kind === 'bomb') {
           const f = Math.min(1, (s.age * s.speed) / Math.max(0.01, s.range));
           s.y = (1-f)*s.originY + 0.25*f + sin(f * Math.PI) * 1.3;
-          if (f === 1) {
-            this.explode(s.x, s.z, 1.8 + this.ranks.splash * 0.25, s.damage, false, 'bomb', s);
-            s.life = 0;
+          if (f === 1 && !s.bounceTarget) {
+            this.impactBomb(s);
             continue;
           }
         }
@@ -628,29 +666,49 @@ export class Run {
         }
         continue;
       }
+      const endX = s.x, endZ = s.z, dx = endX - oldX, dz = endZ - oldZ;
+      const length2 = dx * dx + dz * dz;
+      const impacts = [];
       for (const e of this.enemies) {
-        if (e.hp <= 0 || s.hits.has(e) || distance(s, e) > s.size + e.r) continue;
+        if (e.hp <= 0 || s.hits.has(e)) continue;
+        const radius = s.size + e.r, ox = oldX - e.x, oz = oldZ - e.z;
+        // Sweep the travelling projectile, but not the teleporting orbiting anchor.
+        let entry = 0;
+        if (s.orbit || length2 < 1e-12) {
+          if (distance(s, e) > radius) continue;
+        } else {
+          const c = ox * ox + oz * oz - radius * radius;
+          if (c > 0) {
+            const b = ox * dx + oz * dz;
+            const disc = b * b - length2 * c;
+            if (disc < 0) continue;
+            entry = (-b - Math.sqrt(disc)) / length2;
+            if (entry < 0 || entry > 1) continue;
+          }
+        }
+        impacts.push({ e, entry });
+      }
+      impacts.sort((a, b) => a.entry - b.entry);
+      for (const { e, entry } of impacts) {
+        if (e.hp <= 0 || s.hits.has(e)) continue;
+        if (!s.orbit) { s.x = oldX + dx * entry; s.z = oldZ + dz * entry; }
         if (s.kind === 'bomb') {
-          this.explode(s.x, s.z, 1.8 + this.ranks.splash * 0.25, s.damage, false, 'bomb', s);
-          s.life = 0;
+          this.impactBomb(s, e);
           break;
         }
         this.strike(e, s.damage, s.kind);
         this.applyShotEffects(e, s);
         s.hits.add(e);
-        if (s.orbit || s.kind === 'boomerang') continue;
+        s.bounceTarget = null;
+        if (s.orbit) continue;
+        // A hit spends a bounce before any penetration, even with both cards active.
+        if (this.ricochet(s)) break;
+        if (s.kind === 'boomerang') { s.x = endX; s.z = endZ; continue; }
         if (s.pierce > 0) {
           s.pierce--;
+          s.life = Math.max(s.life, s.didBounce ? 1.5 : 0);
+          s.x = endX; s.z = endZ;
           continue;
-        }
-        if (s.bounce > 0) {
-          const next = this.nearest(s, s.hits);
-          if (next && distance(next, s) < 5) {
-            s.yaw = bearing(s, next);
-            s.life = Math.max(0.6, s.life);
-            s.bounce--;
-            break;
-          }
         }
         s.life = 0;
         break;

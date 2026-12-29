@@ -64,3 +64,84 @@ for(let level=1;level<=30;level++){
 }
 assert.equal(new Run(150).nextXp,15);
 console.log('XP: 30 consecutive thresholds verified at exactly 3x; first dual-wield offer and new-stage reset preserved.');
+
+// Regression: ricochet entirely precedes penetration, with a target far beyond
+// the previous five-metre limit and the first collision at high projectile speed.
+const chainRun=(weapon=0)=>{
+  const run=new Run(1,{},weapon);
+  const spawn=(x,z)=>{
+    const e=run.spawnEnemy(run.roster[0],x,z);
+    e.hp=e.maxHp=100000;
+    e.r=.24;
+    return e;
+  };
+  return {run,spawn};
+};
+for(const kind of ['cannon','harpoon','bubble','ice','fire','fish']){
+  const {run,spawn}=chainRun();
+  // Deliberately reverse the list so collision ordering is independent of array order.
+  const last=spawn(8,13), third=spawn(8,11), second=spawn(8,3), first=spawn(0,3);
+  run.ranks.ricochet=2;run.ranks.pierce=1;run.ranks.seek=2;
+  run.shot({x:0,z:0},kind,0,32,10,.15,{life:.25,homing:true});
+  const shot=run.shots[0];
+  for(let i=0;i<900 && shot.life>0;i++){
+    run.time+=1/60;run.moveShots(1/60);
+    if(shot.hits.size<3)assert.equal(shot.pierce,1);
+  }
+  assert.deepEqual([...shot.hits],[first,second,third,last],kind);
+  assert.equal(shot.bounce,0);assert.equal(shot.pierce,0);
+  assert.equal(shot.life,0);
+}
+{
+  // A target killed by another projectile mid-flight is replaced without spending an extra bounce.
+  const {run,spawn}=chainRun();
+  const a=spawn(0,2),b=spawn(8,2),c=spawn(9,6),d=spawn(12,7.47);
+  run.shot({x:0,z:0},'cannon',0,20,10,.15,{bounce:1,pierce:1,life:2});
+  const s=run.shots[0];
+  while(!s.hits.has(a))run.moveShots(1/60);
+  assert.equal(s.bounceTarget,b);b.hp=0;
+  for(let i=0;i<300&&s.life>0;i++)run.moveShots(1/60);
+  assert.deepEqual([...s.hits],[a,c,d]);assert.equal(s.pierce,0);
+}
+for(const kind of ['bomb','boomerang']){
+  const {run,spawn}=chainRun();
+  const a=spawn(0,2),b=spawn(8,2),c=spawn(8,10);
+  run.ranks.ricochet=2;
+  run.shot({x:0,z:0},kind,0,12,10,.15,{range:2,life:2});
+  const s=run.shots[0];
+  for(let i=0;i<600&&!s.hits.has(c)&&s.life>0;i++){run.time+=1/60;run.moveShots(1/60);}
+  assert(s.hits.has(a)&&s.hits.has(b)&&s.hits.has(c),kind);
+  assert.equal(s.bounce,0);
+}
+{
+  const {run,spawn}=chainRun();const a=spawn(0,2);
+  run.shot({x:0,z:0},'cannon',0,20,10,.15,{bounce:2,pierce:1,life:1});
+  const s=run.shots[0];
+  for(let i=0;i<20;i++)run.moveShots(1/60);
+  assert(s.hits.has(a));assert.equal(s.pierce,0);assert.equal(s.bounce,2);
+  assert(s.life>0);
+}
+console.log('Ricochet: six projectile types, distance, homing then penetration, dead target retarget, bomb/boomerang, and lone target passed.');
+{
+  // Every primary projectile in a dual/fan/burst/element build inherits both upgrades.
+  const {run,spawn}=chainRun(1);
+  const a=spawn(0,8);
+  Object.assign(run.ranks,{dual:1,double:2,burstfire:2,fan:2,ricochet:3,pierce:2,
+    firebrand:1,frostbite:1,stormshot:1,venom:1,seek:2});
+  run.attackPlayer();
+  assert(run.shots.length>10);
+  assert(run.shots.every(s=>s.bounce===3&&s.pierce===5&&s.homing));
+  assert.equal(new Set(run.shots.map(s=>s.element)).size,4);
+}
+{
+  const {run,spawn}=chainRun();
+  const a=spawn(0,2),b=spawn(8,2);
+  run.shot({x:0,z:0},'cannon',0,20,10,.15,{bounce:1,pierce:1,life:1});
+  const s=run.shots[0];
+  for(let i=0;i<300&&s.life>0&&!s.hits.has(b);i++){
+    if(s.bounceTarget===b)b.z+=.04;
+    run.moveShots(1/60);
+  }
+  assert.deepEqual([...s.hits],[a,b]);assert.equal(s.bounce,0);
+}
+console.log('Full dual/element build inheritance and moving target tracking passed.');
