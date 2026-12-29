@@ -193,7 +193,7 @@ function goHome() {
       btn('shop', img('cannon') + 'Tersane') +
       btn('book', img('book') + 'Günlük') +
       btn('tasks', img('chest') + 'Görevler', goals().some((g) => g.ready) ? 'notice' : '') +
-      '</nav><small class="build-label">v1.1.0</small>',
+      '</nav><small class="build-label">v1.1.1</small>',
     'home',
   );
 }

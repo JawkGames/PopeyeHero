@@ -4,6 +4,10 @@
 
 Türkçe, dikey, tek oyunculu 3B aksiyon oyunu. Popeye ile 6 denizde 30 adayı keşfet. Her adada 5 bölüm var. Üç süreli dalgayı atlatıp kaptanı yenerek bir sonraki bölümü aç.
 
+## v1.1.1 — Seviye dengesi
+
+Bölüm içi seviye atlama XP gereksinimi her seviyede önceki sürümün tam üç katıdır. İlk güç seçimi 5 yerine 15 XP ister. Diğer savaş ve kalıcı gelişim kuralları değişmedi.
+
 ## v1.1.0 — Açık Deniz Arenası
 
 Savaş alanı önceki alanın tam 6 katıdır (yarıçap √6 kat). Kamera oyun boyunca sabit ölçekte oyuncuyu takip eder. Kalabalık dalgalar, uzaktaki doğma noktaları, iki kollu silah tutuşu, seri/yan yana/yelpaze atışları ve dört farklı element ile birleşik silah dizilimleri eklendi.

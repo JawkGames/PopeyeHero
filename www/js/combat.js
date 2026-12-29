@@ -85,6 +85,9 @@ export const upgrades = [
 
 ].map(([id, icon, name, desc, cap, rarity = 0]) => ({ id, icon, name, desc, cap, rarity }));
 
+// Preserve the advancement curve while requiring three times as much XP.
+const XP_COST_MULTIPLIER = 3;
+
 const roles = {
   chase: [1, 1, 1],
   dash: [0.88, 0.93, 0.92],
@@ -141,7 +144,7 @@ export class Run {
     this.wave = 1;
     this.level = 1;
     this.xp = 0;
-    this.nextXp = 5;
+    this.nextXp = 5 * XP_COST_MULTIPLIER;
     this.result = null;
     this.offers = null;
     this.skillReady = 0.5;
@@ -195,7 +198,7 @@ export class Run {
       st = this.stats;
     if (this.xp < this.nextXp || this.result || this.offers) return;
     this.xp -= this.nextXp;
-    this.nextXp += 3 + Math.floor(this.level / 6);
+    this.nextXp += XP_COST_MULTIPLIER * (3 + Math.floor(this.level / 6));
     this.level++;
     const pool = upgrades.filter((u) => {
       if (this.ranks[u.id] >= u.cap) return false;

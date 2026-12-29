@@ -43,3 +43,24 @@ r.applyShotEffects(e,{kind:'cannon',damage:30,element:'stormshot'});
 assert(f.hp<1000);
 assert.equal(upgrades.length,48);assert.equal(weapons.length,6);
 console.log('Chaos: sixfold arena, dense safe spawns, distinct dual-hand trajectories, delayed volleys, bomb element effects, electric chain and 48 cards passed.');
+
+// Every successive XP threshold is exactly three times the original curve.
+r=new Run(1);
+let originalCost=5;
+for(let level=1;level<=30;level++){
+  assert.equal(r.level,level);
+  assert.equal(r.nextXp,originalCost*3);
+  r.xp=r.nextXp-1;
+  r.draft();
+  assert.equal(r.level,level);
+  assert.equal(r.offers,null);
+  r.xp++;
+  r.draft();
+  assert.equal(r.level,level+1);
+  assert.equal(r.xp,0);
+  if(level===1)assert.equal(r.offers[0].id,'dual');
+  if(r.offers)r.choose(0);
+  originalCost+=3+Math.floor(level/6);
+}
+assert.equal(new Run(150).nextXp,15);
+console.log('XP: 30 consecutive thresholds verified at exactly 3x; first dual-wield offer and new-stage reset preserved.');
