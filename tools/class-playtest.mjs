@@ -14,6 +14,7 @@ function direction(r,t){
    for(const s of r.shots)if(s.enemy){const dis=Math.hypot(x-s.x,z-s.z);if(dis<3)score-=1.6/Math.max(.1,dis)**1.8;}
    for(const w of r.warnings){const dist=Math.hypot(x-w.x,z-w.z);if(dist<(w.r||.8)+1)score-=3;}
    for(const q of r.drops){const dis=Math.hypot(x-q.x,z-q.z);if(dis<4&&q.kind==='gem')score+=.09/Math.max(.4,dis);if(dis<5&&q.kind==='heart'&&p.hp<p.maxHp*.8)score+=1.2/Math.max(.4,dis);}
+   if(r.boss&&r.enemies.length<4){const dist=Math.hypot(x-r.boss.x,z-r.boss.z)-r.boss.r,goal=r.weapon===6?3.8:5.2;score-=Math.abs(dist-goal)*.27;}
    // prefer traversing the arena instead of standing against its edge
    score+=.15*Math.cos(a-t*.35);
    if(score>best){best=score;vec=[dx,dz];}

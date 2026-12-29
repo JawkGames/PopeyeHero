@@ -19,13 +19,15 @@ function inspect(root) {
   return faces;
 }
 const enemyCount = creatures.map((e, i) => inspect(makeEnemy(i)));
-assert.equal(creatures.length, 75);
-assert.equal(creatures.filter((c) => c.boss).length, 25);
+assert.equal(creatures.length, 88);
+assert.equal(creatures.filter((c) => c.boss).length, 33);
 assert.equal(weapons.length, 10);
 assert.equal(upgrades.length, 68);
 assert.equal(outfits.length, 8);
 assert.equal(islands.length, 30);
 for (let { icon } of [...weapons, ...upgrades]) assert(fs.existsSync('www/art/' + icon + '.webp'));
+for(let i=75;i<88;i++)assert(fs.existsSync('www/art/mob'+i+'.webp'));
+for(let track of ['captain-entry','captain-battle'])assert(fs.statSync('www/audio/'+track+'.ogg').size>10000);
 for (let track of ['harbor', 'rush', 'wood', 'sand', 'snow', 'lava', 'sky', 'fx'])
   assert(fs.statSync('www/audio/' + track + '.ogg').size > 30000);
 const patterns = new Set();

@@ -2,22 +2,23 @@ const browser=require('./browser.cjs'),assert=require('node:assert/strict'),fs=r
 browser(async(p,u)=>{
  const errors=[];p.on('pageerror',e=>errors.push(e.message));p.on('response',r=>{if(r.status()>=400)errors.push(r.url());});
  await p.route('**/js/main.js',async route=>{const r=await route.fetch();await route.fulfill({response:r,body:(await r.text())+'\nwindow.test={world,save,get run(){return run},get page(){return page},get panel(){return panel},get stick(){return stick},get dx(){return dx}};'});});
- await p.goto(u+'/?testads=1');await p.waitForFunction(()=>window.test?.page==='home',null,{timeout:60000});
+ await p.goto(u+'/?testads=1');await p.waitForFunction(()=>window.test?.page==='home',null,{timeout:60000});await p.evaluate(()=>{test.save.cleared=20;const now=Date.now.bind(Date);window.adClock=0;Date.now=()=>now()+window.adClock;});
  const tap=n=>p.evaluate(n=>{const e=document.querySelector('[data-cmd="'+n+'"]');if(!e||e.disabled)throw Error(n);e.click();},n);
- await tap('start');assert.equal(await p.locator('.battleSkill').count(),0);assert.equal(await p.evaluate(()=>test.run.active.equipped('spinach')),false);
+ await tap('start');await p.waitForSelector('.voyageScreen');await tap('start');await p.waitForSelector('.battle',{timeout:90000});assert.equal(await p.locator('.battleSkill').count(),0);assert.equal(await p.evaluate(()=>test.run.active.equipped('spinach')),false);
  await tap('pause');await tap('quit');await tap('home');await tap('shop');await tap('tab:1');assert.equal(await p.locator('.skillCard').count(),20);
  if(process.env.PREVIEW)await p.screenshot({path:'/tmp/hero-skills-shop.png',timeout:20000});
  // A cancelled simulated ad does not give progress; rank 1 needs one, rank 2 two.
- await tap('skillSelect:roll');await tap('skillAd:roll');await tap('skillAdCancel');assert.equal(await p.evaluate(()=>test.save.activeLevels.roll),0);
- const watch=async()=>{await tap('skillAd:roll');await p.waitForFunction(()=>!document.querySelector('[data-cmd="skillAdDone"]')?.disabled);await tap('skillAdDone');};
+ await tap('skillSelect:roll');await tap('skillAd:roll');await tap('adWatch');await tap('testAdCancel');await p.waitForFunction(()=>test.panel==='adOffer');await tap('adSkip');assert.equal(await p.evaluate(()=>test.save.activeLevels.roll),0);
+ const watch=async()=>{await p.evaluate(()=>window.adClock+=91000);await tap('skillAd:roll');await p.waitForFunction(()=>!document.querySelector('[data-cmd="adWatch"]').disabled);await tap('adWatch');await p.waitForFunction(()=>document.querySelector('[data-cmd="testAdComplete"]')&&!document.querySelector('[data-cmd="testAdComplete"]').disabled);await tap('testAdComplete');await p.waitForFunction(()=>test.page==='shop'&&!test.panel);};
  await watch();assert.equal(await p.evaluate(()=>test.save.activeLevels.roll),1);await watch();assert.equal(await p.evaluate(()=>test.save.activeLevels.roll),1);await watch();assert.equal(await p.evaluate(()=>test.save.activeLevels.roll),2);
  await p.evaluate(()=>test.save.coins=100000);
  for(const id of ['dash','sprint','stealth','shield']){await tap('skillSelect:'+id);await tap('skillGold:'+id);}
- assert.equal(await p.locator('.editorSkill').count(),5);
+ assert.equal(await p.evaluate(()=>test.save.activeSlots.length),5);
  await tap('skillSelect:spinach');await tap('skillGold:spinach');assert.equal(await p.evaluate(()=>test.panel),'replaceSkill');await tap('skillReplace:dash');
- assert.equal(await p.locator('.editorSkill').count(),5);
+ assert.equal(await p.evaluate(()=>test.save.activeSlots.length),5);
  assert(await p.evaluate(()=>test.save.activeSlots.some(s=>s.id==='spinach')));
  assert(!(await p.evaluate(()=>test.save.activeSlots.some(s=>s.id==='dash'))));
+ await tap('layout');
  // Real mouse gesture on the preview: place roll on top of sprint, then
  // separate and rejoin. All coordinates are saved in the same HUD space.
  const drag=async(from,to)=>{
@@ -31,7 +32,7 @@ browser(async(p,u)=>{
  assert.equal(await p.evaluate(()=>test.save.activeSlots.find(s=>s.id==='roll').link),null);
  await drag('roll','sprint');assert.equal(await p.evaluate(()=>test.save.activeSlots.find(s=>s.id==='roll').link),'sprint');
  if(process.env.PREVIEW)await p.screenshot({path:'/tmp/hero-skills-layout.png',timeout:20000});
- await tap('home');await tap('start');assert.equal(await p.locator('.battleSkill').count(),5);
+ await tap('layoutDone');await tap('home');await tap('start');await p.waitForSelector('.voyageScreen');await tap('start');await p.waitForSelector('.battle',{timeout:90000});assert.equal(await p.locator('.battleSkill').count(),5);
  const multi=await p.evaluate(()=>{
    const canvas=document.querySelector('canvas');
    canvas.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,pointerId:101,clientX:30,clientY:500,pointerType:'touch'}));

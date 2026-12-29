@@ -3,7 +3,7 @@ browser(async(p,u)=>{
  const errors=[];p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
  const level={shield:1,stealth:1,rage:1,heal:1,spinach:1};
  const slots=['shield','stealth','rage','heal','spinach'].map((id,i)=>({id,x:i%2?.28:.76,y:.8-i*.15,link:null}));
- await p.addInitScript(({level,slots})=>localStorage.setItem('popeye-hero-v1',JSON.stringify({activeLevels:level,activeSlots:slots,tutorial:false,graphicsTier:0,sound:2})),{level,slots});
+ await p.addInitScript(({level,slots})=>localStorage.setItem('popeye-hero-v1',JSON.stringify({activeLevels:level,activeSlots:slots,tutorial:false,graphicsTier:0,cleared:20,sound:2})),{level,slots});
  await p.route('**/js/main.js',async r=>{let f=await r.fetch();await r.fulfill({response:f,body:(await f.text())+'\nwindow.test={world,save,get run(){return run},get page(){return page},get panel(){return panel},get stick(){return stick},get dx(){return dx},get dz(){return dz}};'});});
  await p.goto(u);await p.waitForFunction(()=>window.test?.page==='home',null,{timeout:85000});
  console.log('Actual WebGL game home loaded.');
@@ -22,7 +22,7 @@ browser(async(p,u)=>{
  await click('settings');await click('qualitySelect:0');assert.equal(await p.evaluate(()=>test.world.graphics.target),3);await click('applySettings');
  await p.waitForFunction(()=>test.world.graphics.level===0,null,{timeout:90000});
  assert.equal(await p.evaluate(()=>test.world.fx.quality),0);console.log('Low applied progressively.');
- await click('start');assert.equal(await p.locator('.battleSkill').count(),5);
+ await click('start');await p.waitForSelector('.voyageScreen');await click('start');await p.waitForSelector('.battle',{timeout:90000});assert.equal(await p.locator('.battleSkill').count(),5);
  // A real mouse down and held position, not DOM .click(), catches the CSS
  // center-translation defect and the unintended movement bug.
  const el=p.locator('[data-cmd="skillUse:shield"]');const a=await el.boundingBox(),x=a.x+a.width/2,y=a.y+a.height/2;

@@ -62,7 +62,7 @@ for(let level=1;level<=30;level++){
   if(r.offers)r.choose(0);
   originalCost+=3+Math.floor(level/6);
 }
-assert.equal(new Run(150).nextXp,15);
+assert.equal(new Run(150).nextXp,10);assert.equal(new Run(151).nextXp,15);
 console.log('XP: 30 consecutive thresholds verified at exactly 3x; no first-level dual-wield offer and new-stage reset preserved.');
 
 // Regression: ricochet entirely precedes penetration, with a target far beyond

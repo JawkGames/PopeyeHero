@@ -1,6 +1,7 @@
 // Popeye Hero reklam sistemi: tek ortak göster / ödül akışı ve tüm reklam teklifleri tek tabloda.
 // Android uygulamasında gerçek AdMob (MainActivity -> AdBridge, window.HeroAds),
-// tarayıcıda reklam yok: ödüllü teklifler test için hemen ödül verir, geçiş reklamı atlanır.
+// Tarayıcı normal modunda ödül yok. ?testads=1 geliştirici önizlemesinde açık test akışı.
+import { RewardGate } from './reward-policy.js';
 export const AD_CONFIG = {
   appId: 'ca-app-pub-7983529419004158~6500007192',
   interstitial: 'ca-app-pub-7983529419004158/3488353556',
@@ -11,8 +12,13 @@ export const AD_CONFIG = {
   showTimeoutMs: 150000, // kapanış haberi gelmezse güvenlik süresi
 };
 
+const testMode=typeof window!=='undefined' && new URLSearchParams(location.search).get('testads')==='1' && location.protocol!=='file:' && location.hostname!=='appassets.androidplatform.net';
+let adStorage=null;try{if(typeof window!=='undefined')adStorage=window.localStorage;}catch{}
+const gate=new RewardGate(adStorage);
+export const rewardWait=()=>gate.seconds();
 const bridge = () => (window.HeroAds && typeof window.HeroAds.show === 'function' ? window.HeroAds : null);
 export const adsNative = () => !!bridge();
+export const rewardSupported=()=>adsNative()||testMode;
 const pending = new Map();
 let seq = 0,
   lastInterstitial = 0,
@@ -49,7 +55,8 @@ export function initAds() {
 // Ödüllü teklif gösterilebilir mi (uygulamada reklam yüklü olmalı)
 export function rewardReady() {
   const b = bridge();
-  if (!b) return true;
+  if(gate.seconds()>0||gate.active!==null)return false;
+  if (!b) return testMode;
   try {
     return !!b.ready('rewarded');
   } catch (e) {
@@ -57,28 +64,29 @@ export function rewardReady() {
   }
 }
 
-// Ödüllü reklam: yalnız ödül olayı geldiyse true. Tarayıcıda test için hemen true.
+// Every voluntary request uses the same cooldown, and only exact reward completion counts.
 export async function rewardAd() {
-  if (!bridge()) return true;
-  const r = await show('rewarded');
-  lastReward = Date.now();
-  return r.rewarded;
+  if(!rewardReady())return false;
+  const token=gate.begin();if(token===null)return false;
+  let r={shown:false,rewarded:false};
+  try{if(bridge())r=await show('rewarded');else if(testMode&&typeof window.HeroTestRewardPrompt==='function')r=await window.HeroTestRewardPrompt();}catch{}
+  if(r.shown)lastReward=Date.now();
+  return gate.finish(token,r);
 }
 
 // Bölüm sonu geçiş reklamı: ilk 3 bölümde yok, sonra aralıklı.
 export async function interstitialAd(stage) {
   const now = Date.now();
-  if (!bridge() || stage <= AD_CONFIG.interstitialFreeStages) return false;
+  if (!bridge() || stage <= AD_CONFIG.interstitialFreeStages || gate.seconds()>0 || gate.active!==null) return false;
   if (now - lastInterstitial < AD_CONFIG.interstitialGapMs || now - lastReward < AD_CONFIG.afterRewardGapMs) return false;
   let ready = false;
   try {
     ready = !!bridge().ready('interstitial');
   } catch (e) {}
   if (!ready) return false;
-  lastInterstitial = now;
-  const r = await show('interstitial');
-  lastInterstitial = Date.now();
-  return r.shown;
+  const token=gate.begin();if(token===null)return false;
+  lastInterstitial=now;const r=await show('interstitial');lastInterstitial=Date.now();
+  gate.finish(token,{shown:r.shown,rewarded:false});return r.shown;
 }
 
 // ---- Teklifler (tek tablo). ads: kaç ödüllü reklamla alınır ----

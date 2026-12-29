@@ -40,7 +40,7 @@ browser(async(p,u)=>{
     await p.screenshot({path:'/tmp/hero-hand-wardrobe.png',timeout:20000});
   }
   for(let k=0;k<9;k++){await tap('try:'+k);assert.equal(await p.evaluate(()=>test.world.hero.userData.costumeStyle),k);}
-  await tap('backShop');await tap('home');await tap('start');
+  await tap('backShop');await tap('home');await tap('start');await p.waitForSelector('.voyageScreen');await tap('start');await p.waitForSelector('.battle',{timeout:90000});
   const held=await p.evaluate(()=>{test.run.ranks.dual=1;test.world.tick(.016,test.run);return test.world.guns.map(hand=>hand[test.run.weapon].visible)});
   assert.deepEqual(held,[true,true]);assert.deepEqual(errors,[]);
   console.log('Both hands are closed, opaque indexed sculpts; nine costumes and dual-wield pose passed.');

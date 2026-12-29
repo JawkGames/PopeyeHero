@@ -10,11 +10,13 @@ browser(async(p,u)=>{
  await tap('try:1');await tap('buySuit');assert.equal(await p.evaluate(()=>test.save.classOwned.length),1);
  await p.evaluate(()=>test.save.coins=100000);await tap('buySuit');
  assert.equal(await p.evaluate(()=>test.save.classId),'guard');assert.equal(await p.evaluate(()=>test.save.coins),95800);
- await tap('try:3');await tap('rewardSuit');await tap('rewardCancel');assert.equal(await p.evaluate(()=>test.save.classAdProgress),0);
- for(let i=0;i<5;i++){await tap('rewardSuit');await p.waitForFunction(()=>!document.querySelector('[data-cmd="rewardComplete"]')?.disabled);await tap('rewardComplete');}
+ await p.evaluate(()=>{const now=Date.now.bind(Date);window.adClock=0;Date.now=()=>now()+window.adClock;});
+ await tap('try:3');await tap('rewardSuit');await tap('adWatch');await tap('testAdCancel');await p.waitForFunction(()=>test.panel==='adOffer');await tap('adSkip');assert.equal(await p.evaluate(()=>test.save.classAdProgress),0);
+ for(let i=0;i<5;i++){await p.evaluate(()=>window.adClock+=91000);await tap('rewardSuit');await p.waitForFunction(()=>!document.querySelector('[data-cmd="adWatch"]').disabled);await tap('adWatch');await p.waitForFunction(()=>document.querySelector('[data-cmd="testAdComplete"]')&&!document.querySelector('[data-cmd="testAdComplete"]').disabled);await tap('testAdComplete');await p.waitForFunction(()=>test.page==='wardrobe'&&!test.panel);}
+
  assert.equal(await p.evaluate(()=>test.save.classAdProgress),5);
  assert(await p.evaluate(()=>test.save.classOwned.includes('diver')));
- await tap('wear');await tap('home');await tap('start');
+ await tap('wear');await tap('home');await tap('start');await p.waitForSelector('.voyageScreen');await tap('start');await p.waitForSelector('.battle',{timeout:90000});
  assert.equal(await p.evaluate(()=>test.run.character.id),'diver');assert.equal(await p.evaluate(()=>test.run.weapon),1);
  assert.equal(await p.evaluate(()=>test.world.hero.userData.costumeStyle),3);
  const ranged=await p.evaluate(()=>{
@@ -28,7 +30,7 @@ browser(async(p,u)=>{
  await p.reload();await p.waitForFunction(()=>window.test?.page==='home');
  assert.equal(await p.evaluate(()=>test.save.classId),'diver');
  assert.equal(await p.evaluate(()=>test.save.classAdProgress),5);
- await tap('shop');await tap('wardrobe');await tap('try:6');await tap('buySuit');await tap('backShop');await tap('home');await tap('start');
+ await tap('shop');await tap('wardrobe');await tap('try:6');await tap('buySuit');await tap('backShop');await tap('home');await tap('start');await p.waitForSelector('.voyageScreen');await tap('start');await p.waitForSelector('.battle',{timeout:90000});
  assert.equal(await p.evaluate(()=>test.run.ranks.stormshot),1);assert.equal(await p.evaluate(()=>test.run.weapon),8);
  assert.deepEqual(errors,[]);console.log('Class showroom, insufficient gold, unlock, cancel, five test rewards, equip, persistence, starter weapon and WebGL passed.');
 },430,890)

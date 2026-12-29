@@ -2,15 +2,16 @@ import { outfits } from './hero.js';
 import { classes, classById, hydrateClasses, unlockClass, finishReward } from './classes.js';
 import { createPreviewUnlock } from './preview-unlock.js';
 import { ACTIVE_SKILLS, skillDef, hydrateActive, skillLevel, skillGold, skillAdCount,
-  skillValues, buySkillRank, rewardSkillRank, equipSkill, unequipSkill, moveSkillSlot, unpair, activeSetup } from './active-skills.js';
+  skillValues, buySkillRank, rewardSkillRank, equipSkill, unequipSkill, moveSkillSlot, resizeSkillSlot, unpair, activeSetup, slotCapacity, SLOT_MILESTONES, SLOT_SPOTS, applySlotReward } from './active-skills.js';
 import { World } from './world.js';
 import { GRAPHICS, graphicsLevel } from './graphics.js';
 import { islands } from './islands.js';
 import { creatures } from './creatures.js';
 import { Run, weapons, upgrades, bossForStage } from './combat.js';
 import { bossProfile, bossCycle, cycleName } from './bosses.js';
+import { BIOMES,groupFor,biomeFor,cycleFor,stopFor,stageRoster,voyageBoss,isBossStage,groupStage,nextStage,stopName } from './voyage.js';
 import * as audio from './audio.js';
-import { initAds, adsNative, rewardReady, rewardAd, interstitialAd, pickFieldOffer, FIELD, DRAFT_OFFERS, RESULT_OFFERS, REVIVE_OFFER } from './ads.js';
+import { initAds, adsNative, rewardReady, rewardSupported, rewardWait, rewardAd, interstitialAd, pickFieldOffer, FIELD, DRAFT_OFFERS, RESULT_OFFERS, REVIVE_OFFER } from './ads.js';
 
 const $ = (s) => document.querySelector(s),
   ui = $('#ui'),
@@ -44,6 +45,7 @@ const roles = {
   orbit: ['Avcı', 'Çevrende dolanır. Yön değiştirerek sıkışmaktan kaçın.'],
   split: ['Bölünen', 'Yenildiğinde küçük parçalara ayrılır. Geri çekilmek için yer bırak.'],
   boss: ['Kaptan', 'Alan saldırılarından kaç ve kırmızı mermilere dikkat et. Ispanağını en tehlikeli ana sakla.'],
+  bomb:['Patlayıcı','Yaklaşınca yarım saniye durur, sonra patlar. Hızla mesafe aç.'],
 };
 const save = {
   outfit: 0,
@@ -87,18 +89,17 @@ function store() {
       classId:save.classOwned.includes(save.classId)?save.classId:'sailor',
       weapon:save.owned.includes(save.weapon)?save.weapon:0,
       outfit:outfits[save.outfit]?.[1]<=sumStars()?save.outfit:0,
-      activeSlots:save.activeSlots.filter(s=>save.activeLevels[s.id]>0)}:save;
+      activeSlots:save.activeSlots.filter(s=>save.activeLevels[s.id]>0),pendingActiveSlots:save.pendingActiveSlots.filter(s=>save.activeLevels[s.id]>0)}:save;
     localStorage.setItem(key, JSON.stringify(persisted));
   } catch {
     toast('Cihazda kayıt alanı açılamadı.');
   }
 }
 const sumStars = () => Object.values(save.stars).reduce((n, x) => n + x, 0),
-  next = () => Math.min(150, save.cleared + 1);
-const idx = (s) => Math.floor((s - 1) / 5),
-  chapter = (s) => Math.floor((s - 1) / 25);
+  next = () => nextStage(save.cleared);
+const idx = biomeFor,chapter = s=>Math.floor(biomeFor(s)/5);
 const img = (name, cls = '') => '<img class="art ' + cls + '" src="art/' + name + '.webp" alt="">';
-const mob = (i) =>
+const mob = (i) => i>=75?img('mob'+i,'mobIndividual'):
   '<span class="mob" style="background-image:url(art/page' +
   Math.floor(i / 10) +
   '.webp);background-position:' +
@@ -115,7 +116,7 @@ const stars = (n, c = 'award') =>
   '<span class="' + c + '">' + [1, 2, 3].map((i) => img('star', i > n ? 'empty' : '')).join('') + '</span>';
 let page = '',
   stage = next(),
-  isle = idx(stage),
+  isle = idx(stage),voyageGroup=groupFor(stage),voyagePage=cycleFor(stage),launchSailing=false,
   panel = '',
   run,
   tab = 0,
@@ -174,7 +175,7 @@ function goHome() {
   setHero();
   run = null;
   stage = next();
-  isle = idx(stage);
+  isle = idx(stage);voyageGroup=groupFor(stage);launchSailing=false;
   playfield('home', isle);
   audio.music(false);
   const logo =
@@ -215,128 +216,48 @@ function goHome() {
       btn('shop', img('harbor-market') + 'Tersane') +
       btn('book', img('book') + 'Günlük') +
       btn('tasks', img('chest') + 'Görevler', goals().some((g) => g.ready) ? 'notice' : '') +
-      '</nav><small class="build-label">v1.6.0</small>',
+      '</nav><small class="build-label">v1.7.0</small>',
     'home',
   );
 }
-function regions() {
-  display(
-    'regions',
-    header('Deniz haritası') +
-      '<div class="scroll"><div class="intro">' +
-      save.cleared +
-      ' / 150 bölüm tamamlandı</div>' +
-      chapters
-        .map((c, i) =>
-          btn(
-            'region:' + i,
-            '<img src="art/land' +
-              i * 5 +
-              '.webp" alt=""><div><small>DENİZ ' +
-              (i + 1) +
-              '</small><h3>' +
-              c +
-              '</h3><span>Bölüm ' +
-              (i * 25 + 1) +
-              ' – ' +
-              (i * 25 + 25) +
-              '</span><b>' +
-              Math.max(0, Math.min(25, save.cleared - i * 25)) +
-              ' / 25</b></div>',
-            'box worldTile',
-          ),
-        )
-        .join('') +
-      '</div>',
-  );
-  $('.scroll').scrollTop = Math.max(0, (chapter(next()) - 1) * $('.worldTile').offsetHeight);
+function regions(v=voyagePage){
+  voyagePage=Math.max(0,Math.min(cycleFor(next()),Math.floor(v)||0));
+  display('regions',header('Deniz haritası')+
+    '<div class="row voyageNav">'+btn('voyage:-1','‹','small',voyagePage===0?'disabled':'')+
+      '<div class="pill">Sefer '+(voyagePage+1)+' · '+save.cleared+' bölüm tamamlandı</div>'+
+      btn('voyage:1','›','small',voyagePage>=cycleFor(next())?'disabled':'')+'</div>'+
+    '<div class="scroll voyageRegions">'+BIOMES.map((b,i)=>{
+      const g=voyagePage*30+i,first=groupStage(g),last=first+4,cleared=Math.max(0,Math.min(5,save.cleared-first+1));
+      return btn('region:'+g,'<img src="art/land'+i+'.webp" alt=""><div><small>'+chapters[Math.floor(i/5)]+'</small><h3>'+b.title+'</h3><span>Bölüm '+first+' – '+last+'</span><b>'+cleared+'/5 ada</b></div>','box worldTile '+(first>next()?'lockedSea':''));
+    }).join('')+'</div>');
+  const el=$('.voyageRegions');if(el&&voyagePage===cycleFor(next())){const i=biomeFor(next());const tiles=el.querySelectorAll('.worldTile');if(tiles[i])el.scrollTop=Math.max(0,tiles[i].offsetTop-el.offsetTop-100);}
 }
-function map(i = isle, n) {
-  i = Math.max(0, Math.min(29, i));
-  const change = page !== 'map' || isle !== i;
-  isle = i;
-  stage = n || Math.max(i * 5 + 1, Math.min(next(), i * 5 + 5));
-  run = null;
-  audio.music(false);
-  if (change) playfield('map', i);
-  const pts = [
-    [25, 58],
-    [41, 47],
-    [56, 59],
-    [74, 48],
-    [56, 37],
-  ];
-  let route = pts
-    .map(([x, y], j) => {
-      let prev = pts[j - 1],
-        k = i * 5 + j + 1,
-        won = save.stars[k],
-        locked = k > next();
-      return (
-        (prev
-          ? [0.39, 0.5, 0.61]
-              .map(
-                (t) =>
-                  '<i class="dot" style="left:' +
-                  (prev[0] * (1 - t) + x * t) +
-                  '%;top:' +
-                  (prev[1] * (1 - t) + y * t) +
-                  '%"></i>',
-              )
-              .join('')
-          : '') +
-        btn(
-          'stage:' + k,
-          (locked ? '<small>' + k + '</small>' + img('lock') : k) + (won ? stars(won, 'tiny') : ''),
-          'node ' + (locked ? 'locked' : won ? 'yellow' : 'green') + (stage === k ? ' hot' : ''),
-          'style="left:' + x + '%;top:' + y + '%" aria-label="Bölüm ' + k + '"',
-        )
-      );
-    })
-    .join('');
-  let boss = bossForStage(stage),
-    locked = stage > next(),
-    theme = chapters[Math.floor(i / 5)];
-  display(
-    'map',
-    header(theme, 'regions', btn('home', 'Ana ekran', 'small')) +
-      '<div class="col mapName"><div class="pill">ADA ' +
-      (i + 1) +
-      ' / 30</div><h1>' +
-      islands[i].name +
-      '</h1></div>' +
-      '<div class="mapNav">' +
-      btn('isle:-1', '‹', 'circle yellow', i === 0 ? 'disabled' : 'aria-label="Önceki ada"') +
-      btn('isle:1', '›', 'circle yellow', i === 29 ? 'disabled' : 'aria-label="Sonraki ada"') +
-      '</div>' +
-      '<div class="route">' +
-      route +
-      '</div><div class="col mapFoot"><div class="card">' +
-      mob(boss) +
-      '<div><h3>Bölüm ' +
-      stage +
-      ' · ' +
-      modes[(stage - 1) % 5] +
-      '</h3><p>' +
-      (creatures[boss].name.startsWith('Kaptan') ? '' : 'Kaptan ') +
-      creatures[boss].name + (bossCycle(stage)?' · '+cycleName(stage)+' '+(bossCycle(stage)+1):'') +
-      '</p></div>' +
-      btn('loadout', img('harbor-market'), '', 'aria-label="Yetenek seç"') +
-      '</div>' +
-      (locked
-        ? btn('latest', img('lock') + 'Bölüm ' + next() + ' · Dön', 'action yellow')
-        : btn('start', 'YELKEN AÇ', 'action go')) +
-      '</div>',
-    'shade',
-  );
-  if (change)
-    ui.querySelector('.route').animate(
-      [
-        { opacity: 0, transform: 'translate(-50%,-50%) scale(.87)' },
-        { opacity: 1, transform: 'translate(-50%,-50%) scale(1)' },
-      ],
-      { duration: 420 },
-    );
+function map(g=voyageGroup,n){
+  g=Math.max(0,Math.min((cycleFor(next())+1)*30-1,Math.floor(g)||0));
+  const change=page!=='map'||voyageGroup!==g||world.voyage?.group!==g;
+  voyageGroup=g;voyagePage=Math.floor(g/30);isle=g%30;
+  stage=n||Math.max(groupStage(g),Math.min(next(),groupStage(g,4)));
+  if(groupFor(stage)!==g)stage=groupStage(g);
+  launchSailing=false;run=null;audio.music(false);
+  if(change)playfield('map',isle,g);
+  const locked=stage>next(),stop=stopFor(stage),boss=voyageBoss(stage),b=BIOMES[isle],roster=stageRoster(stage),bossIsland=stop===4;
+  if(!locked)world.selectVoyage(stop);
+  const route=Array.from({length:5},(_,j)=>{
+    const k=groupStage(g,j),won=save.stars[k],disabled=k>next(),icon=j===4?'♛':'⚓';
+    return btn('stage:'+k,'<span class="voyageBadge">'+(disabled?img('lock'):icon)+' '+k+(won?stars(won,'tiny'):'')+'</span>',
+      'voyageTarget '+(disabled?'lockedVoyage':won?'doneVoyage':'openVoyage')+(k===stage?' selectedVoyage':'')+(j===4?' captainVoyage':''),
+      'data-stop="'+j+'" aria-label="Bölüm '+k+' '+stopName(k)+(disabled?' kilitli':'')+'"');
+  }).join('');
+  display('map',header(b.title,'regions',btn('home','Ana ekran','small'))+
+    '<div class="voyageHeading"><small>'+chapters[Math.floor(isle/5)]+' · Sefer '+(voyagePage+1)+'</small><div class="row">'+
+       btn('isle:-1','‹','circle yellow',g===0?'disabled':'')+'<h2>'+b.title+'</h2>'+btn('isle:1','›','circle yellow',g>=(cycleFor(next())+1)*30-1?'disabled':'')+
+    '</div><small>4 kıyı adası · 1 kaptan kalesi</small></div>'+
+    '<div class="voyageRoute">'+route+'</div>'+
+    '<div class="voyageFoot"><div class="voyageCard"><div class="voyageStage"><div><h3>Bölüm '+stage+' · '+stopName(stage)+'</h3><small>'+(bossIsland?'Kaptan adası · '+roster.length+' destek türü':'Hayatta kal · '+roster.length+' düşman türü')+'</small></div>'+btn('loadout',img('harbor-market'),'circle','aria-label="Yetenek seç"')+'</div>'+
+      (bossIsland?'<div class="captainCard">'+mob(boss)+'<div><b>'+creatures[boss].name+'</b><small>XP 1,5× hızlı · özel savaş senaryosu</small></div></div>':'')+
+      '<div class="voyageEnemies">'+roster.map(i=>'<span title="'+creatures[i].name+'">'+mob(i)+'<small>'+creatures[i].name+'</small></span>').join('')+'</div></div>'+
+      (locked?btn('latest',img('lock')+' Açık bölüme dön','action yellow'):btn('start',world.voyage?.arrived?'ADAYA ÇIK':'YELKEN AÇ','action go','id="sailAction"'))+
+      '<div class="sailStatus" id="sailStatus">'+(locked?'Bu ada henüz kilitli':world.voyage?.arrived?'Gemi limanda':'Gemi ada yolunda…')+'</div></div>','voyageScreen');
 }
 let shoppingFromMap = false;
 let fitting = 0, oldFitting=0, adPending=false;
@@ -406,33 +327,53 @@ function colors(i=save.outfit) {
     'shade',
   );
 }
-let selectedSkill='dash', skillDrag=null, pendingSkillReward=null, pendingReplace=null;
+let selectedSkill='dash', skillDrag=null, pendingSkillReward=null, pendingReplace=null,selectedLayout=null,layoutScroll=0;
 const activeLevel=id=>skillLevel(save,id,previewUnlock.active);
 function slotMarkup(slots,editor=false){
   return slots.map((slot,i)=>{
     const skill=skillDef(slot.id),level=editor?activeLevel(slot.id):run.active.levels[slot.id];
     const linked=!!slot.link, label=skill.name+' · '+level+'/5'+(linked?' · Birlikte çalışır':'');
-    return '<button class="activeSlot '+(editor?'editorSkill':'battleSkill')+(linked?' linked':'')+'" data-slot="'+slot.id+'" '+
-      (editor?'':'data-cmd="skillUse:'+slot.id+'"')+' style="left:'+slot.x*100+'%;top:'+slot.y*100+'%;--charge:100%" aria-label="'+label+'" title="'+label+'">'+
+    return '<button class="activeSlot '+(editor?'editorSkill':'battleSkill')+(linked?' linked':'')+(editor&&selectedLayout===slot.id?' chosenSlot':'')+'" data-slot="'+slot.id+'" '+
+      (editor?'':'data-cmd="skillUse:'+slot.id+'"')+' style="left:'+slot.x*100+'%;top:'+slot.y*100+'%;--slot-size:'+(slot.size||1)+';--charge:100%" aria-label="'+label+'" title="'+label+'">'+
       img(skill.icon)+'<b>'+(editor?level:'')+'</b>'+(linked?'<em>↔</em>':'')+'</button>';
   }).join('');
 }
+const capacity=()=>slotCapacity(save,previewUnlock.active);
+function slotGhosts(){
+ const labels=['Başlangıç',...SLOT_MILESTONES.map(n=>String(n)), 'Reklam'];
+ return SLOT_SPOTS.map(([x,y],i)=>{const open=previewUnlock.active||i===0||(i===6?save.slotAdProgress>=3:save.cleared>=SLOT_MILESTONES[i-1]);if(open)return '';const style='style="left:'+x*100+'%;top:'+Math.min(y,.85)*100+'%"';return i===6?btn('slotAd',img('chest')+'<small>'+save.slotAdProgress+'/3</small>','slotGhost adGhost',style+' aria-label="Üç ödüllü reklam ile ek tuş"'):'<div class="slotGhost" '+style+' title="'+labels[i]+'. bölümü tamamla">'+img('lock')+'<small>'+labels[i]+'</small></div>';}).join('');
+}
 function skillShopMarkup(){
-  const def=skillDef(selectedSkill)||ACTIVE_SKILLS[0], lv=activeLevel(def.id),own=lv>0,equipped=save.activeSlots.some(s=>s.id===def.id),max=lv>=5;
+  const def=skillDef(selectedSkill)||ACTIVE_SKILLS[0], lv=activeLevel(def.id),own=lv>0,equipped=save.activeSlots.some(s=>s.id===def.id),max=lv>=5,pending=save.pendingActiveSlots.some(s=>s.id===def.id);
   const cur=own?skillValues(def.id,lv):null,up=skillValues(def.id,Math.min(5,lv+1));
   const selected='<div class="skillDetail"><div class="skillDetailHead">'+img(def.icon)+'<div><h3>'+def.name+'</h3><small>'+def.kind+' · '+lv+'/5</small></div></div>'+
     '<p>'+def.desc+'</p><small>Etki '+Math.round((cur?.factor||1)*100)+'%'+(max?'':' → '+Math.round(up.factor*100)+'%')+' · Bekleme '+(cur||up).cooldown.toFixed(1)+' sn'+(up.duration?' · Süre '+(cur||up).duration.toFixed(1)+' sn':'')+'</small>'+
     (max?'<p class="skillMax">Azami seviye</p>':
       '<div class="skillBuy">'+btn('skillGold:'+def.id,img('coin')+skillGold(def.id,lv).toLocaleString('tr-TR'),'small yellow',adPending?'disabled':'')+
       btn('skillAd:'+def.id,img('chest')+(testAds?'TEST ':'')+(save.activeAds[def.id]||0)+'/'+skillAdCount(lv)+' reklam','small',adPending?'disabled':'')+'</div>')+
-    (own?btn((equipped?'skillRemove:':'skillEquip:')+def.id,equipped?'Çıkar':'Tuşlara tak','small '+(equipped?'':'green')):'')+'</div>';
+    (own?btn((equipped?'skillRemove:':'skillEquip:')+def.id,equipped?'Çıkar':pending?'Kayıtlı yere tak':'Tuşlara tak','small '+(equipped?'':'green')):'')+'</div>';
   return '<div class="skillShop"><div class="skillList scroll"><div class="skillGrid">'+ACTIVE_SKILLS.map(k=>{
     const n=activeLevel(k.id),on=save.activeSlots.some(s=>s.id===k.id);
     return btn('skillSelect:'+k.id,img(k.icon)+'<small>'+k.name+'</small><b>'+n+'/5'+(on?' ✓':'')+'</b>','skillCard '+(k.id===def.id?'chosen ':'')+(n?'':'lockedSkill'));
-  }).join('')+'</div></div><div class="skillSide"><div class="layoutTitle">Oyun tuşları · '+save.activeSlots.length+'/5</div>'+
-    '<div id="skillEditor" class="skillLayout"><div class="skillGuide">OYUN EKRANI</div>'+slotMarkup(save.activeSlots,true)+'</div>'+
-    '<small class="layoutHint">Basılı tut ve sürükle. Üst üste getir: birlikte çalışır. Uzaklaştır: ayır.</small>'+selected+'</div></div>';
+  }).join('')+'</div></div><div class="skillSide"><div class="layoutTitle">Oyun tuşları · '+save.activeSlots.length+'/'+capacity()+' · Azami 7</div>'+
+    btn('layout',img('wheel')+' Tuşları düzenle','action layoutOpen')+
+    (save.slotAdProgress<3&&!previewUnlock.active?btn('slotAd',img('chest')+' Ek tuş · '+save.slotAdProgress+'/3','small yellow'):'')+
+    (save.pendingActiveSlots.length?'<small class="layoutHint">'+save.pendingActiveSlots.length+' sahip olunan yetenek yerleriyle yedekte saklı.</small>':'')+
+    '<small class="layoutHint">Oyun ekranında gerçek boyut ve konum. Sürükle, birleştir veya büyüt.</small>'+selected+'</div></div>';
 }
+function layoutEditor(open=true){
+  if(open){layoutScroll=$('.skillList')?.scrollTop||0;selectedLayout=save.activeSlots.some(s=>s.id===selectedLayout)?selectedLayout:save.activeSlots[0]?.id;playfield('play',isle,equippedWeapon());world.hero.position.set(0,.012,0);world.hero.scale.setScalar(.56);world.hero.rotation.y=0;}
+  const selected=save.activeSlots.find(s=>s.id===selectedLayout);
+  const handles=selected?'<div class="slotHandles" style="left:'+selected.x*100+'%;top:'+selected.y*100+'%;--slot-size:'+(selected.size||1)+'">'+
+    btn('sizeSkill:-1','−','sizeHandle minus','aria-label="Seçili yeteneği küçült"')+
+    btn('sizeSkill:1','+','sizeHandle plus','aria-label="Seçili yeteneği büyüt"')+'</div>':'';
+  display('layout',header('Tuş yerleşimi','layoutDone')+
+     '<div class="layoutInstruction"><h2>Tuşları istediğiniz gibi ayarlayın</h2><p>Bir tuşu seç ve + / − ile boyutunu ayarla. Basılı tutup sürükle. İki tuşu birbirine yaklaştırarak birlikte çalıştır.</p>'+
+     (selected?'<b>'+skillDef(selected.id).name+' · '+Math.round((selected.size||1)*100)+'%</b>':'<b>Önce Tersanede bir yetenek tak.</b>')+'</div>'+
+     '<div id="skillEditor" class="skillLayout battleLayout fullEditor">'+slotGhosts()+slotMarkup(save.activeSlots,true)+handles+'</div>'+
+     '<div class="layoutExit">'+btn('layoutDone','Tamam','action go')+'</div>','layoutScreen');
+}
+function endLayout(){playfield('home',isle);shop(1,layoutScroll);}
 function shop(which = tab, offset = 0) {
   tab=which;
   display('shop',header('Tersane Marketi',shoppingFromMap?'mapBack':'home')+
@@ -450,7 +391,7 @@ function equipOrPrompt(id){
   if(save.activeSlots.some(s=>s.id===id)){refreshSkills();return;}
   if(equipSkill(save,id,null,previewUnlock.active)){store();refreshSkills();return;}
   pendingReplace=id;
-  modal('replaceSkill','<h2>Beş tuş dolu</h2><p>'+skillDef(id).name+' için hangisini çıkaralım?</p>'+
+  modal('replaceSkill','<h2>'+capacity()+' tuş dolu</h2><p>'+skillDef(id).name+' için hangisini çıkaralım?</p>'+
     save.activeSlots.map(s=>btn('skillReplace:'+s.id,img(skillDef(s.id).icon)+skillDef(s.id).name,'option')).join('')+
     btn('replaceCancel','Daha sonra','small'));
 }
@@ -476,7 +417,7 @@ function book(offset = 0) {
     'book',
     header('Kaptanın günlüğü', 'home', pill('skull', Object.keys(save.kills).length + '/'+creatures.length)) +
       '<div class="scroll"><p class="intro">Bir modele dokun, çevir ve taktiğini öğren.</p>' +
-      [...chapters,'Yeni Kaptanlar','Efsanevi Kaptanlar']
+      [...chapters,'Yeni Kaptanlar','Efsanevi Kaptanlar','Sefer Canavarları']
         .map((c,k)=>'<h2>'+c+'</h2><div class="grid book">'+creatures.slice(10*k,10*k+10)
           .map((e,j)=>{const i=k*10+j;return btn('mob:'+i,mob(i)+'<small>'+e.name+'</small>',
             'box '+(e.boss?'yellow ':'')+(save.kills[i]?'':'unseen'));}).join('')+'</div>')
@@ -487,9 +428,8 @@ function book(offset = 0) {
 }
 function specimen(i) {
   spec = (i + creatures.length) % creatures.length;
-  const bossWorld=[0,0,5,0,0,15,5,10,20,0,25,25,0,20,25];
-  const region=spec<60?Math.floor(spec/10)*5:bossWorld[spec-60];
-  playfield('mob',region,spec);
+  const region=BIOMES.findIndex(b=>b.pool.includes(spec)||b.boss===spec||b.alternate===spec);
+  playfield('mob',Math.max(0,region),spec);
   let e = creatures[spec],
     r = e.boss?['Kaptan',bossProfile(spec).desc]:roles[e.role];
   display(
@@ -578,7 +518,7 @@ function renderSettings(){
       '<div class="graphicsPicker"><small>Grafik kalitesi</small><div class="graphicsOptions">'+GRAPHICS.map((q,i)=>btn('qualitySelect:'+i,q.name,'small '+(selectedGraphics===i?'yellow':'')+' graphicsChoice','aria-pressed="'+(selectedGraphics===i)+'"')).join('')+'</div><p>'+GRAPHICS[selectedGraphics].desc+'</p><small>Uygulamak için Tamam’a bas; gölge, ışık, çözünürlük ve efektler sırayla geçer.</small></div>' +
       btn('help', 'Nasıl oynanır?', 'option yellow') +
       btn('applySettings', 'Tamam', 'action go') +
-      btn('cancelSettings','Geri','option')+'<small>Jawk · Popeye Hero 1.6.0</small>',
+      btn('cancelSettings','Geri','option')+'<small>Jawk · Popeye Hero 1.7.0</small>',
   );
 }
 function help() {
@@ -586,20 +526,27 @@ function help() {
     'help',
     '<h1>Nasıl oynanır?</h1>' +
       img('spinach', 'giant') +
-      '<p>Hareket için parmağını sürükle. Popeye en yakın hedefe ateş eder. Yeşil kristalleri topla ve bu bölüme özel güçlerini seç.</p><p>Üç dalgayı atlat, sonra kaptanı yen. Tersanede aldığın aktif yeteneklerden en fazla beşini tak. Sağ alttaki simgelere veya 1–5 tuşlarına bas. Ispanak da satın alınabilir.</p><p>Zafer bir yıldız getirir. Canının en az %40’ını ve %75’ini korursan ek yıldızlar kazanırsın.</p>' +
+      '<p>Hareket için parmağını sürükle. Popeye en yakın hedefe ateş eder. Yeşil kristalleri topla ve bu bölüme özel güçlerini seç.</p><p>Dört kıyı adasında üç dalgayı atlat; beşinci adada kaptanı yen. Tersanede aldığın aktif yeteneklerden açık tuşların kadar tak. Sağ alttaki simgelere veya 1–7 tuşlarına bas. Ispanak da satın alınabilir.</p><p>Zafer bir yıldız getirir. Canının en az %40’ını ve %75’ini korursan ek yıldızlar kazanırsın.</p>' +
       btn('settings', 'Anladım', 'action go'),
   );
 }
+function introCaptain(index){
+  $('.captainIntro')?.remove();
+  const el=document.createElement('div');el.className='captainIntro';
+  el.innerHTML='<div class="captainFlash"></div><div class="captainPortrait">'+mob(index)+'</div><small>KAPTAN GELİYOR</small><h1>'+creatures[index].name+'</h1><p>'+bossProfile(index).desc+'</p>';
+  ui.querySelector('.battle')?.append(el);release();
+}
 function launch() {
   const s = stage;
-  isle = idx(s);
+  isle = idx(s);voyageGroup=groupFor(s);launchSailing=false;
   audio.music(true, chapter(s));
   setHero();
   run = new Run(s, save.stats, save.weapon, (type, x, z, v) => {
-    audio.fx(type==='enemyShoot'?'shoot':type==='activeSkill'?(v.id==='spinach'?'click':'skill'):type);
+    if(type==='bossDefeat')audio.fx('boom');
+    else if(type!=='boss')audio.fx(type==='enemyShoot'?'shoot':type==='activeSkill'?(v.id==='spinach'?'click':'skill'):type);
     world.effect(type, x, z, v);
     if (type === 'wave') toast('Dalga ' + v + ' / 3');
-    if (type === 'boss') toast(creatures[v].name + ' geldi!');
+    if(type==='boss'){audio.bossMusic();introCaptain(v);}
     if (type === 'hurt')
       ui.animate([{ boxShadow: 'inset 0 0 3rem #ff2355' }, { boxShadow: 'inset 0 0 0 transparent' }], 360);
     if (type === 'kill') {
@@ -672,8 +619,9 @@ function updateHud() {
   txt('#lv', 'Sv. ' + run.level);
   txt('#count', run.kills);
   txt('#gold', run.gold);
-  txt('#wave', run.boss ? 'KAPTAN' : 'DALGA ' + run.wave + '/3');
-  txt('#clock', run.boss ? 'VS' : '0:' + String(Math.max(0, Math.ceil(run.timeLeft))).padStart(2, '0'));
+  txt('#wave',run.boss?'KAPTAN':run.clearing?'SON DÜŞMANLAR':'DALGA '+run.wave+'/3');
+  txt('#clock',run.boss?'VS':'0:'+String(Math.max(0,Math.ceil(run.clearing||run.timeLeft))).padStart(2,'0'));
+  if(!run.bossIntro)$('.captainIntro')?.remove();
   if (!run.boss) $('#boss').style.display = 'none';
   if (run.boss) {
     $('#boss').style.display = 'block';
@@ -719,13 +667,14 @@ function offers() {
           ),
         )
         .join('') +
-      (rewardReady()
+      (rewardSupported()
         ? '<div class="row adRow">' +
           DRAFT_OFFERS.map((o, i) =>
             (run.adUses[o.id] || 0) < o.limit ? btn('draftAd:' + i, img(o.icon) + (adsNative() ? '' : 'TEST · ') + o.name, 'small yellow') : '',
           ).join('') +
           '</div>'
         : '') +
+      (run.offenseFallback?'<small>Tüm uygun saldırı güçleri dolu; diğer güçlerden seçim yap.</small>':'<small>Her seçimde en az bir saldırı gücü bulunur.</small>')+
       '<small>Bu güçler bölüm sonuna kadar sende.</small>',
     'choices',
   );
@@ -753,11 +702,14 @@ function pause() {
 // ---- Reklam teklifleri: tek ortak akış (ads.js tabloları) ----
 let adFlow = null, res = null, field = null;
 function adOffer(o, opt = {}) {
-  adFlow = { o, done: 0, busy: false, give: opt.give, cancel: opt.cancel };
+  const key=opt.progress?null:o.ads>1&&run?o.id:null;
+  if(key)run.adBundles??={};
+  adFlow={o,done:opt.start??(key?run.adBundles[key]||0:0),busy:false,give:opt.give,cancel:opt.cancel,progress:opt.progress,key};
+
   adModal();
 }
 function adModal() {
-  const f = adFlow, o = f.o, off = f.busy ? 'disabled' : '';
+  const f=adFlow,o=f.o,off=f.busy?'disabled':'',blocked=f.busy||!rewardReady()?'disabled':'',wait=rewardWait();
   modal(
     'adOffer',
     '<h2>' + o.name + '</h2>' + img(o.icon, 'giant') + '<p>' + (o.desc ? o.desc(run) : '') + '</p>' +
@@ -765,10 +717,31 @@ function adModal() {
         ? '<div class="adSteps">' + Array.from({ length: o.ads }, (_, i) => '<i class="' + (i < f.done ? 'on' : '') + '"></i>').join('') +
           '</div><small>' + f.done + ' / ' + o.ads + ' reklam izlendi</small>'
         : '') +
-      btn('adWatch', img('chest') + (adsNative() ? '' : 'TEST · ') + 'Kısa reklam izle', 'action go', off) +
+      '<small id="adCountdown">'+(wait?'Sonraki reklam '+wait+' sn sonra':!rewardSupported()?'Reklam bu cihazda hazır değil.':'Reklam izlemek isteğe bağlıdır.')+'</small>'+
+      btn('adWatch', img('chest')+(testAds?'TEST · ':'')+'Reklam izle', 'action go', blocked) +
       btn('adSkip', 'Vazgeç', 'option', off),
     'adPanel',
   );
+}
+let testAdResolve=null,testAdTimer=0;
+function endTestAd(completed){
+ if(!testAdResolve||panel!=='testAd')return;
+ if(completed&&$('[data-cmd="testAdComplete"]')?.disabled)return;
+ clearTimeout(testAdTimer);const resolve=testAdResolve;testAdResolve=null;resolve({shown:true,rewarded:!!completed});
+}
+window.HeroTestRewardPrompt=()=>new Promise(resolve=>{
+ if(!testAds){resolve({shown:false,rewarded:false});return;}
+ testAdResolve=resolve;
+ modal('testAd','<h2>TEST REKLAMI</h2><p>Gerçek reklam değildir. Tamamla veya hiçbir ödül almadan iptal et.</p>'+
+    btn('testAdComplete','Tamamla','action go','disabled')+btn('testAdCancel','İptal','option'));
+ testAdTimer=setTimeout(()=>{const b=$('[data-cmd="testAdComplete"]');if(b)b.disabled=false;},1500);
+});
+function updateAdWait(){
+ if(panel!=='adOffer'||!adFlow)return;
+ const s=rewardWait(),n=$('#adCountdown'),b=$('[data-cmd="adWatch"]');
+ const ready=rewardReady(),line=s?'Sonraki reklam '+s+' sn sonra':ready?'Reklam izlemek isteğe bağlıdır.':'Reklam şu an hazır değil.';
+ if(n&&n.textContent!==line)n.textContent=line;
+ if(b&&b.disabled!==(adFlow.busy||!ready))b.disabled=adFlow.busy||!ready;
 }
 function fieldTick(dt) {
   const f = field;
@@ -813,9 +786,11 @@ function commitResult() {
   const win = run.result === 'win',
     hp = run.player.hp / run.player.maxHp,
     n = 1 + (hp >= 0.4) + (hp >= 0.75);
-  res = { win, hp, n, gold: run.gold, mult: 1 };
+  const beforeSlots=slotCapacity(save);
+  res = { win, hp, n, gold: run.gold, mult: 1,slotReward:false };
   if (win) {
     save.cleared = Math.max(stage, save.cleared);
+    res.slotReward=isBossStage(stage)&&slotCapacity(save)>beforeSlots;
     save.stars[stage] = Math.max(n, save.stars[stage] || 0);
     save.wins++;
     if (!save.used.includes(run.weapon)) save.used.push(run.weapon);
@@ -829,7 +804,7 @@ function showResult() {
   modal(
     'result',
     '<h1>' +
-      (win ? (stage === 150 ? 'Denizler senin!' : 'Zafer!') : 'Tekrar dene') +
+      (win ? 'Zafer!' : 'Tekrar dene') +
       '</h1>' +
       (win ? stars(n) : img('anchor', 'giant')) +
       '<h3>' +
@@ -840,23 +815,22 @@ function showResult() {
       pill('skull', run.kills) +
       pill('coin', '+' + res.gold * res.mult) +
       '</div>' +
+      (win&&isBossStage(stage)?'<div class="bossLootSummary"><b>Kaptan ganimeti</b><small>Seviye '+run.level+' · '+run.kills+' düşman · '+res.gold+' altın</small></div>':'')+
+      (res.slotReward?'<div class="slotReward">'+img('star')+'<div><b>Yeni yetenek tuşu açıldı!</b><small>Kalıcı '+slotCapacity(save)+'/7 tuş · Tersanede seç</small></div></div>':'')+
       '<p>' +
       (win
-        ? stage === 150
-          ? 'Otuz adayı da geçtin. Şimdi tüm yıldızları topla!'
-          : stage % 5 === 0
-            ? 'Yeni ada açıldı · ' + islands[isle + 1].name
-            : 'Kalan can %' + Math.ceil(hp * 100) + ' · Seviye ' + run.level
+        ? isBossStage(stage) ? 'Yeni deniz açıldı · '+BIOMES[idx(stage+1)].title+(cycleFor(stage+1)>cycleFor(stage)?' · Yeni sefer!':'')
+          : 'Kalan can %'+Math.ceil(hp*100)+' · Seviye '+run.level
         : 'Kristalleri topla ve kırmızı alanlardan uzak dur.') +
       '</p>' +
-      (res.mult === 1 && res.gold > 0 && rewardReady()
+      (res.mult === 1 && res.gold > 0 && rewardSupported()
         ? RESULT_OFFERS.map((o, i) => btn('resultAd:' + i, img(o.icon) + (adsNative() ? '' : 'TEST · ') + o.name + (o.ads > 1 ? ' · ' + o.ads + ' reklam' : ''), 'action yellow')).join('')
         : '') +
-      btn(win && stage < 150 ? 'leave:next' : 'leave:start', win && stage < 150 ? 'Sonraki bölüm' : 'Tekrar oyna', 'action go') +
+      btn(win?'leave:next':'leave:start',win?(isBossStage(stage)?'Devam et':'Sonraki ada'):'Tekrar oyna','action go') +
       '<div class="row">' +
       btn('leave:home', 'Ana ekran', 'small') +
       btn('leave:mapBack', 'Harita', 'small yellow') +
-      '</div>',
+      '</div>','resultPanel',
   );
 }
 Object.assign(actions, {
@@ -883,7 +857,7 @@ Object.assign(actions, {
   },
   adWatch: async () => {
     const f = adFlow;
-    if (!f || f.busy || panel !== 'adOffer') return;
+    if (!f || f.busy || panel !== 'adOffer'||!rewardReady()) return;
     f.busy = true;
     adModal();
     audio.suspend(true);
@@ -893,8 +867,10 @@ Object.assign(actions, {
     if (adFlow !== f) return;
     f.busy = false;
     if (!ok) { toast('Reklam tamamlanmadı, ödül verilmedi.'); adModal(); return; }
-    if (++f.done < f.o.ads) { adModal(); return; }
-    adFlow = null;
+    f.done++;if(f.progress)f.progress(f.done);if(f.key)run.adBundles[f.key]=f.done;
+    if(f.done<f.o.ads){store();adModal();return;}
+    if(f.key)delete run.adBundles[f.key];
+    adFlow=null;
     close();
     f.give?.();
     store();
@@ -916,20 +892,21 @@ Object.assign(actions, {
     interstitialAd(stage).catch(() => false).finally(() => { audio.suspend(pausedApp); go(); });
   },
   home: goHome,
-  regions,
-  region: (k) => map(k * 5 + Math.floor(Math.min(24, Math.max(0, next() - k * 25 - 1)) / 5)),
-  map: () => map(),
-  mapBack: () => map(isle, stage),
-  latest: () => map(idx(next()), next()),
-  isle: (k) => map(isle + k),
-  stage: (k) => map(isle, k),
-  start: () => {
-    if (stage <= next()) launch();
+  regions:()=>regions(cycleFor(stage)),
+  voyage:k=>regions(voyagePage+k),
+  region:k=>map(k),
+  map:()=>map(groupFor(stage),stage),
+  mapBack:()=>map(groupFor(stage),stage),
+  latest:()=>map(groupFor(next()),next()),
+  isle:k=>map(voyageGroup+k),
+  stage:k=>map(groupFor(k),k),
+  start:()=>{
+    if(stage>next())return;
+    if(page==='home'){map(groupFor(stage),stage);return;}
+    if(page==='map'&&!world.voyage?.arrived){launchSailing=true;$('#sailStatus').textContent='Gemi limana yaklaşınca bölüm başlayacak.';return;}
+    launch();
   },
-  next: () => {
-    stage++;
-    stage % 5 === 1 ? map(idx(stage), stage) : launch();
-  },
+  next:()=>{stage++;map(groupFor(stage),stage);},
   wardrobe: () => wardrobe(),
   suit: (k) => wardrobe(fitting + k),
   try: wardrobe,
@@ -942,27 +919,11 @@ Object.assign(actions, {
     if(!unlockClass(save,c.id)){toast('Yeterli altın yok.');return;}
     save.classId=c.id;store();audio.fx('level');wardrobe(fitting);
   },
-  rewardSuit: () => {
-    const c=classes[fitting],at=fitting;
-    if(c.mode!=='ads'||adPending||save.classOwned.includes(c.id))return;
-    if(testAds){
-      adPending=true;
-      modal('testReward','<h2>TEST REKLAMI</h2><p>Bu gerçek reklam değildir. İzleme akışını denemek için tamamla.</p>'+btn('rewardComplete','Tamamla','action go','disabled')+btn('rewardCancel','İptal','option'));
-      setTimeout(()=>{const b=$('[data-cmd="rewardComplete"]');if(b)b.disabled=false;},1500);
-      return;
-    }
-    if(!window.HeroRewardBridge || typeof window.HeroRewardBridge.request!=='function'){toast('Ödüllü reklam henüz bağlanmadı.');return;}
-    adPending=true;
-    Promise.resolve().then(()=>window.HeroRewardBridge.request(c.id)).then(result=>{
-      if(result?.rewarded===true && finishReward(save,c.id,true)){store();audio.fx('level');}
-      else toast('Reklam tamamlanmadı.');
-    }).catch(()=>toast('Reklam şu anda hazır değil.')).finally(()=>{adPending=false;if(page==='wardrobe')wardrobe(at);});
+  rewardSuit:()=>{
+    const c=classes[fitting],at=fitting;if(c.mode!=='ads'||save.classOwned.includes(c.id)||!rewardSupported())return toast('Reklam hazır değil.');
+    adOffer({name:c.name,icon:'chest',ads:1,desc:()=>c.price+' tamamlanan reklam ile kostüm kalıcı olarak açılır. Şu an '+save.classAdProgress+'/'+c.price+'. Bu reklam +1 ilerleme sağlar.'},
+      {give:()=>{finishReward(save,c.id,true);store();audio.fx('level');wardrobe(at);},cancel:()=>wardrobe(at)});
   },
-  rewardComplete: () => {
-    if(!testAds||!adPending||panel!=='testReward'||$('[data-cmd="rewardComplete"]')?.disabled)return;
-    adPending=false;close();if(finishReward(save,classes[fitting].id,true)){store();audio.fx('level');}wardrobe(fitting);
-  },
-  rewardCancel: () => {adPending=false;close();wardrobe(fitting);},
   colors: () => colors(),
   suitColor: k=>colors(oldFitting+k),
   tryColor: colors,
@@ -988,6 +949,9 @@ Object.assign(actions, {
     if(!Number.isInteger(k)||k<0||k>=6||!hasWeapon(k))return;
     save.weapon=k;store();audio.fx('pickup');if(page==='wardrobe')wardrobe(0);
   },
+  layout:()=>layoutEditor(true),
+  layoutDone:endLayout,
+  sizeSkill:k=>{if(selectedLayout){resizeSkillSlot(save.activeSlots,selectedLayout,k*.1);store();layoutEditor(false);}},
   skillSelect:id=>{if(skillDef(id)){selectedSkill=id;refreshSkills();}},
   skillGold:id=>{
     if(adPending||previewUnlock.active)return;
@@ -995,23 +959,19 @@ Object.assign(actions, {
     store();audio.fx('level');equipOrPrompt(id);
   },
   skillAd:id=>{
-    const rank=skillLevel(save,id);if(adPending||previewUnlock.active||rank>=5||!skillDef(id))return;
-    pendingSkillReward={id,rank};adPending=true;
-    if(testAds){
-      modal('testSkillReward','<h2>TEST REKLAMI</h2><p>'+skillDef(id).name+' · '+(save.activeAds[id]||0)+'/'+skillAdCount(rank)+'</p>'+btn('skillAdDone','Tamamla','action go','disabled')+btn('skillAdCancel','İptal','option'));
-      setTimeout(()=>{const b=$('[data-cmd="skillAdDone"]');if(b)b.disabled=false;},1500);return;
-    }
-    const bridge=window.HeroRewardBridge;
-    if(!bridge||typeof bridge.request!=='function'){adPending=false;pendingSkillReward=null;toast('Ödüllü reklam henüz bağlanmadı.');return;}
-    Promise.resolve().then(()=>bridge.request('skill:'+id)).then(r=>{
-      adPending=false;if(r?.rewarded===true)finishSkillAd();else toast('Reklam tamamlanmadı.');
-    }).catch(()=>{adPending=false;toast('Reklam hazır değil.');}).finally(()=>{pendingSkillReward=null;});
+    const rank=skillLevel(save,id);if(previewUnlock.active||rank>=5||!skillDef(id)||!rewardSupported())return toast('Reklam hazır değil.');
+    adOffer({name:skillDef(id).name,icon:skillDef(id).icon,ads:1,desc:()=>skillAdCount(rank)+' tamamlanan reklam ile bir seviye açılır. '+(save.activeAds[id]||0)+'/'+skillAdCount(rank)+' · Bu reklam +1.'},
+      {give:()=>{pendingSkillReward={id,rank};finishSkillAd();pendingSkillReward=null;},cancel:refreshSkills});
   },
-  skillAdDone:()=>{
-    if(!adPending||!testAds||panel!=='testSkillReward'||$('[data-cmd="skillAdDone"]')?.disabled)return;
-    adPending=false;close();finishSkillAd();pendingSkillReward=null;
+  slotAd:()=>{
+    if(previewUnlock.active||save.slotAdProgress>=3)return;
+    if(!rewardSupported()){toast('Reklam bu cihazda hazır değil.');return;}
+    const from=page,refresh=()=>from==='layout'?layoutEditor(false):refreshSkills();
+    adOffer({name:'Kalıcı ek tuş',icon:'chest',ads:3,desc:()=> 'Toplam 3 tamamlanan ödüllü reklam ile bir ek yetenek tuşu kalıcı açılır. İlerleme saklanır; istediğiniz zaman vazgeçebilirsiniz.'},
+      {start:save.slotAdProgress,progress:n=>{if(applySlotReward(save,true,n-1))store();},give:()=>{toast('Ek yetenek tuşu açıldı!');audio.fx('level');refresh();},cancel:refresh});
   },
-  skillAdCancel:()=>{adPending=false;pendingSkillReward=null;close();refreshSkills();},
+  testAdComplete:()=>endTestAd(true),
+  testAdCancel:()=>endTestAd(false),
   skillEquip:id=>equipOrPrompt(id),
   skillRemove:id=>{unequipSkill(save,id);store();refreshSkills();},
   skillReplace:id=>{
@@ -1073,18 +1033,17 @@ Object.assign(actions, {
       updateHud();
     }
   },
-  skillUse:id=>{if(page==='play'&&!panel&&run){const used=run.useActive(id);if(!used.length)toast('Yetenek doluyor.',650);else{save.tutorial=false;$('.tutorial')?.remove();updateHud();}}},
+  skillUse:id=>{if(page==='play'&&!panel&&run&&!run.bossIntro&&!run.defeatDelay){const used=run.useActive(id);if(!used.length)toast('Yetenek doluyor.',650);else{save.tutorial=false;$('.tutorial')?.remove();updateHud();}}},
   skill:()=>{if(run&&!panel){const id=run.active.equipped('spinach')?'spinach':run.active.slots[0]?.id;if(id)actions.skillUse(id);}},
 
 });
 function back() {
+  if(panel==='testAd'){endTestAd(false);return;}
   if (panel === 'adOffer') { actions.adSkip(); return; }
   if (panel === 'adWait') return;
 
   if(panel==='settings'){actions.cancelSettings();return;}
-  if(panel==='testSkillReward'){actions.skillAdCancel();return;}
   if(panel==='replaceSkill'){actions.replaceCancel();return;}
-  if(panel==='testReward'){actions.rewardCancel();return;}
   if (panel === 'draft') return;
   if (panel === 'result') {
     goHome();
@@ -1097,6 +1056,7 @@ function back() {
   if (page === 'play') pause();
   else if (page === 'mob') actions.returnBook();
   else if (page === 'wardrobe') actions.backShop();
+  else if(page==='layout')endLayout();
   else if (page === 'shop' && shoppingFromMap) actions.mapBack();
   else if (page === 'map') regions();
   else if (page !== 'home') goHome();
@@ -1141,11 +1101,11 @@ function bind() {
       return;
     }
     const node=e.target.closest('.editorSkill');
-    if(node&&!panel){
+    if(node&&!panel&&page==='layout'){
       const slot=save.activeSlots.find(s=>s.id===node.dataset.slot),box=$('#skillEditor');
       if(!slot||!box)return;
       e.preventDefault();try{node.setPointerCapture(e.pointerId);}catch{}
-      skillDrag={id:e.pointerId,slot:slot.id,node,box,x:e.clientX,y:e.clientY,moved:false,original:slot.link,oldSlots:save.activeSlots.map(s=>({...s}))};return;
+      selectedLayout=slot.id;skillDrag={id:e.pointerId,slot:slot.id,node,box,x:e.clientX,y:e.clientY,moved:false,original:slot.link,oldSlots:save.activeSlots.map(s=>({...s}))};return;
     }
     if (e.target.closest('button') || panel) return;
     if (page === 'play' && !stick) {
@@ -1169,20 +1129,20 @@ function bind() {
     addEventListener(name, (e) => {
       if(skillDrag?.id===e.pointerId){
         const d=skillDrag;skillDrag=null;
-        if(name==='pointercancel'){save.activeSlots=d.oldSlots;refreshSkills();return;}
+        if(name==='pointercancel'){save.activeSlots=d.oldSlots;layoutEditor(false);return;}
         if(d.moved){
           const slot=save.activeSlots.find(s=>s.id===d.slot);
           const result=moveSkillSlot(save.activeSlots,d.slot,slot.x,slot.y,name==='pointerup');
-          store();refreshSkills();
+          store();layoutEditor(false);
           if(result.link)toast('Bu iki tuş artık birlikte çalışır.');
           else if(d.original)toast('Tuşlar ayrıldı.');
-        }else toast('Basılı tutup sürükleyerek tuşu taşı.');
+        }else layoutEditor(false);
         return;
       }
       if (stick?.id === e.pointerId) releaseStick();
       if (swipe?.id === e.pointerId) {
         if (page === 'map' && name === 'pointerup' && Math.abs(e.clientX - swipe.x) > 55)
-          map(isle + Math.sign(swipe.x - e.clientX));
+          map(voyageGroup + Math.sign(swipe.x - e.clientX));
         swipe = null;
       }
     });
@@ -1194,6 +1154,7 @@ function bind() {
       if(unlock==='unlocked'){
         if(page==='wardrobe')wardrobe(fitting);
         else if(page==='shop')shop(tab,$('.scroll')?.scrollTop||0);
+        else if(page==='layout')layoutEditor(false);
         toast('TEST: Tüm kostümler, silahlar ve yetenekler açık!',2500);
       }
       return;
@@ -1216,7 +1177,7 @@ function bind() {
       actions.skill();
     }
     if (panel === 'draft' && /^Digit[123]$/.test(e.code)) actions.choose(+e.key - 1);
-    else if(page==='play'&&!panel&&/^Digit[1-5]$/.test(e.code)){const id=run.active.slots[+e.key-1]?.id;if(id)actions.skillUse(id);}
+    else if(page==='play'&&!panel&&/^Digit[1-7]$/.test(e.code)){const id=run.active.slots[+e.key-1]?.id;if(id)actions.skillUse(id);}
   });
   addEventListener('keyup', (e) => held.delete(e.code));
   addEventListener('resize', () => {
@@ -1246,8 +1207,8 @@ function bind() {
 function frame(now) {
   requestAnimationFrame(frame);
   if (pausedApp) return;
-  world.updateGraphics(now);
-  if (panel || !['home', 'map', 'play', 'mob', 'wardrobe'].includes(page)) return;
+  world.updateGraphics(now);updateAdWait();
+  if (panel || !['home', 'map', 'play', 'mob', 'wardrobe','layout'].includes(page)) return;
   const elapsed = (now - last) * 0.001;
   if (elapsed < (page === 'play' ? 0.006 : 0.031)) return;
   last = now;
@@ -1266,7 +1227,17 @@ function frame(now) {
     world.tick(dt, run);
     if (run.result) finish();
     else if (run.offers) offers();
-  } else world.tick(dt);
+  }else{
+    world.tick(dt);
+    if(page==='map'&&world.voyage){
+      if(world.voyage.arrived&&launchSailing){launchSailing=false;launch();return;}
+      if(world.voyage.arrived&&stage<=next()){
+        const label=$('#sailAction'),status=$('#sailStatus');
+        if(label&&label.textContent!=='ADAYA ÇIK')label.textContent='ADAYA ÇIK';
+        if(status&&status.textContent!=='Gemi limanda')status.textContent='Gemi limanda';
+      }
+    }
+  }
 }
 async function start() {
   await world.init();

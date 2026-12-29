@@ -38,7 +38,7 @@ function playMusic() {
   src.buffer = buffers[track];
   src.loop = true;
   gain.gain.value = 0;
-  gain.gain.setTargetAtTime(track === 'harbor' ? 0.44 : 0.33, ctx.currentTime, 0.32);
+  gain.gain.setTargetAtTime(track==='harbor'?.44:track==='captain-battle'?.39:.33,ctx.currentTime,.32);
   src.connect(gain).connect(ctx.destination);
   src.start();
   playing = { src, gain, name: track };
@@ -52,7 +52,7 @@ async function load(id) {
     let response = await fetch('./audio/' + id + '.ogg');
     if (!response.ok) throw Error('Missing sound ' + id);
     const buf = await ctx.decodeAudioData(await response.arrayBuffer());
-    if (id === 'fx' || id === 'harbor' || track === id) buffers[id] = buf;
+    if(id==='fx'||id==='harbor'||id==='captain-battle'||id==='captain-entry'||track===id)buffers[id]=buf;
     playMusic();
   } catch (e) {
     console.warn(e);
@@ -63,7 +63,7 @@ async function load(id) {
 export function unlock() {
   if (!ctx) {
     ctx = new AudioContext();
-    load('fx');
+    load('fx');load('captain-entry');
     load(track);
   }
   if (!sleep && ctx.state === 'suspended') ctx.resume();
@@ -74,9 +74,16 @@ export function mute(n) {
 }
 export function music(battle, chapter = 0) {
   track = battle ? themes[chapter] : 'harbor';
-  if (battle) for (let id of themes) if (id !== track) delete buffers[id];
+  if (battle){for(let id of themes)if(id!==track)delete buffers[id];load('captain-battle');}
   load(track);
   playMusic();
+}
+export function bossMusic(){
+  track='captain-battle';load(track);playMusic();
+  if(!ctx||mode===2||sleep)return;
+  if(!buffers['captain-entry']){fx('boss');return;}
+  const src=ctx.createBufferSource(),gain=ctx.createGain();
+  src.buffer=buffers['captain-entry'];gain.gain.value=.79;src.connect(gain).connect(ctx.destination);src.start();
 }
 export function suspend(value) {
   sleep = value;

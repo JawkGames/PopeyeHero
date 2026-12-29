@@ -27,10 +27,11 @@ assert.equal(GEM_XP_MULTIPLIER,.5);
 const run=new Run(1);
 run.drops.push({kind:'gem',x:0,z:0,value:1,age:0,pull:true});run.collect(1/60);assert.equal(run.xp,.5);
 run.drops.push({kind:'gem',x:0,z:0,value:3,age:0,pull:true});run.collect(1/60);assert.equal(run.xp,2);
-for(let stage=1;stage<=150;stage++){
+for(let stage=1;stage<=450;stage++){
  const x=new Run(stage);
+ if(stage%5!==0){assert.equal(bossForStage(stage),null);continue;}
  const boss=x.spawnEnemy(bossForStage(stage),0,5,true);
- assert.equal(boss.maxHp,5*Math.round((660+x.local*50)*x.difficulty));
+ assert.equal(boss.maxHp,Math.round(5.6*Math.round((660+x.local*50)*x.difficulty)));
 }
 const bins=[0,0,0,0];for(let i=0;i<10000;i++)bins[rollTier((i+.5)/10000)]++;
 assert.deepEqual(bins,[6000,2800,1000,200]);
@@ -40,7 +41,7 @@ for(let i=0;i<10000;i++){
  r.level=3;r.xp=r.nextXp;r.offers=null;r.draft();if(r.offers?.some(c=>c.id==='dual'))dual++;
 }
 Math.random=random;assert.equal(firstDual,0);assert(dual>0&&dual<400);
-console.log('9 models/classes, costs, five rewards, no duplicate charge, class-specific weapons, intrinsic effects, XP .5, 150 boss HP values, tier roll 60/28/10/2; dual offers',dual/100+'%');
+console.log('9 models/classes, costs, five rewards, no duplicate charge, class-specific weapons, intrinsic effects, XP .5, 90 captain HP values, tier roll 60/28/10/2; dual offers',dual/100+'%');
 {
  const r=new Run(1);
  for(let i=0;i<6;i++)r.spawnGroup();
@@ -48,8 +49,7 @@ console.log('9 models/classes, costs, five rewards, no duplicate charge, class-s
  assert(shooters.length>0&&shooters.length<r.enemies.length);
  const spitter=r.spawnEnemy(2,0,7);spitter.cd=0;
  r.advanceEnemies(.016);
- assert.equal(spitter.move,'shot');assert(spitter.wind>0);
- for(let i=0;i<50;i++)r.advanceEnemies(1/60);
+ assert.equal(spitter.move,'shot');assert.equal(spitter.wind,0);
  assert(r.shots.some(s=>s.enemy&&s.kind==='enemySpit'));
  const burst=r.spawnEnemy(9,6,0);burst.aim=-Math.PI/2;burst.move='shot';
  r.shots=[];r.release(burst);

@@ -20,7 +20,7 @@ browser(
     await tap('loadout');
     await snap('shop');
     await tap('mapBack');
-    await tap('start');
+    await tap('start');await p.waitForSelector('.battle',{timeout:90000});
     await snap('play', 1200);
     await p.keyboard.down('KeyD');
     await p.waitForTimeout(700);

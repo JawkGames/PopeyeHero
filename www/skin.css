@@ -1263,3 +1263,68 @@ h2 {
 .graphicsPicker p{font-size:.78rem;margin:.24rem 0}
 .graphics-progress{position:absolute;z-index:16;bottom:calc(var(--foot) + .4rem);left:50%;transform:translateX(-50%);width:min(17rem,80vw);pointer-events:none;background:#102f50e8;border:1px solid #c0e8f6;border-radius:.7rem;padding:.35rem .55rem;text-align:center;font-size:.72rem;color:#fff1b5;box-shadow:0 2px 8px #102e4e55}
 .graphics-progress i{height:.19rem;display:block;background:#9eeed8;margin-top:.2rem;border-radius:.3rem;transition:width .22s}
+
+/* A true 3D archipelago: absolute hit targets are projected from the real islands. */
+.voyageScreen{background:linear-gradient(#16385875,transparent 22%,transparent 66%,#0a2948a0)}
+.voyageScreen .top{z-index:5}
+.voyageHeading{position:absolute;top:calc(var(--pad) + 3rem);left:50%;translate:-50% 0;z-index:4;display:grid;justify-items:center;text-align:center;width:min(90vw,27rem);pointer-events:none;text-shadow:0 .12rem .22rem #102b4e}
+.voyageHeading .row{gap:.55rem}.voyageHeading h2{font-size:1.2rem}.voyageHeading small{font-size:.72rem;color:#ffe8a3}
+.voyageHeading button{pointer-events:auto}
+.voyageRoute{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:3}
+.voyageTarget{position:absolute;translate:-50% -50%;border-radius:48%;pointer-events:auto;touch-action:none;transform:none;transition:none!important;outline:none}
+.voyageTarget:active:not(:disabled){transform:none;scale:.99}
+.voyageTarget:hover,.voyageTarget:focus-visible{outline:1px solid #fff9b9;outline-offset:3px}
+.voyageBadge{position:absolute;bottom:-.22rem;left:50%;translate:-50% 0;display:flex;align-items:center;gap:.13rem;padding:.18rem .43rem;border:2px solid #163e65;border-radius:.73rem;background:#138e85;color:#fff8d6;box-shadow:0 .14rem #143656;font-size:.82rem}
+.voyageBadge>.art{width:.92rem;height:.92rem}.voyageBadge .tiny{position:absolute;bottom:-.76rem;left:50%;translate:-50% 0;width:2rem}
+.lockedVoyage .voyageBadge{background:#657b93;color:#d9eaf8}.doneVoyage .voyageBadge{background:#af7928}
+.selectedVoyage .voyageBadge{outline:2px solid #ffea85;outline-offset:2px;background:#16935f}.captainVoyage .voyageBadge{background:#794571;color:#ffe5a0;font-size:.95rem}
+.voyageFoot{position:absolute;bottom:var(--foot);left:50%;translate:-50% 0;width:min(95vw,31rem);z-index:5;display:flex;flex-direction:column;align-items:center;gap:.25rem}
+.voyageCard{width:100%;background:#163b60e8;border:2px solid #81c9de;padding:.40rem .58rem;border-radius:.85rem;color:#fff1ce;box-shadow:0 .2rem #0b2a4e}
+.voyageStage{display:flex;align-items:center;justify-content:space-between;text-align:left;gap:.2rem}.voyageStage h3{font-size:.89rem}.voyageStage small{font-size:.64rem}
+.voyageStage .circle{width:2.08rem;height:2.08rem;min-width:2rem}
+.voyageEnemies{display:flex;align-items:flex-start;justify-content:space-around;gap:.12rem;margin-top:.18rem}
+.voyageEnemies>span{width:16%;min-width:0;display:grid;justify-items:center}.voyageEnemies .mob,.voyageEnemies .mobIndividual{width:2.1rem;height:2.1rem;object-fit:contain}
+.voyageEnemies small{font-size:.49rem;text-align:center;line-height:1.12;overflow-wrap:anywhere}
+.voyageFoot .action{min-height:2.4rem;width:100%;font-size:1.18rem}.sailStatus{font-size:.67rem;color:#e3f9ff;text-shadow:0 .08rem .13rem #102f4a}
+.captainCard{display:flex;align-items:center;justify-content:center;gap:.44rem;border-radius:.45rem;background:#633e65a5;margin:.22rem 0;padding:.1rem}
+.captainCard .mob,.captainCard .mobIndividual{width:2.6rem;height:2.6rem}.captainCard b{display:block;font-size:.85rem}.captainCard small{font-size:.63rem}
+.voyageNav{font-size:.64rem;margin:.3rem 0;gap:.35rem}.lockedSea{opacity:.65}
+.mobIndividual{width:1.55rem;height:1.55rem;object-fit:contain}
+.captainIntro{position:absolute;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:.3rem;pointer-events:none;background:radial-gradient(ellipse,#244c786b,#101934c9);color:#ffedaf;text-align:center;animation:captainEntry 2.35s both}
+.captainPortrait{width:min(56vw,11rem);height:min(56vw,11rem);filter:drop-shadow(0 0 1rem #ffbf63);animation:captainReveal .65s cubic-bezier(.12,.87,.34,1.1) both}
+.captainPortrait .mob,.captainPortrait .mobIndividual{width:100%;height:100%;object-fit:contain}
+.captainIntro small{font-size:.8rem;letter-spacing:.13rem}.captainIntro h1{font-size:2.05rem;text-shadow:0 .16rem #27416b}.captainIntro p{max-width:80vw;font-size:.85rem;color:#f3f9ff}
+.captainFlash{position:absolute;inset:0;pointer-events:none;border:solid .3rem #ffdc83a0;box-shadow:inset 0 0 2.5rem #ffc94c73;animation:captainFlash .65s both}
+@keyframes captainEntry{0%{opacity:0}10%,80%{opacity:1}100%{opacity:0}}
+@keyframes captainReveal{0%{transform:scale(.42);opacity:0}55%{transform:scale(1.04);opacity:1}100%{transform:scale(1);opacity:1}}
+@keyframes captainFlash{from{opacity:.9}to{opacity:0}}
+@media(orientation:landscape){.voyageHeading{top:calc(var(--pad) + 2.1rem)}.voyageFoot{width:min(54vw,32rem)}.voyageEnemies .mob,.voyageEnemies .mobIndividual{width:1.75rem;height:1.75rem}}
+
+/* Editor and combat use exactly the same absolute right-bottom panel geometry.
+   The full-screen editor leaves the store untouched; no miniature mock screen. */
+.layoutOpen{font-size:.78rem;min-height:2.25rem;width:100%;padding:.28rem}
+#skillEditor.fullEditor{position:absolute;right:max(1.3%,env(safe-area-inset-right));bottom:calc(var(--foot) + .4rem);width:min(47vw,13rem);height:min(43vh,15rem);max-height:none;aspect-ratio:13/15;background:#245f8a19;border:none;outline:1px dashed #b8f2ffd4;border-radius:.6rem;overflow:visible;pointer-events:none;z-index:4}
+.battleSkill,.fullEditor .editorSkill,.slotHandles{width:calc(30% * var(--slot-size,1));max-width:calc(4rem * var(--slot-size,1));aspect-ratio:1}
+.fullEditor .editorSkill{pointer-events:auto}
+.chosenSlot{outline:2px solid #fff0a2;outline-offset:2px}
+.slotHandles{position:absolute;translate:-50% -50%;pointer-events:none;z-index:15}
+.sizeHandle{position:absolute;pointer-events:auto;width:1.18rem;height:1.18rem;border-radius:50%;background:#ffe06a;color:#18395c;border:2px solid #18395c;box-shadow:0 .13rem #174565;font-size:1rem;line-height:1;z-index:3;display:grid;place-items:center}
+.sizeHandle.minus{left:-.38rem;top:-.35rem}.sizeHandle.plus{right:-.38rem;bottom:-.35rem}
+.layoutScreen{background:linear-gradient(#0e355f92,transparent 23%,transparent 60%,#14375565)}
+.layoutInstruction{position:absolute;left:50%;translate:-50% 0;top:calc(var(--pad) + 3.2rem);width:min(89vw,27rem);text-align:center;color:#fff5cb;background:#163d64e8;border:1px solid #a5def1;border-radius:.8rem;padding:.45rem .65rem;z-index:3;pointer-events:none}
+.layoutInstruction h2{font-size:1.1rem;margin:.10rem 0}.layoutInstruction p{font: .78rem Body,sans-serif;line-height:1.25;margin:.25rem 0}.layoutInstruction b{font-size:.78rem}
+.layoutExit{position:absolute;left:3%;bottom:calc(var(--foot) + .45rem);width:min(42vw,10rem);z-index:5}.layoutExit .action{width:100%;min-height:2.35rem;font-size:1.02rem}
+@media(orientation:landscape){.layoutInstruction{left:3%;translate:0;top:calc(var(--pad) + 3.2rem);max-width:42vw}}
+
+.slotGhost{position:absolute;translate:-50% -50%;width:30%;max-width:4rem;aspect-ratio:1;border-radius:50%;background:#284b6b8c;border:2px dashed #b8d5e2a0;display:grid;place-items:center;pointer-events:none;color:#edf1eb;z-index:0;opacity:.75}
+.slotGhost .art{width:45%;height:45%;object-fit:contain;align-self:end}.slotGhost small{font-size:.63rem;align-self:start}
+.adGhost{pointer-events:auto;border-color:#e8c77b;color:#ffe28d;background:#756240aa}.fullEditor .editorSkill{z-index:2}.fullEditor .chosenSlot{z-index:4}
+.slotReward,.bossLootSummary{width:100%;background:linear-gradient(110deg,#2f956c,#1b5a73);border:2px solid #b2e4ba;border-radius:.65rem;padding:.35rem .42rem;display:flex;gap:.3rem;align-items:center;color:#ffeda5;font-size:.84rem}
+.slotReward>.art{width:2rem;height:2rem}.slotReward div{text-align:left}.slotReward small,.bossLootSummary small{display:block;font-size:.67rem;color:#dcf8ef}
+.bossLootSummary{background:#273e71;border-color:#bd96dd;display:block}
+
+.resultPanel{max-height:85dvh;overflow:auto;gap:.57rem;touch-action:pan-y}.resultPanel h1{margin:.05rem auto 0}.resultPanel .action{min-height:2.4rem;font-size:.99rem}
+.book .mobIndividual{width:5.42rem;height:5.42rem}
+.book .unseen .mobIndividual{filter:brightness(.84) saturate(.83)}
+
+@media(min-aspect-ratio:115/100){.voyageFoot{left:auto;right:max(1.1%,env(safe-area-inset-right));top:50%;bottom:auto;translate:0 -50%;width:min(28vw,19rem)}}

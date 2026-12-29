@@ -4,6 +4,16 @@
 
 Türkçe, dikey, tek oyunculu 3B aksiyon oyunu. Popeye ile 6 denizde 30 adayı keşfet. Her adada 5 bölüm var. Üç süreli dalgayı atlatıp kaptanı yenerek bir sonraki bölümü aç.
 
+## v1.7.0 — Sonsuz deniz seferleri
+
+- Her biyomda gerçek 3B haritada birbirinden ayrı dört kıyı adası (sırasıyla 3, 4, 5, 6 yerli düşman türü) ve çok daha büyük bir kaptan adası bulunur. Kaptan adasının altı yerli destek türü, tehlikeli 3 dalga ve kaptanla özel karşılaşması vardır. Dört normal bölümde kaptan çıkmaz. Gemi yalnız açılmış hedefe açık deniz rotasında yelken açar; rota bitince adaya çıkılır.
+- 30 özgün biyom, deniz tabanı ve sahne modelleri; 30 kaptan rotasyonu, 33 farklı kaptan modeli (üç eski kaptan sonraki seferlerde alternatif), 88 düşman modeli. 13 yeni özgün 3B figür doğrudan aynı modellerden render edilmiş saydam portrelere sahip. 150. bölümden sonra harita başa sarıp artan güçte devam eder; önceki ilerleme korunur.
+- Hafif uzaktan tükürme uyarısız, ağır üçlü/yaylım saldırısı kırmızı uyarılı; sürpriz hücumlar ve yaklaşınca 0,5 saniye bekleyip patlayan düşmanlar. Kaptan gelince normal düşman ve saldırıları temizlenir, adı/portresiyle 2,35 saniyelik giriş, özgün 26 saniye döngü müziği ve giriş sesi; yalnız özel çağırma desenleri yardımcı üretir. Kaptan XP eşiği 1,5 kat kolaydır. Yenilgisi 1,7 saniyelik animasyonun ardından ganimet, skor ve varsa yeni tuş ödülü gösterir.
+- Başlangıçta bir aktif tuş; 5/10/15/20/25. kaptanları geçtikçe +1 kalıcı tuş; üç isteğe bağlı tamamlanan ödüllü reklam ile bir ek tuş, en fazla yedi. Eski fazla takılı yetenekler sahiplik ve konumlarıyla yedekte saklanır. Tam ekran tuş editörü gerçek HUD ile aynı konumdadır; kilitli hayalet tuşlar, 50–200% boyut değişimi, bağımsız taşıma, ikili manyetik bağlantı, 1–7 kısayolu. L kodu yalnız test erişimi.
+- Ödüllü reklamın her biri için açık seçim gerekir; iptal/başarısız gösterim ödül kazandırmaz. Gösterilmiş reklam kapanınca kalıcı 90 saniye ortak ara başlar. Üç reklamlık kalıcı tuş ilerlemesi ayrı ayrı saklanır; sıradaki reklam otomatik açılmaz. Normal tarayıcıda reklam ve ödül yok; `?testads=1` yalnız açık, tamamlanabilir/iptal edilebilir test simülasyonu.
+- Her üç kartlık seçimde uygun saldırı kartı varsa en az biri gösterilir. Tekrar etmeyen her uygun kartın bireysel ağırlığı 10→11→12→14→18→26 benzeri sınırlandırılmış biçimde yükselir; kart görünür görünmez sayaç sıfırlanır. Kilitli/dolu kartlar sayaç biriktirmez.
+- Low–Ultra kademeleri, önceki yetenekler, ad/mağaza altyapısı ve O tam ekranı korundu.
+
 ## v1.6.0 — Aktif tuşlar, grafik kademeleri ve savaş efektleri
 
 - Fare basışında tuş merkez konumu artık değişmez; aktif yetenek tuşları basıldığı anda bir kez çalışır ve joystick hareketi başlatmaz. Ayrı parmakla hareket devam eder; önceki 1–5 ve O kısayolları korunur.

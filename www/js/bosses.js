@@ -1,5 +1,6 @@
-// One captain per stage, 25 unique encounters before the next region/cycle.
+// A dedicated final island per biome; earlier unique bosses are retained.
 // The first eight encounters mix legacy and new captains; nothing is removed.
+import { voyageBoss,cycleFor } from './voyage.js';
 const row=(index,name,style,patterns,desc,tempo=1)=>({index,name,style,patterns,desc,tempo});
 export const BOSS_PROFILES=[
  row(5,'Kaptan Sekiz','fan',['fan','rush','fan','wheel'],'Mürekkep yaylımı ve hızlı hücum.'),
@@ -27,11 +28,19 @@ export const BOSS_PROFILES=[
  row(72,'Hayalet Denizci','phantom',['phantom','roar','rush','phantom'],'Yanlara hızlı sıçrar, sahte saldırı izleri bırakır.'),
  row(73,'Obsidyen Şövalye','armor',['armor','cross','slam','armor'],'Zırhını parlatıp geniş patlama zinciri başlatır.',.9),
  row(74,'Yıldız Leviathan','cosmic',['cosmic','spiral','rain','beam','cosmic'],'Yıldız yağmuru, spiral atış ve çok yönlü ışın ile final dövüşü.',1.05),
+ row(80,'Bal Kraliçesi','swarm',['roar','garden','fan','spiral'],'Arı sürüsü çağırır; bal kapanları ve altın iğneler.',1.12),
+ row(81,'Boynuz İmparatoru','stag',['stampede','slam','tail','cross'],'Dallanmış boynuzlarıyla çift hücum ve kademeli yersarsıntıları.',1.10),
+ row(82,'Bambu Efendisi','bamboo',['cross','slam','armor','wheel'],'Bambu kargıları, taş gibi zırh ve dairesel rüzgar.',.96),
+ row(83,'Kum Aslanı','lion',['stampede','fan','tail','rush'],'Aslan hücumu, kum pençesi ve çok yönlü sıçramalar.',1.17),
+ row(84,'Penguen İmparatoru','penguin',['wheel','garden','rush','rain'],'Kutup halkaları, buz kayması ve düşen buz parçaları.',1.02),
+ row(85,'Buzul Morsu','walrus',['slam','beam','armor','tail'],'Dev dişler, üç yönlü buz çatlakları ve buz zırhı.',.93),
+ row(86,'Kutup Ejderi','frostdragon',['eclipse','rain','stampede','spiral'],'Kristal nefes, dondurucu yağmur ve kanat fırtınası.',1.12),
+ row(87,'Anka Kralı','phoenix',['eclipse','magma','spiral','cosmic'],'Kül kanatları, magma çizgileri ve ateş yıldızları.',1.13),
 ];
 export const BOSS_ORDER=BOSS_PROFILES.map(p=>p.index);
 export const BOSS_NAMES=Array.from({length:15},(_,i)=>BOSS_PROFILES.find(p=>p.index===60+i).name);
 export const bossProfile=index=>BOSS_PROFILES.find(p=>p.index===index)||BOSS_PROFILES[0];
-export const bossCycle=stage=>Math.floor((Math.max(1,stage)-1)/BOSS_ORDER.length);
-export const bossAt=stage=>BOSS_ORDER[(Math.max(1,stage)-1)%BOSS_ORDER.length];
+export const bossCycle=cycleFor;
+export const bossAt=voyageBoss;
 export const cycleHues=[0,.095,.23,.53,.79,.36];
 export const cycleName=stage=>['Turkuaz','Zümrüt','Altın','Buzul','Kızıl','Yıldız'][bossCycle(stage)%6];

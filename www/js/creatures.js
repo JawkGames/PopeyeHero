@@ -1230,6 +1230,78 @@ function sculpt(id) {
       limbs(s=>{for(let j=0;j<3;j++)ball(j%2?0x57b4da:0x8260c8,s*(.53+.12*j),.68+.16*j,-.02,.32,.12,.17,s*.32);star(gold,s*.78,1.03,.05,.17);});
       extra(()=>{path(0x483e86,.18,0,.69,-.49,0,.89,-.78,0,1.18,-.94);for(let j=0;j<4;j++)star(gold,0,1.19+j*.10,-.41-j*.12,.09);ring(0x85e8ff,0,1.40,.01,.52,.05);circle(5,(x,z)=>ball(sun,x*.52,1.40,z*.52,.06));});
       star(sun,0,.65,.57,.17);break;
+    case 75: // Sand lion: golden paws, thick mane and upright ears.
+      feet(0xb97735,.26,.13);orb(0xe0a74e,.59,.42,.32,.48);tummy(0xffda83,.26,.42,.30);
+      circle(11,(x,z)=>ball(0xa25227,x*.37,.94+z*.33,.03,.15,.18,.22));
+      ball(0xe9b562,0,.93,.17,.28,.29,.26);ears(0xaf6a35,0xffcc91,.10,.13,.24,1.17);face(1.01,.38,.15,1,.105);
+      snout(0xffd393);limbs(s=>ball(0xbb7436,s*.39,.44,.15,.14,.23,.15,s*.38));
+      extra(()=>{path(0xb67436,.057,0,.49,-.41,.25,.58,-.68,.49,.74,-.66);ball(0x935026,.53,.76,-.65,.095,.14,.12);});break;
+    case 76: // Forest beetle: shiny horn, green carapace, six tiny feet.
+      orb(0x377f48,.48,.45,.35,.48);ball(0x79c75a,0,.73,-.08,.40,.24,.41);path(0x24543b,.03,0,.91,-.38,0,.95,-.08,0,.86,.22);
+      face(.72,.43,.14,1,.095);limbs(s=>{for(let j=0;j<3;j++)ball(0x365e39,s*.40,.16,.24-j*.21,.15,.10,.11,s*.4);path(0x67502b,.049,s*.14,.81,.23,s*.25,1.04,.30,s*.29,1.11,.42);});
+      tip(0xce9847,0,.99,.22,.098,.18,0,.35);break;
+    case 77: // Ice hare: tall flexible ears and fluffy paws.
+      feet(0xb1e2f5,.19,.14);orb(0xf3f9ff,.54,.32,.43,.34);ball(0xf7ffff,0,.92,.10,.27,.26,.23);
+      both(s=>{ball(white,s*.17,1.30,.0,.105,.33,.12,-s*.16);ball(0xb8d3eb,s*.17,1.30,.09,.060,.23,.035,-s*.16);});
+      face(.99,.31,.125,1,.085);ball(pink,0,.82,.33,.07,.055,.035);ball(white,0,.45,-.37,.14);limbs(s=>ball(0xe2f5ff,s*.30,.45,.16,.12,.20,.13,s*.25));break;
+    case 78: // Hermit bomber, visible nautical powder shell and lit cartoon fuse.
+      orb(0x905e40,.50,.39,.38,.40);ring(gold,0,.59,0,.38,.07);ball(0x5c473d,0,.68,.03,.34,.27,.32);
+      for(let j=0;j<5;j++)ball(0xbd8459,(j-2)*.11,.67,.29,.037,.09,.025);face(.52,.43,.135,1,.085);
+      limbs(s=>{ball(red,s*.38,.25,.22,.16,.12,.12);ball(0xdd7544,s*.48,.28,.35,.16,.12,.12);});
+      extra(()=>{path(ink,.034,0,.92,.01,0,1.06,.02,.12,1.11,.03);star(sun,.12,1.11,.04,.091);ball(lava,.12,1.11,.07,.047);});break;
+    case 79: // Crystal firefly: translucent-looking amethyst shell and orbiting wings.
+      orb(0x624da3,.65,.28,.36,.38);ball(0xc9a5ff,0,.66,-.11,.3,.25,.29);star(0x9ceaff,0,.63,-.03,.13);
+      face(.86,.30,.12,1,.095);limbs(s=>{ball(0x8bbbe8,s*.40,.81,-.12,.32,.13,.07,s*.28);ball(0xbaa3f6,s*.55,.72,-.12,.26,.10,.055,s*.10);});
+      extra(()=>{tip(sky,0,1.04,0,.09,.16);circle(3,(x,z)=>ball(0xe2fcff,x*.26,.47,z*.26,.047));});break;
+    case 80: // Honey queen: giant patterned abdomen, four wings and crown.
+      orb(0xf5b637,.60,.46,.48,.54);
+      for(let j=0;j<3;j++)ring(0x89511c,0,.53-j*.13,-.13,.43-j*.06,.048);
+      ball(0xffd569,0,.98,.18,.34,.30,.30);face(1.05,.41,.16,1,.115);
+      limbs(s=>{ball(0xaddfff,s*.56,.82,-.12,.39,.19,.085,s*.38);ball(0xe0f7ee,s*.73,.59,-.20,.33,.13,.075,s*.13);path(0xd69b39,.08,s*.35,.52,.12,s*.57,.28,.27,s*.68,.22,.33);});
+      for(let j=0;j<3;j++)ball(0x8b541e,0,.45+j*.14,.46-j*.025,.32,.051,.045);star(gold,0,.68,.54,.15);crown(1.32,.25);extra(()=>{tip(0x9a5025,0,.32,-.49,.12,.31,0,-1.18);ring(gold,0,.88,-.10,.42,.052);});break;
+    case 81: // Briar stag: tall branching crown of wood, leafy shoulders, heavy hooves.
+      feet(0x70503a,.27,.16);orb(0x8b5236,.61,.46,.41,.43);ball(0xb1814d,0,1.0,.15,.34,.34,.29);face(1.06,.40,.17,1,.105);
+      both(s=>{path(0x70482d,.078,s*.22,1.19,0,s*.40,1.44,-.11,s*.56,1.72,-.17);path(0xa57240,.062,s*.39,1.44,-.11,s*.60,1.50,-.03,s*.71,1.62,.05);path(0xa57240,.048,s*.49,1.57,-.12,s*.43,1.76,-.06);});
+      limbs(s=>{ball(0x43aa63,s*.43,.81,-.02,.23,.22,.18);path(0x8c603a,.13,s*.34,.75,.02,s*.54,.49,.10,s*.49,.25,.24);});
+      star(0x97e778,0,.62,.38,.14);ball(0xf7d7ad,0,.89,.36,.15,.11,.08);break;
+    case 82: // Bamboo fighter: broad panda head, armor skirt, bamboo staff.
+      feet(0x34413c,.27,.15);orb(0xfff6df,.57,.47,.48,.40);ball(0xfff8ed,0,1.02,.07,.44,.32,.32);
+      both(s=>{ball(0x283f3c,s*.31,1.25,-.04,.14);ball(0x36463f,s*.16,1.01,.32,.15,.12,.043);eye(s*.145,1.02,.37,.085);});
+      ball(ink,0,.88,.40,.07,.05,.035);ring(gold,0,.55,0,.49,.055);
+      limbs(s=>{ball(0x3b7f46,s*.43,.71,.04,.22,.20,.17);ball(0x354b3b,s*.51,.47,.13,.16,.24,.14);if(s>0){stick(0x67a64a,s*.67,.85,.18,.079,.62,.079,-.25);for(let j=0;j<4;j++)ring(0xd1d875,s*.67,.38+j*.29,.18,.086,.025);}});
+      for(let j=0;j<5;j++)ball(0x4d8d50,(j-2)*.16,.33,.29,.12,.18,.10);break;
+    case 83: // Majestic sand lion: ceremonial plated mane, different silhouette than the scout.
+      feet(0xbf7831,.32,.18);orb(0xd89943,.58,.57,.37,.56);ball(0xffcf72,0,.74,.21,.35,.38,.29);
+      for(let i=0;i<14;i++){const a=i*TAU/14;ball(i%2?0x9d4b27:0xc97532,Math.sin(a)*.46,1.03+Math.cos(a)*.43,.03,.16,.22,.24,-a*.22);}
+      ball(0xfac476,0,1.04,.23,.35,.35,.29);face(1.13,.48,.19,1,.12);snout(0xffdb94);crown(1.47,.27);
+      limbs(s=>{ball(0xc58a40,s*.53,.54,.09,.21,.25,.20);ball(0xd4a544,s*.57,.76,.11,.30,.16,.26);ring(gold,s*.55,.80,.11,.22,.05);tip(gold,s*.60,.99,.13,.085,.18,-s*.22);ball(0xffcf77,s*.48,.23,.34,.24,.15,.22);});
+      ring(gold,0,.65,.01,.49,.058);ball(0xa65b28,0,.63,.45,.29,.24,.09);ring(gold,0,.63,.53,.24,.04,0);star(gold,0,.63,.59,.16);extra(()=>{path(0xa65d26,.10,0,.46,-.49,.22,.69,-.73,.57,.77,-.69);ball(0xa04725,.61,.80,-.68,.15,.19,.16);});break;
+    case 84: // Emperor penguin: ice crown, blue cape, long regal flippers.
+      feet(gold,.29,.17);orb(0x203e6b,.60,.48,.66,.43);ball(white,0,.61,.27,.36,.49,.25);
+      ball(0x1a3359,0,1.16,.08,.34,.29,.29);
+      both(s=>{ball(milk,s*.16,1.18,.28,.20,.20,.13);});
+      face(1.21,.42,.14,2,.10);bill(1.03,.42);crown(1.51,.29);
+      limbs(s=>{ball(0x4d9ed6,s*.48,.79,-.04,.20,.40,.14,s*.29);ball(ice,s*.61,.54,.12,.15,.25,.09,s*.32);ball(gold,s*.49,.93,.03,.19,.11,.15,s*.24);if(s>0){stick(0x80b9e2,s*.76,.73,.19,.055,.55,.055,-.10);tip(ice,s*.76,1.33,.19,.12,.26);ring(gold,s*.76,1.17,.19,.12,.027);}});
+      ring(gold,0,.93,.04,.40,.054);star(ice,0,.78,.40,.16);extra(()=>{for(let j=0;j<5;j++)tip(0x78bfe5,(j-2)*.16,.56-.04*Math.abs(j-2),-.37,.09,.24,Math.PI);});break;
+    case 85: // Glacier walrus: low armored body, large tusks, broad flippers.
+      orb(0x6789a8,.52,.65,.39,.56);ball(0x92c6dc,0,.82,.26,.43,.34,.34);
+      ball(0xd2f3fa,0,.77,.56,.37,.17,.19);face(1.01,.46,.18,1,.11);
+      both(s=>{path(milk,.105,s*.22,.74,.65,s*.29,.50,.72,s*.24,.28,.79);for(let j=0;j<3;j++)path(0x41668b,.024,s*.18,.78+j*.05,.72,s*.36,.74+j*.07,.71);});
+      limbs(s=>{ball(0x42688e,s*.63,.29,.12,.35,.14,.24,s*.34);});
+      for(let j=0;j<6;j++)tip(0xc9f3ff,(j-2.5)*.18,1.16-.04*Math.abs(j-2.5),-.09,.10,.20);
+      ring(0x6fc6ed,0,.50,0,.57,.045);break;
+    case 86: // Frost dragon: crystalline swept wings, long articulated neck and ice spines.
+      feet(0x598bb7,.28,.15);orb(0x5da5c5,.56,.48,.33,.47);path(0x86d3ec,.21,0,.69,.03,0,1.04,.12,0,1.27,.24);
+      ball(0xb3ecf5,0,1.29,.34,.31,.26,.30);face(1.34,.53,.15,1,.108);mouth(1.16,.57);
+      both(s=>{tip(ice,s*.22,1.57,.19,.075,.22,-s*.28);});
+      limbs(s=>{for(let j=0;j<4;j++)ball(j%2?0x9ce8fb:0x5db4df,s*(.48+j*.14),.82+j*.13,-.04,.27,.14,.08,s*.38);path(0x4b8dae,.07,s*.34,.76,0,s*.71,1.10,-.05,s*.99,1.28,-.16);});
+      extra(()=>{path(0x66b9d7,.12,0,.48,-.38,.23,.32,-.64,.43,.49,-.82);for(let j=0;j<5;j++)tip(ice,0,1.0-.075*j,-.12-.16*j,.09,.16);});break;
+    case 87: // Phoenix king: fire feather fans, ember crown, long streaming tail.
+      orb(0xbc3824,.65,.35,.44,.36);ball(0xe45b28,0,1.10,.14,.30,.27,.26);face(1.13,.36,.13,1,.10);bill(.99,.37);
+      limbs(s=>{for(let j=0;j<6;j++)ball(j%2?gold:lava,s*(.37+j*.13),.80+j*.1,-.04,.29,.13,.08,s*.39);path(0xfca241,.06,s*.31,.76,0,s*.71,1.02,-.06,s*1.05,1.23,-.16);});
+      for(let j=0;j<5;j++)tip(j%2?sun:lava,(j-2)*.12,1.42+.08*Math.cos(j),-.05,.07,.22,(j-2)*.19);
+      extra(()=>{for(let j=0;j<5;j++)path(j%2?0xffa332:0xd84a22,.077,(j-2)*.13,.61,-.30,(j-2)*.19,.34,-.60,(j-2)*.25,.18,-.94);});star(gold,0,.73,.36,.15);break;
+
   }
 
   // Tilt each face towards the elevated game camera. Recenter the ground
@@ -1325,6 +1397,8 @@ const names = [
   'Uçan Tabak',
   'Güneş Han',
   ...BOSS_NAMES,
+  'Kum Aslanı Gözcüsü','Zümrüt Böceği','Kutup Tavşanı','Barut Keşişi','Kristal Ateşböceği',
+  'Bal Kraliçesi','Boynuz İmparatoru','Bambu Efendisi','Kum Aslanı','Penguen İmparatoru','Buzul Morsu','Kutup Ejderi','Anka Kralı',
 ];
 // Each set covers a mixture of ranged, pursuit and area denial behaviours.
 const roles = [
@@ -1341,11 +1415,15 @@ const roles = [
 const rangedExtras=new Set([8,13,26,37,46,56]);
 const spitters=new Set([2,8,13,20,26,33,46,48,56]);
 export const creatures = names.map((name, index) => {
-  const role=rangedExtras.has(index)&&index%6!==5?'shoot':roles[index];
-  return {name,role:index>=60?'boss':role,boss:index>=60||index%6===5,ranged:role==='shoot'?(spitters.has(index)?'spit':'burst'):null};
+  const newRoles={75:'dash',76:'tank',77:'dash',78:'bomb',79:'shoot'};
+  const boss=index>=80||(index>=60&&index<75)||index<60&&index%6===5;
+  const bombType=new Set([16,27,36,42,49,54,78]);
+  const role=boss?'boss':newRoles[index]||(bombType.has(index)?'bomb':rangedExtras.has(index)?'shoot':roles[index]);
+  return {name,role,boss,ranged:role==='shoot'?(spitters.has(index)||index===79?'spit':'burst'):null,surprise:role==='dash'&&[4,12,21,38,44,75,77].includes(index)};
+
 });
-const flyers = new Set([1, 2, 4, 7, 9, 12, 19, 25, 29, 32, 37, 43, 45, 48, 50, 52, 53, 55, 56, 58,61,70,72,74]);
-const flutter = new Set([4, 12, 19, 25, 28, 37, 43, 45, 47, 48,70,74]);
+const flyers = new Set([1, 2, 4, 7, 9, 12, 19, 25, 29, 32, 37, 43, 45, 48, 50, 52, 53, 55, 56, 58,61,70,72,74,79,87]);
+const flutter = new Set([4, 12, 19, 25, 28, 37, 43, 45, 47, 48,70,74,79,80,86,87]);
 const paletteTemplates=new Map();
 export function makeEnemy(index,cycle=0) {
   const original=(templates[index]??=sculpt(index));

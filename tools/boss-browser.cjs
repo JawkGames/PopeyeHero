@@ -6,9 +6,9 @@ browser(async(p,u)=>{
  await p.keyboard.press('KeyO');await p.waitForFunction(()=>!!document.fullscreenElement,null,{timeout:10000});
  await p.keyboard.press('KeyO');await p.waitForFunction(()=>!document.fullscreenElement,null,{timeout:10000});
  const tap=n=>p.evaluate(n=>{const e=document.querySelector('[data-cmd="'+n+'"]');if(!e||e.disabled)throw Error(n);e.click();},n);
- await tap('book');assert.equal(await p.locator('[data-cmd^="mob:"]').count(),75);
+ await tap('book');assert.equal(await p.locator('[data-cmd^="mob:"]').count(),88);
  await tap('mob:74');assert.equal(await p.evaluate(()=>test.world.specimen.name),'Yıldız Leviathan');
- await tap('returnBook');await tap('home');await p.evaluate(()=>test.save.cleared=25);await tap('regions');await tap('region:1');await tap('start');
+ await tap('returnBook');await tap('home');await p.evaluate(()=>test.save.cleared=154);await tap('home');await tap('start');await p.waitForSelector('.voyageScreen');await tap('start');await p.waitForSelector('.battle',{timeout:90000});
  const result=await p.evaluate(async()=>{
    const r=test.run,w=test.world;
    r.enemies=[];const e=r.spawnEnemy(r.bossIndex,0,5,true);e.age=1;r.boss=e;e.aim=0;e.move='fan';r.release(e);w.tick(.016,r);
@@ -17,6 +17,6 @@ browser(async(p,u)=>{
    const initial=base.children[0].children[0].geometry.attributes.color.array;
    return {stage:r.stage,index:e.index,cycle:e.cycle,colorChanged:rendered.some((x,i)=>x!==initial[i]),shots:r.shots.length,scene:w.land.name};
  });
- assert.equal(result.stage,26);assert.equal(result.index,5);assert.equal(result.cycle,1);assert(result.colorChanged);assert(result.shots>0);
- assert.deepEqual(errors,[]);console.log('75 book entries, last boss model, stage 26 rematch palette, boss projectiles, fullscreen O toggle passed.',result);
+ assert.equal(result.stage,155);assert.equal(result.index,60);assert.equal(result.cycle,1);assert(result.colorChanged);assert(result.shots>0);
+ assert.deepEqual(errors,[]);console.log('88 book entries, last legacy boss model, stage 155 rematch palette, boss projectiles, fullscreen O toggle passed.',result);
 },430,890);

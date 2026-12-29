@@ -386,7 +386,7 @@ function bakeShadows(root, material, extent = 1) {
 }
 
 export function makeIsland(index, route = 0, battle = false) {
-  const extent = battle ? ARENA_SCALE : 1;
+  const extent = battle ? ARENA_SCALE*(route===4?1.19:1) : 1;
   const { name, floor, rock, sea, light } = islands[index];
   const region = Math.floor(index / 5),
     type = index % 5;

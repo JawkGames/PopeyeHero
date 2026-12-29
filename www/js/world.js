@@ -7,6 +7,8 @@ import { weapons } from './combat.js';
 import { CAMERA_WIDTH, MAX_ENEMIES, MAX_SHOTS, MAX_DROPS } from './arena.js';
 import { GRAPHICS, GraphicsTransition } from './graphics.js';
 import { CombatFX } from './combat-fx.js';
+import { makeArchipelago } from './archipelago.js';
+import { mapStops } from './voyage.js';
 
 const tau = Math.PI * 2,
   sin = Math.sin,
@@ -172,37 +174,32 @@ export class World {
     if(changed)this.r.setPixelRatio(ratio);
     if(this.width!==innerWidth||this.height!==innerHeight){this.r.setSize(innerWidth,innerHeight,false);this.width=innerWidth;this.height=innerHeight;}
   }
-  site(i, variation = 0, battle = false) {
-    if (this.islandIndex === i && this.variation === variation && this.largeArena === battle) return;
-    this.largeArena = battle;
-    this.variation = variation;
-    if (this.land) {
-      this.scene.remove(this.land);
-      const mats = new Set();
-      this.land.traverse((o) => {
-        if (o.geometry) o.geometry.dispose();
-        if (o.material) mats.add(o.material);
-      });
-      mats.forEach((m) => m.dispose());
-    }
-    this.land = makeIsland(i, variation, battle);
-    this.land.userData.qualityDetail?.(this.graphics.current.light);
-    this.islandIndex = i;
-    this.scene.add(this.land);
-    let hue = new T.Color(islands[i].sky);
-    this.fog = new T.Fog(hue, 14, 44);
-    document.body.style.background =
-      'linear-gradient(#' +
-      hue.clone().multiplyScalar(0.77).getHexString() +
-      ',#' +
-      hue.getHexString() +
-      ' 31%,#' +
-      new T.Color(islands[i].sea).getHexString() +
-      ')';
-    this.arrive = 0.7;
+  removeLand(){
+    if(!this.land)return;
+    this.scene.remove(this.land);
+    if(this.land.userData.archipelago)this.land.userData.dispose();
+    else{const mats=new Set();this.land.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material)mats.add(o.material);});mats.forEach(m=>m.dispose());}
+    this.land=null;
   }
+  setSky(i){
+    const hue=new T.Color(islands[i].sky);
+    this.fog=new T.Fog(hue,14,44);
+    document.body.style.background='linear-gradient(#'+hue.clone().multiplyScalar(.77).getHexString()+',#'+hue.getHexString()+' 31%,#'+new T.Color(islands[i].sea).getHexString()+')';
+  }
+  site(i,variation=0,battle=false){
+    if(!this.voyage&&this.islandIndex===i&&this.variation===variation&&this.largeArena===battle)return;
+    this.removeLand();this.voyage=null;this.largeArena=battle;this.variation=variation;
+    this.land=makeIsland(i,variation,battle);this.land.userData.qualityDetail?.(this.graphics.current.light);
+    this.islandIndex=i;this.scene.add(this.land);this.setSky(i);this.arrive=.7;
+  }
+  siteVoyage(i,group){
+    if(this.voyage?.group===group)return;
+    this.removeLand();this.voyage=makeArchipelago(i,group);this.land=this.voyage.root;
+    this.land.userData.qualityDetail?.(this.graphics.current.light);this.islandIndex=i;this.scene.add(this.land);this.setSky(i);
+  }
+  selectVoyage(stop){this.voyage?.select(stop);}
   show(mode, i, id, variation) {
-    this.site(i, variation, mode === 'play');
+    if(mode==='map')this.siteVoyage(i,id??i);else this.site(i,variation,mode==='play');
     this.mode = mode;
     if(this.ghosted){this.ghosted=false;this.hero.traverse(o=>{if(o.isMesh)for(const m of(Array.isArray(o.material)?o.material:[o.material]))if(m.userData.heroOpacity){[m.transparent,m.opacity,m.depthWrite]=m.userData.heroOpacity;delete m.userData.heroOpacity;m.needsUpdate=true;}});}
     if(this.skillAura)this.skillAura.visible=false;
@@ -237,6 +234,7 @@ export class World {
     this.wakes = [];
     this.arcs = [];
     this.fx.clear();
+    if(this.defeatedModel){this.play.remove(this.defeatedModel);this.defeatedModel=null;}
     this.fxNode.replaceChildren();
     this.texts = [];
     this.kick = 0;
@@ -247,7 +245,7 @@ export class World {
     return [(point.x + 1) * innerWidth * 0.5, (1 - point.y) * innerHeight * 0.5];
   }
   effect(type, x, z, v) {
-    this.fx.event(type,x,z,v);
+    if(type==='bossDefeat'){this.fx.event('boom',x,z,3.2);this.fx.event('win',x,z,v);this.kick=.12;}else this.fx.event(type,x,z,v);
     if(type==='hurt')this.kick=.115;
     if(type==='chain'){if(this.arcs.length<80)this.arcs.push({x,z,toX:v.x,toZ:v.z,t:0});}
     if (['hit', 'crit', 'hurt', 'heal'].includes(type) && this.texts.length < 16) {
@@ -264,6 +262,13 @@ export class World {
     for (let f of [this.sphere, this.bits, this.ring, this.disc, this.stripe, this.spark]) f();
     const h = this.hero;
     this.ordnance.reset();this.fx.begin();
+    if(run.defeatedBoss){
+      const e=run.defeatedBoss;if(!this.defeatedModel){this.defeatedModel=makeEnemy(e.index,e.cycle);this.play.add(this.defeatedModel);}
+      const m=this.defeatedModel,u=Math.max(0,Math.min(1,1-run.defeatDelay/1.7));
+      m.position.set(e.x,.045-u*u*.38,e.z);m.rotation.set(-u*.75,e.yaw+u*.78,u*.68);
+      m.scale.setScalar(e.scale*Math.max(.025,1-Math.max(0,u-.28)/.72));
+      m.userData.animate(t,false);this.fx.ring(e.x,e.z,.7+u*2.8,0xffd768);this.fx.glow(e.x,e.z,2.8*(1-u)+.3,0xffe56c);
+    }
     const a=run.active,shield=a.buff('shield'),invincible=a.buff('invincible');
     this.skillAura.visible=!!(shield||invincible);
     if(this.skillAura.visible){this.skillAura.position.set(p.x,.92,p.z);this.skillAura.scale.setScalar(1.12+.04*sin(t*5));this.skillAura.material.uniforms.tint.value.setHex(invincible?0xffd15c:0x55dfff);this.skillAura.material.uniforms.time.value=t;}
@@ -450,7 +455,7 @@ export class World {
       c.position.set(sin(angle) * z, 1.77 + 0.182 * z, z * cos(angle));
       c.lookAt(0, 1.77, 0);
     } else {
-      let w = map ? Math.max(27, 25 * a) : mob ? Math.max(4.55, 5 * a) : Math.max(CAMERA_WIDTH, 23 * a);
+      let w = map ? Math.max(24.5, 29.5 * a) : mob ? Math.max(4.55, 5 * a) : Math.max(CAMERA_WIDTH, 23 * a);
       if (map || mob) w *= 1 + zoom * 0.85;
       this.viewWidth=w; this.viewDepth=w/a/0.83;
       c.left = -w / 2;
@@ -460,16 +465,13 @@ export class World {
       let x = 0,
         y = 0,
         z = 0,
-        tilt = map ? 0.655 : 1.015;
-      if (map) {
-        const f = 0.58 * sin(t * 0.22) + zoom * 2.5 - 0.17;
-        this.ship.position.set(14.54 * sin(f), -0.924 + 0.065 * sin(t * 3.2), 14.54 * cos(f));
-        this.ship.rotation.set(0.018 * sin(t * 2.8), f + 1.15, 0.082 * sin(t * 2.5));
-        this.ship.scale.setScalar(1.25);
-        h.scale.setScalar(0.65);
-        h.position.set(this.ship.position.x + 0.48, 0.021 + 0.065 * sin(t * 3.2), this.ship.position.z + 0.32);
-        h.rotation.y = 0.36 + f;
-        h.userData.pose(t, dt);
+        tilt = map ? 1.04 : 1.015;
+      if(map){
+        if(a>=1.15)x=3.0; // leave a dedicated right-hand chart rail on wider displays
+        const f=this.voyage.tick(dt),bob=.055*sin(t*3.2);
+        this.ship.position.set(f.x,-.63+bob,f.z);this.ship.rotation.set(.018*sin(t*2.8),f.yaw,.042*sin(t*2.5));
+        this.ship.scale.setScalar(.50);h.scale.setScalar(.28);
+        h.position.set(f.x+sin(f.yaw)*.12,-.19+bob,f.z+cos(f.yaw)*.12);h.rotation.y=f.yaw;h.userData.pose(t,dt);
       } else if (mob) {
         let m = this.specimen;
         m.rotation.y = this.turn + 0.32 * sin(t * 1.77);
@@ -482,12 +484,14 @@ export class World {
         this.kick = Math.max(0, this.kick - dt);
         x = run.player.x + sin(t * 142) * this.kick * 0.55;
         z = run.player.z + 0.35;
+        if(run.boss&&run.bossIntro>0){const k=Math.min(1,run.bossIntro/.60,(2.35-run.bossIntro)/.45);x=lerp(x,run.boss.x,k*.78);z=lerp(z,run.boss.z,k*.78);}
       }
       c.position.set(x, y + 42 * sin(tilt), z + 42 * cos(tilt));
       c.lookAt(x, y, z);
     }
     c.updateProjectionMatrix();
     c.updateMatrixWorld();
+    if(map){for(let j=0;j<mapStops.length;j++){const el=document.querySelector('[data-stop="'+j+'"]');if(el){const p=mapStops[j],q=this.project(p.x,.15,p.z);el.style.left=q[0]+'px';el.style.top=q[1]+'px';el.style.width=(p.r*2/this.viewWidth*innerWidth)+'px';el.style.height=(p.r*1.55/this.viewWidth*innerWidth)+'px';}}}
     if (run) this.battle(run, dt);
     this.r.render(this.scene, c);
   }

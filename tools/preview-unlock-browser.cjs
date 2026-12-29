@@ -12,7 +12,7 @@ browser(async(p,u)=>{
   assert.deepEqual(await p.evaluate(()=>test.save.classOwned),['sailor']);
   await tap('wardrobe');await tap('try:0');await tap('gun:5');await tap('try:8');await tap('wear');assert.equal(await p.evaluate(()=>test.save.weapon),5);
   assert.deepEqual(await p.evaluate(()=>test.save.owned),[0]);assert.equal(await p.evaluate(()=>test.save.coins),0);
-  await tap('home');await tap('start');
+  await tap('home');await tap('start');await p.waitForSelector('.voyageScreen');await tap('start');await p.waitForSelector('.battle',{timeout:90000});
   assert.equal(await p.evaluate(()=>test.run.character.id),'cosmic');assert.equal(await p.evaluate(()=>test.run.weapon),4);
   const persisted=await p.evaluate(()=>JSON.parse(localStorage.getItem('popeye-hero-v1')));
   assert.equal(persisted.classId,'sailor');assert.equal(persisted.weapon,0);assert.deepEqual(persisted.classOwned,['sailor']);

@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import {Run,upgrades} from '../www/js/combat.js';
-import {ACTIVE_SKILLS,hydrateActive,buySkillRank,rewardSkillRank,equipSkill,unequipSkill,moveSkillSlot,skillGroup,skillGold,skillAdCount,skillValues,activeSetup} from '../www/js/active-skills.js';
+import {ACTIVE_SKILLS,hydrateActive,buySkillRank,rewardSkillRank,equipSkill,unequipSkill,moveSkillSlot,resizeSkillSlot,skillGroup,skillGold,skillAdCount,skillValues,activeSetup} from '../www/js/active-skills.js';
 const ids=ACTIVE_SKILLS.map(s=>s.id);assert.equal(new Set(ids).size,20);assert.equal(upgrades.length,68);
-const save=hydrateActive({coins:100000});
+const save=hydrateActive({coins:100000,cleared:20});
 assert.equal(save.activeSlots.length,0);assert.equal(save.activeLevels.spinach,0);
 for(let i=0;i<5;i++){
  const price=skillGold('dash',i);assert.equal(price,240*2**i);assert.equal(skillAdCount(i),2**i);
@@ -22,7 +22,12 @@ const first=save.activeSlots.find(s=>s.id==='dash');
 assert.equal(moveSkillSlot(save.activeSlots,'roll',first.x,first.y).link,'dash');
 assert.deepEqual(skillGroup(save.activeSlots,'roll'),['roll','dash']);assert.deepEqual(skillGroup(save.activeSlots,'dash'),['dash','roll']);
 moveSkillSlot(save.activeSlots,'roll',.15,.12);assert.deepEqual(skillGroup(save.activeSlots,'roll'),['roll']);
-assert.equal(save.activeSlots.find(s=>s.id==='dash').link,null);unequipSkill(save,'shield');assert.equal(save.activeSlots.length,4);
+assert.equal(save.activeSlots.find(s=>s.id==='dash').link,null);
+for(let i=0;i<30;i++)resizeSkillSlot(save.activeSlots,'roll',.10);assert.equal(save.activeSlots.find(s=>s.id==='roll').size,2);
+moveSkillSlot(save.activeSlots,'roll',0,0,false);let roll=save.activeSlots.find(s=>s.id==='roll');assert(roll.x>=.30&&roll.y>=.30);
+for(let i=0;i<30;i++)resizeSkillSlot(save.activeSlots,'roll',-.10);assert.equal(roll.size,.5);
+assert.equal(moveSkillSlot(save.activeSlots,'roll',first.x,first.y).link,'dash');resizeSkillSlot(save.activeSlots,'roll',.10);assert.equal(roll.link,'dash');assert.equal(hydrateActive(JSON.parse(JSON.stringify(save))).activeSlots.find(x=>x.id==='roll').size,.6);
+unequipSkill(save,'shield');assert.equal(save.activeSlots.length,4);
 const setup=(names,rank=1)=>({levels:Object.fromEntries(names.map(k=>[k,rank])),slots:names.map((id,i)=>({id,x:.2+i*.12,y:.8-i*.14,link:null}))});
 let defaultRun=new Run(1);assert(!defaultRun.active.equipped('spinach'));assert(!defaultRun.skill());assert.equal(defaultRun.active.slots.length,0);
 function sim(names,rank=1){const r=new Run(1,{},0,()=>{},'sailor',setup(names,rank)); r.enemies=[];const a=r.spawnEnemy(r.roster[0],0,2);a.hp=a.maxHp=10000;a.age=1;return [r,a];}

@@ -53,7 +53,7 @@ browser(
     await snap('route');
     await tap('stage:3');
     await tap('latest');
-    await tap('start');
+    await tap('start');await p.waitForSelector('.battle',{timeout:90000});
     await snap('opening');
     await p.evaluate(() => {
       let input = (name, x, y) =>

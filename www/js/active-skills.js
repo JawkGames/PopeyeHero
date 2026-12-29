@@ -23,21 +23,47 @@ export const ACTIVE_SKILLS=[
  s('magnet','Hazine Mıknatısı','Bir süre bütün kristal ve ganimetleri kendine çek.',270,22,4,'güç'),
  s('time','Zaman Çapası','Düşmanların ve düşman mermilerinin hızını düşür.',600,28,4,'savunma'),
 ];
-export const SKILL_LIMIT=5,SKILL_MAX=5;
+export const SKILL_LIMIT=7,SKILL_MAX=5;
+export const SLOT_MILESTONES=[5,10,15,20,25];
+export const SLOT_REWARDED_ADS=3;
+export function slotCapacity(save,test=false){return test?7:1+SLOT_MILESTONES.filter(n=>(+save.cleared||0)>=n).length+Number((+save.slotAdProgress||0)>=SLOT_REWARDED_ADS);}
+export function applySlotReward(save,completed,expected){const p=clamp(Math.floor(+save.slotAdProgress||0),0,3);if(!completed||p>=3||p!==expected)return false;save.slotAdProgress=p+1;return true;}
 const ids=new Set(ACTIVE_SKILLS.map(x=>x.id));
 export const skillDef=id=>ACTIVE_SKILLS.find(x=>x.id===id);
 export const skillGold=(id,level)=>Math.round((skillDef(id)?.price||0)*2**Math.max(0,level));
 export const skillAdCount=level=>2**Math.max(0,level);
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
-const spots=[[.75,.79],[.28,.64],[.76,.48],[.28,.33],[.76,.18]];
-export function hydrateActive(save){
- const levels={};
- for(const k of ACTIVE_SKILLS)levels[k.id]=clamp(Math.floor(Number(save.activeLevels?.[k.id])||0),0,5);
- save.activeLevels=levels;const seen=new Set();
- save.activeSlots=(Array.isArray(save.activeSlots)?save.activeSlots:[]).filter(x=>x&&ids.has(x.id)&&levels[x.id]>0&&!seen.has(x.id)&&seen.add(x.id)).slice(0,5).map((x,i)=>({
-   id:x.id,x:clamp(Number.isFinite(x.x)?x.x:spots[i][0],.15,.85),y:clamp(Number.isFinite(x.y)?x.y:spots[i][1],.12,.88),link:ids.has(x.link)?x.link:null
- }));
- normalizeLinks(save.activeSlots);
+export const SLOT_SPOTS=[[.75,.79],[.28,.64],[.76,.48],[.28,.33],[.76,.18],[.28,.85],[.28,.15]];
+const spots=SLOT_SPOTS;
+const scaleOf=s=>clamp(Number.isFinite(+s.size)?+s.size:1,.5,2);
+function positionSlot(s,x=s.x,y=s.y){
+  s.size=scaleOf(s);const margin=.15*s.size,vertical=.15*s.size;
+  s.x=clamp(x,margin,1-margin);s.y=clamp(y,vertical,1-vertical);return s;
+}
+function placePair(a,b){
+  const offset=.14*(scaleOf(a)+scaleOf(b))/2;
+  const roomL=b.x-.15*scaleOf(a),roomR=1-.15*scaleOf(a)-b.x;
+  const sign=a.x<b.x&&roomL>=offset?-1:a.x>b.x&&roomR>=offset?1:roomR>=roomL?1:-1;
+  positionSlot(a,b.x+sign*offset,b.y);
+}
+export function resizeSkillSlot(slots,id,delta){
+ const s=slots.find(x=>x.id===id);if(!s)return false;
+ s.size=clamp(Math.round((scaleOf(s)+delta)*100)/100,.5,2);positionSlot(s);
+ const other=slots.find(a=>a.id===s.link&&a.link===s.id);
+ if(other)placePair(s,other);
+ return s.size;
+}
+
+export function hydrateActive(save,capacityOverride=null){
+ const levels={};for(const k of ACTIVE_SKILLS)levels[k.id]=clamp(Math.floor(Number(save.activeLevels?.[k.id])||0),0,5);
+ save.activeLevels=levels;save.slotAdProgress=clamp(Math.floor(+save.slotAdProgress||0),0,3);
+ const seen=new Set(),capacity=capacityOverride??slotCapacity(save);
+ const clean=(list)=> (Array.isArray(list)?list:[]).filter(x=>x&&ids.has(x.id)&&levels[x.id]>0&&!seen.has(x.id)&&seen.add(x.id)).map((x,i)=>({
+   id:x.id,x:Number.isFinite(x.x)?x.x:spots[i%7][0],y:Number.isFinite(x.y)?x.y:spots[i%7][1],size:scaleOf(x),link:ids.has(x.link)?x.link:null
+ })).map(s=>positionSlot(s));
+ const active=clean(save.activeSlots),pending=clean(save.pendingActiveSlots);
+ save.activeSlots=active.slice(0,capacity);save.pendingActiveSlots=[...active.slice(capacity),...pending];
+ normalizeLinks(save.activeSlots);for(const s of save.pendingActiveSlots)s.link=null;
  const ads={};for(const k of ACTIVE_SKILLS){const l=levels[k.id];ads[k.id]=l<5?clamp(Math.floor(Number(save.activeAds?.[k.id])||0),0,skillAdCount(l)-1):0;}
  save.activeAds=ads;return save;
 }
@@ -65,21 +91,30 @@ export function unpair(slots,id){
 export function equipSkill(save,id,replace=null,test=false){
  if(!ids.has(id)||!skillLevel(save,id,test))return false;
  if(save.activeSlots.some(a=>a.id===id))return true;
- if(save.activeSlots.length>=5){
+ const cap=slotCapacity(save,test),pending=save.pendingActiveSlots??=([]);
+ const oldPending=pending.find(a=>a.id===id);
+ function take(p){const s=oldPending?{...oldPending,link:null}:p;save.pendingActiveSlots=pending.filter(a=>a.id!==id);return positionSlot(s);}
+ if(save.activeSlots.length>=cap){
    const idx=save.activeSlots.findIndex(a=>a.id===replace);if(idx<0)return false;
-   const old=save.activeSlots[idx];unpair(save.activeSlots,old.id);save.activeSlots[idx]={id,x:old.x,y:old.y,link:null};return true;
+   const old=save.activeSlots[idx];unpair(save.activeSlots,old.id);
+   pending.push({...old,link:null});
+   save.activeSlots[idx]=take({id,x:old.x,y:old.y,size:1,link:null});return true;
  }
- const spot=spots.find(([x,y])=>!save.activeSlots.some(s=>Math.hypot(s.x-x,s.y-y)<.15))||spots[save.activeSlots.length];
- save.activeSlots.push({id,x:spot[0],y:spot[1],link:null});return true;
+ const spot=spots.find(([x,y])=>!save.activeSlots.some(s=>Math.hypot(s.x-x,s.y-y)<.15))||spots[save.activeSlots.length%spots.length];
+ save.activeSlots.push(take({id,x:spot[0],y:spot[1],size:1,link:null}));return true;
 }
-export function unequipSkill(save,id){unpair(save.activeSlots,id);save.activeSlots=save.activeSlots.filter(s=>s.id!==id);}
+export function unequipSkill(save,id){
+ const slot=save.activeSlots.find(s=>s.id===id);if(!slot)return;
+ unpair(save.activeSlots,id);
+ save.pendingActiveSlots=[...(save.pendingActiveSlots||[]).filter(s=>s.id!==id),{...slot,link:null}];
+ save.activeSlots=save.activeSlots.filter(s=>s.id!==id);
+}
 export function moveSkillSlot(slots,id,x,y,snap=true){
  const a=slots.find(s=>s.id===id);if(!a)return {link:null};
- const was=unpair(slots,id);a.x=clamp(x,.15,.85);a.y=clamp(y,.12,.88);
+ const was=unpair(slots,id);positionSlot(a,x,y);
  if(snap){const target=slots.filter(s=>s!==a).sort((b,c)=>Math.hypot(b.x-a.x,b.y-a.y)-Math.hypot(c.x-a.x,c.y-a.y))[0];
-   if(target&&Math.hypot(target.x-a.x,target.y-a.y)<.17){
-     unpair(slots,target.id);const offset=target.x>.68?-.14:.14;
-     a.x=clamp(target.x+offset,.15,.85);a.y=target.y;a.link=target.id;target.link=a.id;
+   if(target&&Math.hypot(target.x-a.x,target.y-a.y)<.17*(scaleOf(a)+scaleOf(target))/2){
+     unpair(slots,target.id);placePair(a,target);a.link=target.id;target.link=a.id;
    }
  }
  return {link:a.link,unlinked:was&&!a.link};
@@ -89,7 +124,7 @@ export const skillGroup=(slots,id)=>{
  return a.link&&slots.some(x=>x.id===a.link&&x.link===id)?[a.id,a.link]:[a.id];
 };
 export function activeSetup(save,test=false){
- return {levels:Object.fromEntries(ACTIVE_SKILLS.map(s=>[s.id,skillLevel(save,s.id,test)])),slots:save.activeSlots.map(s=>({...s}))};
+ return {levels:Object.fromEntries(ACTIVE_SKILLS.map(s=>[s.id,skillLevel(save,s.id,test)])),slots:save.activeSlots.slice(0,slotCapacity(save,test)).map(s=>({...s})),capacity:slotCapacity(save,test)};
 }
 export function skillValues(id,level,boost=0){
  const def=skillDef(id);if(!def)return null;
@@ -102,7 +137,7 @@ const boundary=(o,r)=>{const d=Math.hypot(o.x,o.z);if(d>r){o.x*=r/d;o.z*=r/d;}};
 export class ActiveSkills {
  constructor(run,setup={},arenaRadius,playerRadius){
    this.run=run;this.arenaRadius=arenaRadius;this.playerRadius=playerRadius;
-   const clean=hydrateActive({activeLevels:setup?.levels,activeSlots:setup?.slots});
+   const clean=hydrateActive({activeLevels:setup?.levels,activeSlots:setup?.slots},setup?.capacity??Math.min(7,setup?.slots?.length||1));
    this.slots=clean.activeSlots;this.levels=clean.activeLevels;
    this.cooldowns=Object.fromEntries(this.slots.map(s=>[s.id,0]));this.maxCooldown={};
    this.effects={};this.zones=[];this.motion=null;this.decoy=null;this.clock={};
