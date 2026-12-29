@@ -1,0 +1,991 @@
+import { outfits } from './hero.js';
+import { World } from './world.js';
+import { islands } from './islands.js';
+import { creatures } from './creatures.js';
+import { Run, weapons, upgrades, bossForStage } from './combat.js';
+import * as audio from './audio.js';
+
+const $ = (s) => document.querySelector(s),
+  ui = $('#ui'),
+  world = new World(),
+  key = 'popeye-hero-v1';
+const chapters = [
+  'Turkuaz Sular',
+  'Zümrüt Orman',
+  'Altın Kumlar',
+  'Kuzey Denizi',
+  'Kızıl Kayalar',
+  'Yıldız Okyanusu',
+];
+const modes = ['Açık güverte', 'İkili akın', 'Ani baskın', 'Seçkin tayfa', 'Gökten yağmur'];
+const statDefs = [
+  ['damage', 'fist', 'Yumruk', 'Hasar +%8'],
+  ['hp', 'heart', 'Dayanıklılık', 'Azami can +8'],
+  ['speed', 'boot', 'Çeviklik', 'Hareket hızı +%2'],
+  ['rate', 'bolt', 'Seri atış', 'Atış hızı +%4'],
+  ['magnet', 'magnet', 'Çekim', 'Toplama alanı +0,15 m'],
+  ['armor', 'shield', 'Zırh', 'Hasar direnci +%2,5'],
+  ['crit', 'star', 'İsabet', 'Kritik şansı +2 puan'],
+  ['luck', 'clover', 'Şans', 'Daha sık ganimet ve özel kart'],
+];
+const prices = [0, 200, 450, 900, 1400, 2200];
+const roles = {
+  chase: ['Takipçi', 'Seni doğrudan takip eder. Açık alanda etrafında dön.'],
+  dash: ['Hücumcu', 'Kırmızı çizgi belirdiğinde yana kaç.'],
+  tank: ['Muhafız', 'Yavaş ve dayanıklı. Mesafeni koruyarak ateş et.'],
+  shoot: ['Nişancı', 'Uzaktan atış yapar. Hareket ederek kırmızı mermilerden sıyrıl.'],
+  orbit: ['Avcı', 'Çevrende dolanır. Yön değiştirerek sıkışmaktan kaçın.'],
+  split: ['Bölünen', 'Yenildiğinde küçük parçalara ayrılır. Geri çekilmek için yer bırak.'],
+  boss: ['Kaptan', 'Alan saldırılarından kaç ve kırmızı mermilere dikkat et. Ispanağını en tehlikeli ana sakla.'],
+};
+const save = {
+  outfit: 0,
+  cleared: 0,
+  stars: {},
+  coins: 0,
+  stats: {},
+  weapon: 0,
+  owned: [0],
+  kills: {},
+  claimed: [],
+  skills: 0,
+  wins: 0,
+  elims: 0,
+  sound: 0,
+  quality: 1,
+  tutorial: true,
+  used: [],
+  ...read(),
+};
+function read() {
+  try {
+    return JSON.parse(localStorage.getItem(key)) || {};
+  } catch {
+    return {};
+  }
+}
+function store() {
+  try {
+    localStorage.setItem(key, JSON.stringify(save));
+  } catch {
+    toast('Cihazda kayıt alanı açılamadı.');
+  }
+}
+const sumStars = () => Object.values(save.stars).reduce((n, x) => n + x, 0),
+  next = () => Math.min(150, save.cleared + 1);
+const idx = (s) => Math.floor((s - 1) / 5),
+  chapter = (s) => Math.floor((s - 1) / 25);
+const img = (name, cls = '') => '<img class="art ' + cls + '" src="art/' + name + '.webp" alt="">';
+const mob = (i) =>
+  '<span class="mob" style="background-image:url(art/page' +
+  Math.floor(i / 10) +
+  '.webp);background-position:' +
+  (i % 5) * 25 +
+  '% ' +
+  (i % 10 < 5 ? 0 : 100) +
+  '%"></span>';
+const btn = (cmd, txt, cls = '', attr = '') =>
+  '<button data-cmd="' + cmd + '" class="' + cls + '" ' + attr + '>' + txt + '</button>';
+const pill = (ic, txt) => '<div class="pill">' + img(ic) + txt + '</div>';
+const header = (title, back = 'home', right = pill('coin', save.coins)) =>
+  '<div class="top">' + btn(back, '‹', 'circle', 'aria-label="Geri"') + '<h2>' + title + '</h2>' + right + '</div>';
+const stars = (n, c = 'award') =>
+  '<span class="' + c + '">' + [1, 2, 3].map((i) => img('star', i > n ? 'empty' : '')).join('') + '</span>';
+let page = '',
+  stage = next(),
+  isle = idx(stage),
+  panel = '',
+  run,
+  tab = 0,
+  spec = 0,
+  scroll = 0,
+  toastTimer,
+  last = 0,
+  gameTime = 0,
+  pausedApp = false;
+const actions = {},
+  held = new Set();
+let stick,
+  swipe,
+  dx = 0,
+  dz = 0;
+function toast(txt, ms = 1800) {
+  clearTimeout(toastTimer);
+  let el = $('#toast');
+  el.textContent = txt;
+  el.classList.add('on');
+  toastTimer = setTimeout(() => el.classList.remove('on'), ms);
+}
+function release() {
+  dx = dz = 0;
+  held.clear();
+  stick = null;
+  $('#joystick').style.display = 'none';
+}
+function display(id, body, cls = 'backdrop') {
+  page = id;
+  panel = '';
+  release();
+  ui.innerHTML = '<section class="fill ' + cls + '">' + body + '</section>';
+  $('#toast').classList.remove('on');
+}
+function modal(id, txt, cls = '') {
+  close();
+  panel = id;
+  release();
+  $('#toast').classList.remove('on');
+  ui.insertAdjacentHTML(
+    'beforeend',
+    '<aside class="fill modal"><div class="panel ' + cls + '">' + txt + '</div></aside>',
+  );
+}
+function close() {
+  panel = '';
+  $('aside')?.remove();
+  last = performance.now();
+}
+function playfield(mode, i, s) {
+  world.show(mode, i, s, mode === 'play' ? (stage - 1) % 5 : 0);
+  last = performance.now();
+}
+function goHome() {
+  world.hero.userData.uniform(save.outfit);
+  run = null;
+  stage = next();
+  isle = idx(stage);
+  playfield('home', isle);
+  audio.music(false);
+  const logo =
+    '<div class="logo" aria-label="Popeye Hero"><div class="brand">' +
+    [...'POPEYE']
+      .map(
+        (l, i) =>
+          '<b data-letter="' +
+          l +
+          '" style="--arc:' +
+          (i - 2.5) ** 2 * 0.084 +
+          'rem;--deg:' +
+          (i - 2.5) * 3.5 +
+          'deg">' +
+          l +
+          '</b>',
+      )
+      .join('') +
+    '</div><div class="ribbon">' +
+    img('star') +
+    ' HERO ' +
+    img('star') +
+    '</div></div>';
+  display(
+    'home',
+    '<div class="top">' +
+      pill('coin', save.coins) +
+      pill('star', sumStars()) +
+      '<div class="spacer"></div>' +
+      btn('settings', img('wheel'), 'circle yellow', 'aria-label="Ayarlar"') +
+      '</div>' +
+      logo +
+      '<div class="col homeFoot">' +
+      btn('map', img('map') + islands[isle].name + ' · Bölüm ' + stage + ' ›', 'place') +
+      btn('start', save.cleared ? 'DEVAM ET' : 'OYNA', 'action go') +
+      '</div><nav class="dock">' +
+      btn('regions', img('compass') + 'Harita') +
+      btn('shop', img('cannon') + 'Tersane') +
+      btn('book', img('book') + 'Günlük') +
+      btn('tasks', img('chest') + 'Görevler', goals().some((g) => g.ready) ? 'notice' : '') +
+      '</nav>',
+    'home',
+  );
+}
+function regions() {
+  display(
+    'regions',
+    header('Deniz haritası') +
+      '<div class="scroll"><div class="intro">' +
+      save.cleared +
+      ' / 150 bölüm tamamlandı</div>' +
+      chapters
+        .map((c, i) =>
+          btn(
+            'region:' + i,
+            '<img src="art/land' +
+              i * 5 +
+              '.webp" alt=""><div><small>DENİZ ' +
+              (i + 1) +
+              '</small><h3>' +
+              c +
+              '</h3><span>Bölüm ' +
+              (i * 25 + 1) +
+              ' – ' +
+              (i * 25 + 25) +
+              '</span><b>' +
+              Math.max(0, Math.min(25, save.cleared - i * 25)) +
+              ' / 25</b></div>',
+            'box worldTile',
+          ),
+        )
+        .join('') +
+      '</div>',
+  );
+  $('.scroll').scrollTop = Math.max(0, (chapter(next()) - 1) * $('.worldTile').offsetHeight);
+}
+function map(i = isle, n) {
+  i = Math.max(0, Math.min(29, i));
+  const change = page !== 'map' || isle !== i;
+  isle = i;
+  stage = n || Math.max(i * 5 + 1, Math.min(next(), i * 5 + 5));
+  run = null;
+  audio.music(false);
+  if (change) playfield('map', i);
+  const pts = [
+    [25, 58],
+    [41, 47],
+    [56, 59],
+    [74, 48],
+    [56, 37],
+  ];
+  let route = pts
+    .map(([x, y], j) => {
+      let prev = pts[j - 1],
+        k = i * 5 + j + 1,
+        won = save.stars[k],
+        locked = k > next();
+      return (
+        (prev
+          ? [0.39, 0.5, 0.61]
+              .map(
+                (t) =>
+                  '<i class="dot" style="left:' +
+                  (prev[0] * (1 - t) + x * t) +
+                  '%;top:' +
+                  (prev[1] * (1 - t) + y * t) +
+                  '%"></i>',
+              )
+              .join('')
+          : '') +
+        btn(
+          'stage:' + k,
+          (locked ? '<small>' + k + '</small>' + img('lock') : k) + (won ? stars(won, 'tiny') : ''),
+          'node ' + (locked ? 'locked' : won ? 'yellow' : 'green') + (stage === k ? ' hot' : ''),
+          'style="left:' + x + '%;top:' + y + '%" aria-label="Bölüm ' + k + '"',
+        )
+      );
+    })
+    .join('');
+  let boss = bossForStage(stage),
+    locked = stage > next(),
+    theme = chapters[Math.floor(i / 5)];
+  display(
+    'map',
+    header(theme, 'regions', btn('home', 'Ana ekran', 'small')) +
+      '<div class="col mapName"><div class="pill">ADA ' +
+      (i + 1) +
+      ' / 30</div><h1>' +
+      islands[i].name +
+      '</h1></div>' +
+      '<div class="mapNav">' +
+      btn('isle:-1', '‹', 'circle yellow', i === 0 ? 'disabled' : 'aria-label="Önceki ada"') +
+      btn('isle:1', '›', 'circle yellow', i === 29 ? 'disabled' : 'aria-label="Sonraki ada"') +
+      '</div>' +
+      '<div class="route">' +
+      route +
+      '</div><div class="col mapFoot"><div class="card">' +
+      mob(boss) +
+      '<div><h3>Bölüm ' +
+      stage +
+      ' · ' +
+      modes[(stage - 1) % 5] +
+      '</h3><p>' +
+      (creatures[boss].name.startsWith('Kaptan') ? '' : 'Kaptan ') +
+      creatures[boss].name +
+      '</p></div>' +
+      btn('loadout', img(weapons[save.weapon].icon), '', 'aria-label="Silah seç"') +
+      '</div>' +
+      (locked
+        ? btn('latest', img('lock') + 'Bölüm ' + next() + ' · Dön', 'action yellow')
+        : btn('start', 'YELKEN AÇ', 'action go')) +
+      '</div>',
+    'shade',
+  );
+  if (change)
+    ui.querySelector('.route').animate(
+      [
+        { opacity: 0, transform: 'translate(-50%,-50%) scale(.87)' },
+        { opacity: 1, transform: 'translate(-50%,-50%) scale(1)' },
+      ],
+      { duration: 420 },
+    );
+}
+let shoppingFromMap = false;
+let fitting = 0;
+function wardrobe(i = save.outfit) {
+  fitting = (i + outfits.length) % outfits.length;
+  const [name, need] = outfits[fitting],
+    open = sumStars() >= need;
+  if (page !== 'wardrobe') playfield('home', isle);
+  world.hero.userData.uniform(fitting);
+  display(
+    'wardrobe',
+    header('Üniformalar', 'backShop', pill('star', sumStars())) +
+      '<div class="col mapName"><h1>' +
+      name +
+      '</h1><div class="pill">' +
+      (fitting + 1) +
+      ' / ' +
+      outfits.length +
+      '</div></div>' +
+      '<div class="mapNav">' +
+      btn('suit:-1', '‹', 'circle yellow') +
+      btn('suit:1', '›', 'circle yellow') +
+      '</div><div class="closet col"><div class="row">' +
+      outfits
+        .map(([n, , , color, , hat], j) =>
+          btn(
+            'try:' + j,
+            '',
+            'swatch ' + (j === fitting ? 'chosen' : ''),
+            'aria-label="' +
+              n +
+              '" style="background:linear-gradient(135deg,#' +
+              hat.toString(16).padStart(6, '0') +
+              ' 50%,#' +
+              color.toString(16).padStart(6, '0') +
+              ' 50%)"',
+          ),
+        )
+        .join('') +
+      '</div>' +
+      (open
+        ? btn('wear', save.outfit === fitting ? 'Kuşanıldı' : 'Giy', 'action go')
+        : btn('try:' + fitting, img('lock') + need + ' yıldız', 'action yellow', 'disabled')) +
+      '</div>',
+    'shade',
+  );
+}
+function shop(which = tab, offset = 0) {
+  tab = which;
+  display(
+    'shop',
+    header('Tersane', shoppingFromMap ? 'mapBack' : 'home') +
+      '<div class="tabs">' +
+      btn('tab:0', 'Eğitim', 'small ' + (!tab ? 'yellow' : '')) +
+      btn('tab:1', 'Silahlar', 'small ' + (tab ? 'yellow' : '')) +
+      btn('wardrobe', 'Üniforma', 'small') +
+      '</div>' +
+      '<div class="scroll"><p class="intro">' +
+      (tab ? 'Bir silah seç. Çatışmada otomatik ateş eder.' : 'Kalıcı eğitimler her bölümde geçerli.') +
+      '</p>' +
+      (tab
+        ? '<div class="grid">' +
+          weapons
+            .map((w, i) => {
+              let owned = save.owned.includes(i),
+                active = save.weapon === i;
+              return (
+                '<div class="box ' +
+                (active ? 'equipped' : '') +
+                '">' +
+                img(w.icon) +
+                '<h3>' +
+                w.name +
+                '</h3><p>' +
+                w.desc +
+                '</p>' +
+                btn(
+                  'gun:' + i,
+                  active ? 'Kuşanıldı' : owned ? 'Kuşan' : img('coin') + prices[i],
+                  'small ' + (active ? 'green' : owned ? '' : 'yellow'),
+                  active ? 'disabled' : '',
+                ) +
+                '</div>'
+              );
+            })
+            .join('') +
+          '</div>'
+        : statDefs
+            .map(([k, ic, name, desc]) => {
+              let n = save.stats[k] || 0;
+              return (
+                '<div class="card">' +
+                img(ic) +
+                '<div><h3>' +
+                name +
+                ' <small>' +
+                n +
+                '/20</small></h3><p>' +
+                desc +
+                '</p></div>' +
+                btn(
+                  'buy:' + k,
+                  n === 20 ? 'Tamam' : img('coin') + (50 + 25 * n),
+                  'small yellow',
+                  n === 20 ? 'disabled' : '',
+                ) +
+                '</div>'
+              );
+            })
+            .join('')) +
+      '</div>',
+  );
+  $('.scroll').scrollTop = offset;
+}
+function purchase(cost, then) {
+  if (cost > save.coins) {
+    toast(cost - save.coins + ' altın daha gerekiyor.');
+    return;
+  }
+  save.coins -= cost;
+  then();
+  store();
+  audio.fx('pickup');
+  shop(tab, $('.scroll').scrollTop);
+}
+function book(offset = 0) {
+  display(
+    'book',
+    header('Kaptanın günlüğü', 'home', pill('skull', Object.keys(save.kills).length + '/60')) +
+      '<div class="scroll"><p class="intro">Bir modele dokun, çevir ve taktiğini öğren.</p>' +
+      chapters
+        .map(
+          (c, k) =>
+            '<h2>' +
+            c +
+            '</h2><div class="grid book">' +
+            creatures
+              .slice(10 * k, 10 * k + 10)
+              .map((e, j) => {
+                let i = 10 * k + j;
+                return btn(
+                  'mob:' + i,
+                  mob(i) + '<small>' + e.name + '</small>',
+                  'box ' + (e.boss ? 'yellow ' : '') + (save.kills[i] ? '' : 'unseen'),
+                );
+              })
+              .join('') +
+            '</div>',
+        )
+        .join('') +
+      '</div>',
+  );
+  $('.scroll').scrollTop = offset;
+}
+function specimen(i) {
+  spec = (i + 60) % 60;
+  playfield('mob', Math.floor(spec / 10) * 5, spec);
+  let e = creatures[spec],
+    r = roles[e.boss ? 'boss' : e.role];
+  display(
+    'mob',
+    header(e.name, 'returnBook', pill('skull', save.kills[spec] || 0)) +
+      '<div class="mapNav">' +
+      btn('mobStep:-1', '‹', 'circle') +
+      btn('mobStep:1', '›', 'circle') +
+      '</div><div class="panel info"><h1>' +
+      r[0] +
+      '</h1><p>' +
+      r[1] +
+      '</p><small>' +
+      chapters[Math.floor(spec / 10)] +
+      ' · ' +
+      (spec + 1) +
+      ' / 60</small></div>',
+    'shade',
+  );
+}
+function goals() {
+  const specs = [
+    ['skull', 'Düşman yen', save.elims, [10, 50, 150, 500, 1500, 3500, 7000, 12000]],
+    ['star', 'Yıldız kazan', sumStars(), [3, 12, 30, 75, 150, 250, 375, 450]],
+    ['book', 'Farklı tür yen', Object.keys(save.kills).length, [3, 10, 20, 30, 40, 50, 60]],
+    ['spinach', 'Ispanak kullan', save.skills, [1, 5, 15, 40, 100, 200, 400]],
+    ['cannon', 'Farklı silahla kazan', save.used.length, [2, 3, 4, 5, 6]],
+    ['trophy', 'Bölüm tamamla', save.cleared, [1, 5, 10, 25, 50, 75, 100, 125, 150]],
+  ];
+  return specs.map(([ic, title, val, steps], i) => {
+    const j = steps.findIndex((n) => !save.claimed.includes(ic + n)),
+      n = steps[j];
+    return {
+      i,
+      ic,
+      title,
+      val,
+      n,
+      done: j < 0,
+      ready: j >= 0 && val >= n,
+      cost: (35 * (1 + j) ** 1.5) | 0,
+      id: ic + n,
+    };
+  });
+}
+function tasks() {
+  display(
+    'tasks',
+    header('Görevler') +
+      '<div class="scroll"><p class="intro">Her görev tamamlandıkça yenisi açılır.</p>' +
+      goals()
+        .sort((a, b) => b.ready - a.ready)
+        .map(
+          (g) =>
+            '<div class="card">' +
+            img(g.ic) +
+            '<div><h3>' +
+            g.title +
+            '</h3><p>' +
+            (g.done ? 'Tüm ödüller alındı' : Math.min(g.n, g.val) + ' / ' + g.n) +
+            '</p></div>' +
+            btn(
+              'claim:' + g.i,
+              g.done ? 'Bitti' : img('coin') + g.cost,
+              'small ' + (g.ready ? 'green' : 'yellow'),
+              g.ready ? '' : 'disabled',
+            ) +
+            '</div>',
+        )
+        .join('') +
+      '</div>',
+  );
+}
+function settings() {
+  modal(
+    'settings',
+    '<h1>Ayarlar</h1>' +
+      btn('sound', 'Ses · ' + ['Müzik ve efekt', 'Yalnız efekt', 'Kapalı'][save.sound], 'option') +
+      btn('quality', 'Grafik · ' + ['Akıcı', 'Dengeli', 'Yüksek'][save.quality], 'option') +
+      btn('help', 'Nasıl oynanır?', 'option yellow') +
+      btn('close', 'Tamam', 'action go') +
+      '<small>Jawk · Popeye Hero 1.0</small>',
+  );
+}
+function help() {
+  modal(
+    'help',
+    '<h1>Nasıl oynanır?</h1>' +
+      img('spinach', 'giant') +
+      '<p>Hareket için parmağını sürükle. Popeye en yakın hedefe ateş eder. Yeşil kristalleri topla ve bu bölüme özel güçlerini seç.</p><p>Üç dalgayı atlat, sonra kaptanı yen. Ispanak dolunca sağ alttaki kutuya dokun. Kısa süreliğine güçlenir ve hasar almazsın.</p><p>Zafer bir yıldız getirir. Canının en az %40’ını ve %75’ini korursan ek yıldızlar kazanırsın.</p>' +
+      btn('settings', 'Anladım', 'action go'),
+  );
+}
+function launch() {
+  const s = stage;
+  isle = idx(s);
+  audio.music(true, chapter(s));
+  run = new Run(s, save.stats, save.weapon, (type, x, z, v) => {
+    audio.fx(type);
+    world.effect(type, x, z, v);
+    if (type === 'wave') toast('Dalga ' + v + ' / 3');
+    if (type === 'boss') toast(creatures[v].name + ' geldi!');
+    if (type === 'hurt')
+      ui.animate([{ boxShadow: 'inset 0 0 3rem #ff2355' }, { boxShadow: 'inset 0 0 0 transparent' }], 360);
+    if (type === 'kill') {
+      save.kills[v] = (save.kills[v] || 0) + 1;
+      save.elims++;
+    }
+    if (type === 'skill') save.skills++;
+  });
+  if (save.tutorial) {
+    for (let i = 0; i < 3; i++) {
+      let a = [-0.73, 1.19, 3.29][i];
+      let e = run.spawnEnemy(run.roster[i === 1 ? 1 : 0], Math.sin(a) * 4.8, Math.cos(a) * 4.8);
+      e.age = 0.2;
+    }
+    run.spawn = 1.64;
+  }
+  playfield('play', isle, save.weapon);
+  gameTime = 0;
+  display(
+    'play',
+    '<div class="hud"><img class="face" src="art/app.png" alt=""><div class="meters"><div class="bar"><i id="hp"></i><b id="hpTxt"></b></div><div class="bar xp"><i id="xp"></i></div></div><div class="col hudTime"><small id="wave"></small><span id="clock"></span></div>' +
+      btn('pause', '<i class="pauseSign"></i>', 'circle', 'aria-label="Duraklat"') +
+      '</div><div class="counts">' +
+      pill('gem', '<span id="lv"></span>') +
+      '<span class="stroke">Bölüm ' +
+      s +
+      '</span><div class="row">' +
+      pill('skull', '<b id="count"></b>') +
+      pill('coin', '<b id="gold"></b>') +
+      '</div></div>' +
+      '<div id="boss" class="bar"><i></i><b></b></div><div id="combo"></div>' +
+      btn('skill', img('spinach') + '<b></b>', '', 'id="skill" aria-label="Ispanak gücü"') +
+      (save.tutorial
+        ? '<div class="tutorial">Hareket etmek için sürükle<p>Atış otomatik · Yeşil kristalleri topla</p></div>'
+        : ''),
+    'battle',
+  );
+  updateHud();
+  release();
+  if (!save.tutorial) {
+    ui.querySelector('.battle').insertAdjacentHTML(
+      'beforeend',
+      '<div class="arrival"><small>' +
+        chapters[chapter(s)] +
+        ' · ' +
+        stage +
+        '</small><h2>' +
+        islands[isle].name +
+        '</h2></div>',
+    );
+    let badge = $('.arrival');
+    setTimeout(() => badge.remove(), 1850);
+  }
+}
+function updateHud() {
+  const { player: p } = run;
+  const txt = (id, x) => {
+    let el = $(id);
+    if (el.textContent !== String(x)) el.textContent = x;
+  };
+  $('#hp').style.width = (100 * p.hp) / p.maxHp + '%';
+  txt('#hpTxt', Math.ceil(p.hp) + ' / ' + p.maxHp);
+  $('#xp').style.width = Math.min(100, (100 * run.xp) / run.nextXp) + '%';
+  txt('#lv', 'Sv. ' + run.level);
+  txt('#count', run.kills);
+  txt('#gold', run.gold);
+  txt('#wave', run.boss ? 'KAPTAN' : 'DALGA ' + run.wave + '/3');
+  txt('#clock', run.boss ? 'VS' : '0:' + String(Math.max(0, Math.ceil(run.timeLeft))).padStart(2, '0'));
+  if (!run.boss) $('#boss').style.display = 'none';
+  if (run.boss) {
+    $('#boss').style.display = 'block';
+    $('#boss i').style.width = (100 * run.boss.hp) / run.boss.maxHp + '%';
+    txt('#boss b', creatures[run.boss.index].name);
+  }
+  $('#skill').style.setProperty('--charge', run.skillReady * 100 + '%');
+  $('#skill').classList.toggle('ready', run.skillReady >= 1);
+  txt(
+    '#skill b',
+    p.power ? Math.ceil(p.power) + ' sn' : run.skillReady >= 1 ? 'Ispanak' : Math.floor(run.skillReady * 100) + '%',
+  );
+  if (p.moving || run.time > 6) {
+    $('.tutorial')?.remove();
+    save.tutorial = false;
+  }
+}
+function offers() {
+  modal(
+    'draft',
+    '<h1>Güç seç</h1><h3>Seviye ' +
+      run.level +
+      '</h3>' +
+      run.offers
+        .map((u, i) =>
+          btn(
+            'choose:' + i,
+            img(u.icon) +
+              '<div><small>' +
+              ['Klasik', 'Nadir', 'Efsane'][u.rarity] +
+              ' · ' +
+              u.rank +
+              '/' +
+              u.cap +
+              '</small><h3>' +
+              u.name +
+              '</h3><p>' +
+              u.desc +
+              '</p></div>',
+            'card rare' + u.rarity,
+          ),
+        )
+        .join('') +
+      '<small>Bu güçler bölüm sonuna kadar sende.</small>',
+    'choices',
+  );
+}
+function pause() {
+  if (run && !panel)
+    modal(
+      'pause',
+      '<h1>Mola</h1><h3>' +
+        islands[isle].name +
+        ' · ' +
+        stage +
+        '</h3><p>' +
+        weapons[save.weapon].name +
+        ' · Dalga ' +
+        run.wave +
+        ' / 3</p>' +
+        btn('close', 'Devam et', 'action go') +
+        btn('sound', ['Müzik ve efekt', 'Yalnız efekt', 'Ses kapalı'][save.sound], 'option') +
+        btn('quit', 'Limana dön', 'option red'),
+    );
+}
+function finish() {
+  const win = run.result === 'win',
+    hp = run.player.hp / run.player.maxHp,
+    n = 1 + (hp >= 0.4) + (hp >= 0.75);
+  if (win) {
+    save.cleared = Math.max(stage, save.cleared);
+    save.stars[stage] = Math.max(n, save.stars[stage] || 0);
+    save.wins++;
+    if (!save.used.includes(save.weapon)) save.used.push(save.weapon);
+  }
+  save.coins += run.gold;
+  store();
+  audio.music(false);
+  modal(
+    'result',
+    '<h1>' +
+      (win ? (stage === 150 ? 'Denizler senin!' : 'Zafer!') : 'Tekrar dene') +
+      '</h1>' +
+      (win ? stars(n) : img('anchor', 'giant')) +
+      '<h3>' +
+      islands[isle].name +
+      ' · ' +
+      stage +
+      '</h3><div class="row">' +
+      pill('skull', run.kills) +
+      pill('coin', '+' + run.gold) +
+      '</div>' +
+      '<p>' +
+      (win
+        ? stage === 150
+          ? 'Otuz adayı da geçtin. Şimdi tüm yıldızları topla!'
+          : stage % 5 === 0
+            ? 'Yeni ada açıldı · ' + islands[isle + 1].name
+            : 'Kalan can %' + Math.ceil(hp * 100) + ' · Seviye ' + run.level
+        : 'Kristalleri topla ve kırmızı alanlardan uzak dur.') +
+      '</p>' +
+      btn(win && stage < 150 ? 'next' : 'start', win && stage < 150 ? 'Sonraki bölüm' : 'Tekrar oyna', 'action go') +
+      '<div class="row">' +
+      btn('home', 'Ana ekran', 'small') +
+      btn('mapBack', 'Harita', 'small yellow') +
+      '</div>',
+  );
+}
+Object.assign(actions, {
+  home: goHome,
+  regions,
+  region: (k) => map(k * 5 + Math.floor(Math.min(24, Math.max(0, next() - k * 25 - 1)) / 5)),
+  map: () => map(),
+  mapBack: () => map(isle, stage),
+  latest: () => map(idx(next()), next()),
+  isle: (k) => map(isle + k),
+  stage: (k) => map(isle, k),
+  start: () => {
+    if (stage <= next()) launch();
+  },
+  next: () => {
+    stage++;
+    stage % 5 === 1 ? map(idx(stage), stage) : launch();
+  },
+  wardrobe: () => wardrobe(),
+  suit: (k) => wardrobe(fitting + k),
+  try: wardrobe,
+  wear: () => {
+    if (outfits[fitting][1] <= sumStars()) {
+      save.outfit = fitting;
+      store();
+      audio.fx('level');
+      actions.backShop();
+    }
+  },
+  backShop: () => {
+    world.hero.userData.uniform(save.outfit);
+    shop();
+  },
+  shop: () => {
+    shoppingFromMap = false;
+    shop(0);
+  },
+  loadout: () => {
+    shoppingFromMap = true;
+    shop(1);
+  },
+  tab: (k) => shop(k),
+  gun: (k) =>
+    purchase(save.owned.includes(k) ? 0 : prices[k], () => {
+      save.weapon = k;
+      if (!save.owned.includes(k)) save.owned.push(k);
+    }),
+  buy: (k) => purchase(50 + (save.stats[k] || 0) * 25, () => (save.stats[k] = (save.stats[k] || 0) + 1)),
+  book: () => book(),
+  mob: (i) => {
+    scroll = $('.scroll').scrollTop;
+    specimen(i);
+  },
+  mobStep: (k) => specimen(spec + k),
+  returnBook: () => {
+    playfield('home', isle);
+    book(scroll);
+  },
+  tasks,
+  claim: (i) => {
+    let g = goals()[i];
+    if (g.ready) {
+      save.coins += g.cost;
+      save.claimed.push(g.id);
+      audio.fx('pickup');
+      store();
+      tasks();
+      toast('+' + g.cost + ' altın');
+    }
+  },
+  settings,
+  help,
+  close,
+  pause,
+  quit: () =>
+    modal(
+      'quit',
+      '<h1>Limana dön?</h1><p>Bu denemede topladığın altınları ve geçici güçlerini kaybedeceksin.</p>' +
+        btn('close', 'Oyuna dön', 'action go') +
+        btn('home', 'Bölümden çık', 'option red'),
+    ),
+  sound: () => {
+    save.sound = (save.sound + 1) % 3;
+    audio.mute(save.sound);
+    store();
+    if (panel === 'pause') {
+      close();
+      pause();
+    } else settings();
+  },
+  quality: () => {
+    save.quality = (save.quality + 1) % 3;
+    world.resize([1, 1.65, 3][save.quality]);
+    store();
+    settings();
+  },
+  choose: (i) => {
+    if (run.choose(i)) {
+      close();
+      $('#combo').innerHTML = upgrades
+        .filter((u) => run.ranks[u.id])
+        .map((u) => img(u.icon))
+        .join('');
+      updateHud();
+    }
+  },
+  skill: () => {
+    if (!panel && run && !run.skill() && !run.player.power) toast('Ispanak gücü doluyor.', 740);
+  },
+});
+function back() {
+  if (panel === 'draft') return;
+  if (panel === 'result') {
+    goHome();
+    return;
+  }
+  if (panel) {
+    close();
+    return;
+  }
+  if (page === 'play') pause();
+  else if (page === 'mob') actions.returnBook();
+  else if (page === 'wardrobe') actions.backShop();
+  else if (page === 'shop' && shoppingFromMap) actions.mapBack();
+  else if (page === 'map') regions();
+  else if (page !== 'home') goHome();
+  else settings();
+}
+function move(e) {
+  if (stick?.id === e.pointerId) {
+    let x = e.clientX - stick.x,
+      y = e.clientY - stick.y,
+      n = Math.max(43, Math.hypot(x, y));
+    dx = x / n;
+    dz = y / n;
+    $('#joystick i').style.transform = 'translate(' + dx * 42 + 'px,' + dz * 42 + 'px)';
+  }
+  if (swipe?.id === e.pointerId && page === 'mob') {
+    world.turn += (e.clientX - swipe.x) * 0.019;
+    swipe.x = e.clientX;
+  }
+}
+function bind() {
+  ui.addEventListener('click', (e) => {
+    let b = e.target.closest('[data-cmd]');
+    if (!b || b.disabled) return;
+    let [name, v] = b.dataset.cmd.split(':');
+    audio.unlock();
+    audio.fx('click');
+    actions[name]?.(Number.isFinite(Number(v)) ? Number(v) : v);
+  });
+  addEventListener('pointerdown', (e) => {
+    audio.unlock();
+    if (e.target.closest('button') || panel) return;
+    if (page === 'play' && !stick) {
+      stick = { x: e.clientX, y: e.clientY, id: e.pointerId };
+      Object.assign($('#joystick').style, { display: 'block', left: stick.x + 'px', top: stick.y + 'px' });
+      move(e);
+    } else if (['map', 'mob'].includes(page)) swipe = { x: e.clientX, id: e.pointerId };
+  });
+  addEventListener('pointermove', move);
+  for (let name of ['pointerup', 'pointercancel'])
+    addEventListener(name, (e) => {
+      if (stick?.id === e.pointerId) release();
+      if (swipe?.id === e.pointerId) {
+        if (page === 'map' && name === 'pointerup' && Math.abs(e.clientX - swipe.x) > 55)
+          map(isle + Math.sign(swipe.x - e.clientX));
+        swipe = null;
+      }
+    });
+  addEventListener('keydown', (e) => {
+    if (e.repeat) return;
+    audio.unlock();
+    held.add(e.code);
+    if (e.code === 'Escape' || e.code === 'KeyP') back();
+    if (e.code === 'Space' && page === 'play' && !panel) {
+      e.preventDefault();
+      actions.skill();
+    }
+    if (panel === 'draft' && /^Digit[123]$/.test(e.code)) actions.choose(+e.key - 1);
+  });
+  addEventListener('keyup', (e) => held.delete(e.code));
+  addEventListener('resize', () => {
+    world.resize();
+    world.tick(0, run);
+  });
+  addEventListener('androidback', back);
+  function background(hidden) {
+    pausedApp = hidden;
+    audio.suspend(hidden);
+    last = performance.now();
+    if (hidden) {
+      release();
+      if (page === 'play') pause();
+      store();
+    }
+  }
+  addEventListener('blur', () => {
+    release();
+    if (page === 'play') pause();
+  });
+  document.addEventListener('visibilitychange', () => background(document.hidden));
+  addEventListener('androidpause', () => background(true));
+  addEventListener('androidresume', () => background(false));
+  document.addEventListener('contextmenu', (e) => e.preventDefault());
+}
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (pausedApp || panel || !['home', 'map', 'play', 'mob', 'wardrobe'].includes(page)) return;
+  const elapsed = (now - last) * 0.001;
+  if (elapsed < (page === 'play' ? 0.006 : 0.031)) return;
+  last = now;
+  const dt = Math.min(0.12, elapsed);
+  if (page === 'play') {
+    const down = (a, b) => +(held.has(a) || held.has(b));
+    let x = dx + down('KeyD', 'ArrowRight') - down('KeyA', 'ArrowLeft'),
+      z = dz + down('KeyS', 'ArrowDown') - down('KeyW', 'ArrowUp');
+    if (run.time > 0 || x || z || !save.tutorial) run.step(dt, x, z);
+    gameTime += dt;
+    if (gameTime > 0.061 || run.result || run.offers) {
+      updateHud();
+      gameTime = 0;
+    }
+    world.tick(dt, run);
+    if (run.result) finish();
+    else if (run.offers) offers();
+  } else world.tick(dt);
+}
+async function start() {
+  await world.init();
+  world.resize([1, 1.65, 3][save.quality]);
+  audio.mute(save.sound);
+  bind();
+  goHome();
+  requestAnimationFrame(frame);
+}
+start().catch((e) => {
+  console.error(e.stack);
+  ui.innerHTML =
+    '<div class="loading"><h2>3B görünüm açılamadı.</h2><p>WebGL ve Android System WebView ayarlarını kontrol et.</p><button class="action" onclick="location.reload()">Tekrar dene</button></div>';
+});
