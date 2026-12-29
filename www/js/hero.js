@@ -37,7 +37,9 @@ export function cord(g, c, t, ...ps) {
   return part(g, new T.TubeGeometry(path, Math.max(8, ps.length * 4), t, 7), c);
 }
 function roundedLathe(profile, segments=28) {
-  const curve=new T.SplineCurve(profile.map(([x,y])=>new T.Vector2(x,y)));
+  // Three.js expects profiles bottom-to-top, otherwise triangles face inwards.
+  const ordered=profile[0][1]>profile.at(-1)[1]?[...profile].reverse():profile;
+  const curve=new T.SplineCurve(ordered.map(([x,y])=>new T.Vector2(x,y)));
   const points=curve.getPoints(profile.length*5).map(p=>new T.Vector2(Math.max(0,p.x),p.y));
   return new T.LatheGeometry(points,segments);
 }
@@ -79,7 +81,30 @@ export const outfits = [
   ['Altın amiral', 300, 0x141c34, 0x1f2953, 0xf6b522, 0xffca2a],
 ];
 export async function makeHero() {
-  const face = (await new GLTFLoader().loadAsync(new URL('../art/popeye-kafa.glb', import.meta.url).href)).scene;
+  const loader=new GLTFLoader();
+  const [headAsset,armAsset]=await Promise.all([
+    loader.loadAsync(new URL('../art/popeye-kafa.glb',import.meta.url).href),
+    loader.loadAsync(new URL('../art/popeye-forearm.glb',import.meta.url).href)
+  ]);
+  const face=headAsset.scene;
+  let sourceArm,armMap;
+  armAsset.scene.traverse(m=>{if(m.isMesh){sourceArm=m.geometry;armMap=m.material.map;}});
+  if(!sourceArm)throw new Error('Popeye forearm geometry missing');
+  // Reflect one indexed sculpt. Change winding as well as positions/normals,
+  // so FrontSide rendering is correct for both hands.
+  const armGeometry=[sourceArm.clone(),sourceArm];
+  armGeometry[0].scale(-1,1,1);
+  // The flexed free hand faces a different direction. Rotate its ink around
+  // the surface, without mirroring the shape or changing the rig.
+  const mirrorUV=armGeometry[0].attributes.uv;
+  for(let i=0;i<mirrorUV.count;i++)mirrorUV.setX(i,mirrorUV.getX(i)+.26);
+  mirrorUV.needsUpdate=true;
+  const ix=armGeometry[0].index;
+  for(let i=0;i<ix.count;i+=3){
+    const b=ix.getX(i+1),c=ix.getX(i+2);ix.setX(i+1,c);ix.setX(i+2,b);
+  }
+  ix.needsUpdate=true;
+  const armMaterial=new T.MeshStandardMaterial({color:skin,map:armMap,roughness:.62,vertexColors:true,side:T.FrontSide});
   face.traverse((m) => {
     if (m.isMesh) {
       m.material.side = T.FrontSide;
@@ -123,22 +148,11 @@ export async function makeHero() {
     bake(arm);
     const fore = group(arm, 0, -0.48, 0.02);
     forearms.push(fore);
-    // Single lathed forearm from elbow to palm, rounded but not segmented.
-    part(fore,roundedLathe([
-      [0,0.15],[0.14,0.10],[0.19,0.00],[0.23,-0.12],[0.295,-0.26],
-      [0.302,-0.38],[0.272,-0.49],[0.218,-0.60],[0.171,-0.67],
-      [0.156,-0.76],[0,-0.80]
-    ],32),skin);
-    ball(fore,skin,0,-0.75,0.002,0.212,0.195,0.182,24);
-    // Curled fingers wrap around the grip; the thumb crosses the near side.
-    for (let k=0;k<4;k++) {
-      const finger=ball(fore,skin,(k-1.5)*0.083,-0.808,0.118,0.064,0.092,0.091,18);
-      finger.rotation.z=(k-1.5)*0.10;
-    }
-    ball(fore,skin,-s*0.143,-0.722,0.115,0.099,0.133,0.098,20).rotation.z=-s*0.32;
-    const ink=group(fore,s*0.227,-0.33,0.176);
-    ink.rotation.y=s*0.87; ink.scale.set(0.17,0.17,0.11); anchor(ink,0x38394a);
-    bake(fore);
+    // A single smooth, watertight forearm–palm–finger sculpt. The fingers are
+    // fused into the hand (not individual spheres) and the skin is opaque.
+    const armMesh=new T.Mesh(armGeometry[s===-1?0:1],armMaterial);
+    armMesh.name='ContinuousForearmFist';
+    fore.add(armMesh);fore.userData.skinMesh=armMesh;
     const grip=group(fore,0,-0.768,0.015);
     grip.rotation.x=pi/2;
     grips.push(grip);
@@ -200,7 +214,7 @@ export async function makeHero() {
   bake(hat);
   // Store vertex ranges once. Changing uniform does not load or allocate new meshes.
   const dye = [];
-  for (const part of [hat, torso, ...legs, ...arms, ...forearms]) {
+  for (const part of [hat, torso, ...legs, ...arms]) {
     const attr = part.children[0].geometry.attributes.color;
     const keys = [dark, blue, red, white, 0x15489a];
     const channels = keys.map(() => []);
@@ -381,6 +395,7 @@ export async function makeHero() {
   };
   root.userData.costume(0);
   root.userData.grips = grips;
+  root.userData.forearms=forearms;
   let phase = 0;
   root.userData.pose = (time, dt, moving = false, firing = 0, power = false, home = false, armed = false, dual = false, left = 0, right = firing) => {
     phase += dt * (moving ? 12 : 4);

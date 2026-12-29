@@ -4,6 +4,10 @@
 
 Türkçe, dikey, tek oyunculu 3B aksiyon oyunu. Popeye ile 6 denizde 30 adayı keşfet. Her adada 5 bölüm var. Üç süreli dalgayı atlatıp kaptanı yenerek bir sonraki bölümü aç.
 
+## v1.2.1 — El ve kol modeli
+
+Popeye’nin iki önkolu, avuç ve parmaklar birer kapalı ve tek parça, yüksek ayrıntılı 3B heykel olarak yeniden modellendi. Yüzey yönü ve ayna üçgen sıralaması düzeltildi, silah tutuşu ile kostümler korundu.
+
 ## v1.2.0 — Kaptan Koleksiyonu
 
 - 9 karakter sınıfı (klasik + 8 özgün 3D kostüm), 10 silah, gerçek tutuş ve sınıfa özel kalıcı başlangıç güçleri. Klasik renkler ve mevcut silahlar korunur. Altın ücretleri 4.200, 7.200, 11.500, 18.000, 30.000, 45.000 ve 60.000; Derin Denizci için 5 tamamlanmış ödüllü reklam gerekir.
