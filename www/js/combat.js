@@ -80,7 +80,7 @@ export const upgrades = [
   ['stormshot', 'stormshot', 'Yıldırım Mermileri', 'Elektrik yakınındaki ek hedeflere sıçrar.', 3, 1],
   ['venom', 'venom', 'Zehir Mermileri', 'Zehir zamanla hasar verir ve iyileşene dek düşmanı zayıflatır.', 3],
   ['splash', 'splash', 'Patlayıcı Çekirdek', 'Vuruş, çevredeki hedeflere de hasar verir.', 3, 1],
-  ['seek', 'seek', 'İz Sürücü', 'Atışların yönünü yakındaki hedeflere doğru düzeltir.', 2, 1],
+  ['seek', 'seek', 'İz Sürücü', 'Atışlar ateşlendiği andaki hedefi izler. Hedef ölürse son yönünde düz ilerler.', 2, 1],
   ['heavy', 'heavy', 'Dev Mermi', 'Mermi boyutu ve hasarı %20 artar.', 3],
   ['range', 'range', 'Uzak Atış', 'Atış hızı ve menzil %25 artar.', 3],
   ['leech', 'leech', 'Can Çalan Mermi', 'Her 12 isabet rütbe başına 2 can yeniler.', 3, 1],
@@ -103,7 +103,7 @@ const rare = new Set(['gem','burstfire','stormshot','firebrand','frostbite','ven
 const uncommon = new Set(['ricochet','pierce','fan','focus','crit','heavy','range','seek','splash','precision','breaker','shatter','anchor','wave','mine','fish','watch','flame','regain','reserve']);
 for(const u of upgrades)u.rarity=legendary.has(u.id)?3:rare.has(u.id)?2:uncommon.has(u.id)?1:0;
 for(const skill of ACTIVE_SKILLS)upgrades.push({id:'active_'+skill.id,icon:skill.icon,name:skill.name+' +',desc:'Takılı yeteneğin etkisi ve süresi bu bölümde %10 artar.',cap:2,rarity:1,activeId:skill.id});
-// Per card slot; never promote a common roll to a legendary just because a tier is empty.
+// Standalone legacy rarity roll; draft legends below use exact per-offer marginals.
 export function rollTier(random,luck=0) {
   const bonus=Math.min(.02,Math.max(0,luck)*.001);
   return random < .02+bonus ? 3 : random < .12+bonus ? 2 : random < .40+bonus ? 1 : 0;
@@ -113,13 +113,42 @@ export function rollTier(random,luck=0) {
 const OFFENSE=new Set('punch haste crit pierce freeze focus anchor flame wave ricochet mine fish double blast surge dual burstfire fan rear cross firebrand frostbite stormshot venom splash seek heavy range breaker evolve nova ember siphon shatter precision active_wave active_whirl active_lightning active_firetrail active_poison active_mine active_boulder active_rage active_spinach active_roll active_grapple active_bubbletrap active_anchorquake active_turret active_rebound active_spectral'.split(' '));
 export const offensiveCard=id=>OFFENSE.has(id);
 export const pityWeight=miss=>Math.min(8,(10+(miss>0?2**Math.min(6,miss-1):0))/10);
+// Literal per-three-card-offer marginal, not a relative lottery weight.
+// Each eligible legend has its own drought: 1.2, 2.2, 3.2, 5.2, 9.2,
+// 17.2, 33.2 percent, capped at 33.2%. Luck cannot change these odds.
+export const legendaryOfferChance=miss=>.012+(miss>0?Math.pow(2,Math.min(5,Math.floor(miss)-1))/100:0);
+// Pivotal dependent rounding preserves EACH input marginal in expectation,
+// while the total number selected is floor/ceil(sum). Five capped legends sum
+// to at most 1.66, so never consume all 3 slots. A dummy completes an integer
+// probability sum and is discarded. No duplicate and no capacity rerolls.
+export function sampleLegendaryOffers(pool,pity,random=rnd){
+ if(!pool.length)return [];
+ const probs=pool.map(c=>legendaryOfferChance(pity[c.id]||0)),n=probs.length;
+ const total=probs.reduce((a,b)=>a+b,0),dummy=Math.ceil(total-1e-10)-total;
+ if(dummy>1e-10)probs.push(dummy);
+ const eps=1e-10;
+ for(let i=0;i<probs.length*2;i++){
+   const fractional=probs.map((v,j)=>v>eps&&v<1-eps?j:-1).filter(j=>j>=0);
+   if(fractional.length<2)break;
+   const [a,b]=fractional,up=Math.min(1-probs[a],probs[b]),down=Math.min(probs[a],1-probs[b]);
+   if(random()<down/(up+down)){probs[a]+=up;probs[b]-=up;}
+   else{probs[a]-=down;probs[b]+=down;}
+ }
+ return pool.filter((_,i)=>i<n&&probs[i]>1-eps);
+}
 function weightedCard(pool,pity,luck){
- const bonus=Math.min(.02,Math.max(0,luck)*.001),tiers=[.60,.28,.10,.02+bonus];
- // Keep base rarity distribution and move only the small legendary luck bonus
- // from common. Each eligible card has its OWN bounded relative multiplier.
- tiers[0]-=bonus;
- const counts=[0,0,0,0];for(const c of pool)counts[c.rarity]++;
+ const bonus=Math.min(.02,Math.max(0,luck)*.001),tiers=[.60-bonus,.28,.10];
+ // Preserve ordinary rarity and relative per-card pity, without leaking a
+ // legendary into an unreserved slot.
+ const counts=[0,0,0];for(const c of pool)counts[c.rarity]++;
  let total=0;const ranges=pool.map(c=>(total+=tiers[c.rarity]/Math.max(1,counts[c.rarity])*pityWeight(pity[c.id]||0)));
+ const x=rnd()*total;return pool[ranges.findIndex(a=>x<a)]||pool.at(-1);
+}
+// Only used when a depleted pool cannot supply enough ordinary cards or
+// ordinary attacks. Exact marginal and a mandatory attack cannot coexist in
+// that exceptional case. Choose a remaining legend proportionally to its pity.
+function forcedLegend(pool,pity){
+ let total=0;const ranges=pool.map(c=>(total+=legendaryOfferChance(pity[c.id]||0)));
  const x=rnd()*total;return pool[ranges.findIndex(a=>x<a)]||pool.at(-1);
 }
 
@@ -135,6 +164,19 @@ const roles = {
 };
 
 export function bossForStage(stage){return bossAt(Math.max(1,Math.floor(stage)));}
+export const TIMED_WAVES=3,WAVE_DURATION_MULTIPLIER=2;
+export function timedWaveSeconds(wave,local,region){return WAVE_DURATION_MULTIPLIER*(22+wave*3+local+Math.min(4,region));}
+// Derived from exactly the same timed-wave schedule as the encounter director.
+// Normal clearing and boss combat are distinct untimed/cleanup phases.
+export function waveProgress(run){
+ const durations=Array.from({length:TIMED_WAVES},(_,i)=>timedWaveSeconds(i+1,run.local,run.region));
+ const total=durations.reduce((n,t)=>n+t,0);
+ const current=clamp(run.wave,1,TIMED_WAVES),prior=durations.slice(0,current-1).reduce((n,t)=>n+t,0);
+ const waveRemaining=clamp(run.timeLeft,0,durations[current-1]);
+ const phase=run.result==='win'?'finished':run.defeatDelay>0?'defeat':run.bossIntro>0?'arrival':run.boss?'boss':run.clearing>0?'clearing':run.bossStage&&current===TIMED_WAVES&&waveRemaining===0?'arrival':'wave';
+ const elapsed=phase==='wave'?clamp(prior+durations[current-1]-waveRemaining,0,total):total;
+ return {phase,elapsed,total,remaining:total-elapsed,waveRemaining,fraction:elapsed/total,markers:durations.slice(0,-1).map((_,i)=>durations.slice(0,i+1).reduce((n,t)=>n+t,0)/total)};
+}
 
 export class Run {
   constructor(stage, stats = {}, weapon = 0, emit = () => {}, classId = 'sailor', activeSetup = {}, gear = null) {
@@ -210,7 +252,7 @@ export class Run {
   }
 
   setWave() {
-    this.duration = 22 + this.wave * 3 + this.local + Math.min(4, this.region);
+    this.duration = timedWaveSeconds(this.wave,this.local,this.region);
     this.timeLeft = this.duration;
   }
   skill(){return this.active.use('spinach');}
@@ -250,20 +292,31 @@ export class Run {
       this.heal(20);
       return;
     }
-    const eligible=pool.slice();this.offers=[];
+    const eligible=pool.slice();this.offers=[];this.legendaryForced=false;
     this.offenseFallback=!eligible.some(c=>offensiveCard(c.id));
-    for(let i=0;i<3&&pool.length;i++){
-      const needOffense=i===2&&!this.offers.some(c=>offensiveCard(c.id))&&!this.offenseFallback;
-      let group=needOffense?pool.filter(c=>offensiveCard(c.id)):pool;
-      if(!group.length)group=pool;
-      let card=weightedCard(group,this.pity,st.luck+this.ranks.luck*3);
-      // At low health, help only if the third slot isn't the mandated attack and
-      // the selected tier is ordinary. It still resets pity on actual display.
-      if(!needOffense&&i===2&&p.hp<p.maxHp*.32&&card.rarity===0)card=group.find(u=>u.id==='life')||card;
-      pool.splice(pool.indexOf(card),1);this.offers.push({...card,rank:this.ranks[card.id]+1});
+    const add=card=>{pool.splice(pool.indexOf(card),1);this.offers.push({...card,rank:this.ranks[card.id]+1});};
+    for(const card of sampleLegendaryOffers(pool.filter(c=>c.rarity===3),this.pity))add(card);
+    while(this.offers.length<3&&pool.length){
+      const i=this.offers.length,needOffense=i===2&&!this.offers.some(c=>offensiveCard(c.id))&&!this.offenseFallback;
+      const ordinary=pool.filter(c=>c.rarity<3);
+      let group=needOffense?ordinary.filter(c=>offensiveCard(c.id)):ordinary;
+      let card;
+      if(group.length){
+        card=weightedCard(group,this.pity,st.luck+this.ranks.luck*3);
+        // At low health, help only if the last slot isn't the mandated attack.
+        if(!needOffense&&i===2&&p.hp<p.maxHp*.32&&card.rarity===0)card=group.find(u=>u.id==='life')||card;
+      }else{
+        const exceptional=needOffense?pool.filter(c=>offensiveCard(c.id)&&c.rarity===3):pool.filter(c=>c.rarity===3);
+        if(exceptional.length){card=forcedLegend(exceptional,this.pity);this.legendaryForced=true;}
+        else if(ordinary.length)card=weightedCard(ordinary,this.pity,st.luck+this.ranks.luck*3);
+        else break;
+      }
+      add(card);
     }
+    // Reserved legendary choices are not always put in the same visual slot.
+    for(let i=this.offers.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[this.offers[i],this.offers[j]]=[this.offers[j],this.offers[i]];}
     const displayed=new Set(this.offers.map(c=>c.id));
-    for(const c of eligible)this.pity[c.id]=displayed.has(c.id)?0:Math.min(7,(this.pity[c.id]||0)+1);
+    for(const c of eligible)this.pity[c.id]=displayed.has(c.id)?0:Math.min(c.rarity===3?6:7,(this.pity[c.id]||0)+1);
     if(!this.offers.length){this.offers=null;this.heal(20);return;}
     this.emit('level', p.x, p.z, this.level);
   }
@@ -421,17 +474,20 @@ export class Run {
       if(!this.enemies.length||this.clearing<=.001)this.completeStage();
       return;
     }
+    const overflow=Math.max(0,dt-this.timeLeft);
     this.timeLeft=Math.max(0,this.timeLeft-dt);
     if(!this.timeLeft){
       for(const d of this.drops)d.pull=true;
-      if(this.wave===3){
+      if(this.wave===TIMED_WAVES){
         if(this.bossStage){
           this.clearThreats();
           this.spawnGroup(true);
-          if(this.boss){this.player.invul=Math.max(this.player.invul,2.85);return;}
+          if(this.boss)this.player.invul=Math.max(this.player.invul,2.85);
+          // A failed safe spawn retries next frame, never spawns ordinary enemies after the final wave.
+          return;
         }else{this.clearing=9;return;}
       }else{
-        this.wave++;this.setWave();this.spawn=1.3;this.heal(6);
+        this.wave++;this.setWave();this.timeLeft=Math.max(0,this.timeLeft-overflow);this.spawn=1.3;this.heal(6);
         this.emit('wave',this.player.x,this.player.z,this.wave);
       }
     }
@@ -478,6 +534,7 @@ export class Run {
       bounce: extra.enemy || extra.orbit ? 0 : this.ranks.ricochet,
       hits: new Set(),
       ...extra,
+      homingTarget:extra.homing?(Object.hasOwn(extra,'homingTarget')?extra.homingTarget:this.nearest(src)):null,
       elements,elementMask:elementMask(elements),element:elements[0]||'',
     });
   }
@@ -501,6 +558,7 @@ export class Run {
           pierce: this.weapon === 2 || this.weapon === 3 ? 0 : (this.weapon === 1 ? 3 : 0) + r.pierce,
           bounce: r.ricochet,
           homing: Boolean(r.seek) && this.weapon !== 2,
+          homingTarget:target,
           turnRate: 2.2 + 1.7 * r.seek,
           range: Math.max(1, distance(target, src)),
         });
@@ -567,7 +625,7 @@ export class Run {
     }
     if (r.fish && !this.clock.fish) {
       this.clock.fish = 2;
-      for (let i = 0; i < r.fish; i++) this.shot(p, 'fish', a + (i - 1) * 0.8, 8, dmg * 25, 0.24, { homing: true });
+      for (let i = 0; i < r.fish; i++) this.shot(p, 'fish', a + (i - 1) * 0.8, 8, dmg * 25, 0.24, { homing: true,homingTarget:target });
     }
     const tideStrength=Math.min(2.65,this.gear.tide+(this.character.tide||0));
     if(tideStrength>0&&this.time>=this.gearClock.tide&&distance(p,target)<4.3){this.gearClock.tide=this.time+Math.max(3.8,9/Math.max(.85,tideStrength));this.explode(p.x,p.z,2.35+tideStrength*.40,this.damage()*.72*tideStrength,true,'blast');}
@@ -579,7 +637,7 @@ export class Run {
   heal(amount) {
     const p = this.player,
       n = Math.min(amount, p.maxHp - p.hp);
-    if (n <= 0 || p.hp <= 0) return;
+    if (!Number.isFinite(n) || n <= 0 || p.hp <= 0) return;
     p.hp += n;
     this.emit('heal', p.x, p.z, n);
   }
@@ -710,6 +768,7 @@ export class Run {
     if (!next) return false;
     s.bounce--;
     s.didBounce = true;
+    s.homingTarget=null;
     this.aimBounce(s, next);
     return true;
   }
@@ -742,7 +801,7 @@ export class Run {
           s.hits.clear();
         }
       } else {
-        if (s.bounceTarget && (s.bounceTarget.hp <= 0 || s.hits.has(s.bounceTarget))) {
+        if (s.bounceTarget && (s.bounceTarget.hp <= 0 || s.hits.has(s.bounceTarget) || !this.enemies.includes(s.bounceTarget))) {
           const next = this.nearest(s, s.hits);
           s.bounceTarget = null;
           if (next) this.aimBounce(s, next);
@@ -750,8 +809,12 @@ export class Run {
         if (s.bounceTarget) {
           s.yaw = bearing(s, s.bounceTarget);
         } else if (s.homing && s.age > 0.14 && !s.didBounce) {
-          const target = this.nearest(s, s.hits);
-          if (target) {
+          // A guided projectile locks its original target at launch. No airborne
+          // reacquisition when that target dies, is removed, or is already hit.
+          // It retains its last heading until a real physical collision.
+          const target = s.homingTarget;
+          if(target&&(target.hp<=0||s.hits.has(target)||!this.enemies.includes(target)))s.homingTarget=null;
+          if(s.homingTarget){
             const delta = bearing(s, target) - s.yaw;
             s.yaw += clamp(Math.atan2(sin(delta), cos(delta)), -dt * (s.turnRate || 9), dt * (s.turnRate || 9));
           }

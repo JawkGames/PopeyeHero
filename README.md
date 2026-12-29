@@ -4,6 +4,13 @@
 
 Türkçe, dikey, tek oyunculu 3B aksiyon oyunu. Popeye ile sonsuz deniz seferinde 30 biyomu keşfet. Her biyomda dört normal ada ve bir kaptan adası var. Dalgalardan sağ çıkıp bir sonraki bölümü aç.
 
+## v1.8.2 — İki kat dalga süresi ve savaş ilerlemesi
+
+- Üç zamanlı dalganın her biri eski sürenin tam iki katı. Kaptan dövüşü ve normal son düşman temizliği değişmez. Alttaki ince çizgi üç dalganın toplam ilerlemesini, dalga sonu işaretlerini ve kaptan adasındaki gerçek kaptan portresini gösterir.
+- Kesirli can emişleri pozitif gerçek miktarla gösterilir, hızlı iyileşmeler tek sayıda birleşir (artık +0 yok). Can miktarı ve savaş dengesi değişmez.
+- İz Sürücü yalnız ilk hedefi izler; ölünce son yönde düz gider, gerçek çarpışma sonrası sekme ayrı çalışır.
+- Her uygun efsanevi kartın üç kartlık seçim başına gerçek olasılığı %1,2 → %2,2 → %3,2 → %5,2 → %9,2 → %17,2 → %33,2. Ekrana gelen yalnız kendi sayacını sıfırlar. Olağan kartlar mevcut ağırlık sistemini korur. Havuzda yeterli olağan/saldırı kartı kalmadığı istisnada efsanevi kart zorunlu eklenebilir; arayüz bunu belirtir.
+
 ## v1.8.1 — Tersane ve tuş yerleşimi
 
 - Aktif yetenek marketi geniş ekranda iki düzgün panel, dar ekranda üst-alt düzen. Seçili yetenek, geliştirme ve yerleşim tuşları tam genişlikte.

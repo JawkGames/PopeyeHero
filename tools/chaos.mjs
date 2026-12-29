@@ -145,3 +145,30 @@ console.log('Ricochet: six projectile types, distance, homing then penetration, 
   assert.deepEqual([...s.hits],[a,b]);assert.equal(s.bounce,0);
 }
 console.log('Full dual/element build inheritance and moving target tracking passed.');
+{
+ // Original lock follows moving target but never follows a closer replacement
+ // after it dies. A normal direct-path collision can still start a true bounce.
+ const {run,spawn}=chainRun();
+ const target=spawn(0,6),other=spawn(6,2),onPath=spawn(0,4);
+ run.shot({x:0,z:0},'cannon',0,8,10,.15,{homing:true,homingTarget:target,bounce:1,pierce:1,life:4,turnRate:8});
+ const s=run.shots[0];assert.equal(s.homingTarget,target);
+ target.x=1.4;for(let i=0;i<15;i++)run.moveShots(1/60);assert(s.yaw>0);const lastHeading=s.yaw;
+ target.hp=0;
+ // Place an alternate exactly on the last trajectory; off-path enemy isn't pursued.
+ onPath.x=s.x+Math.sin(lastHeading)*2.5;onPath.z=s.z+Math.cos(lastHeading)*2.5;
+ for(let i=0;i<10;i++){run.moveShots(1/60);assert.equal(s.yaw,lastHeading);assert.equal(s.homingTarget,null);}
+ assert.equal(s.bounce,1);assert.equal(s.pierce,1);assert.equal(s.hits.size,0);
+ for(let i=0;i<100&&!s.hits.has(onPath);i++)run.moveShots(1/60);
+ assert(s.hits.has(onPath));assert.equal(s.bounce,0);assert.equal(s.bounceTarget,other);assert.equal(s.pierce,1);
+ for(let i=0;i<200&&!s.hits.has(other);i++)run.moveShots(1/60);
+ assert(s.hits.has(other));assert.equal(s.pierce,0);
+}
+{
+ const {run,spawn}=chainRun();run.ranks.seek=2;const a=spawn(0,8),closer=spawn(2,3);
+ run.fireVolley(a);assert(run.shots.every(s=>s.homingTarget===a));
+ a.hp=0;const first=run.shots[0],yaw=first.yaw;for(let i=0;i<30;i++)run.moveShots(1/60);assert.equal(first.homingTarget,null);assert.equal(first.yaw,yaw);assert(!first.hits.has(closer));
+}
+{
+ const {run,spawn}=chainRun();run.shot({x:0,z:0},'fish',0,5,10,.15,{homing:true,life:4});const s=run.shots[0];assert.equal(s.homingTarget,null);spawn(3,3);for(let i=0;i<20;i++)run.moveShots(1/60);assert.equal(s.yaw,0);assert.equal(s.homingTarget,null);
+}
+console.log('Guided original-target lock, dead-target straight flight, on-path collision, real ricochet before penetration, and no-target launch passed.');

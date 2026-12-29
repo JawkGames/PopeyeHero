@@ -8,7 +8,7 @@ import { SLOTS, RARITIES, SETS, hydrateEquipment, gearBonuses, itemStats, itemIc
 import { GRAPHICS, graphicsLevel } from './graphics.js';
 import { islands } from './islands.js';
 import { creatures } from './creatures.js';
-import { Run, weapons, upgrades, bossForStage } from './combat.js';
+import { Run, weapons, upgrades, bossForStage, waveProgress } from './combat.js';
 import { bossProfile, bossCycle, cycleName } from './bosses.js';
 import { BIOMES,groupFor,biomeFor,cycleFor,stopFor,stageRoster,voyageBoss,isBossStage,groupStage,nextStage,stopName } from './voyage.js';
 import * as audio from './audio.js';
@@ -211,7 +211,7 @@ function goHome() {
       btn('shop', img('harbor-market') + 'Tersane') +
       btn('book', img('book') + 'Günlük') +
       btn('tasks', img('chest') + 'Görevler', goals().some((g) => g.ready) ? 'notice' : '') +
-      '</nav><small class="build-label">v1.8.1</small>',
+      '</nav><small class="build-label">v1.8.2</small>',
     'home',
   );
 }
@@ -557,7 +557,7 @@ function renderSettings(){
       (!adsNative()&&location.hostname!=='appassets.androidplatform.net'&&location.protocol!=='file:'?btn('fullscreen',img('ui-fullscreen','uiGlyph')+' Tam ekran · O','option'):'')+
       btn('help', 'Nasıl oynanır?', 'option yellow') +
       btn('applySettings', img('ui-check','uiGlyph')+' Tamam', 'action go') +
-      btn('cancelSettings',img('ui-back','uiGlyph')+' Geri','option')+'<small>Jawk · Popeye Hero 1.8.1</small>',
+      btn('cancelSettings',img('ui-back','uiGlyph')+' Geri','option')+'<small>Jawk · Popeye Hero 1.8.2</small>',
   );
 }
 function help() {
@@ -574,6 +574,11 @@ function introCaptain(index){
   const el=document.createElement('div');el.className='captainIntro';
   el.innerHTML='<div class="captainFlash"></div><div class="captainPortrait">'+mob(index)+'</div><small>KAPTAN GELİYOR</small><h1>'+creatures[index].name+'</h1><p>'+bossProfile(index).desc+'</p>';
   ui.querySelector('.battle')?.append(el);release();
+}
+const countdown=seconds=>{const n=Math.max(0,Math.ceil(seconds-1e-8));return Math.floor(n/60)+':'+String(n%60).padStart(2,'0');};
+function waveProgressMarkup(run){
+ const w=waveProgress(run),portrait=run.bossStage&&Number.isInteger(run.bossIndex)?'<span class="waveEndpoint" role="img" aria-label="Kaptan: '+creatures[run.bossIndex].name+'" data-boss-index="'+run.bossIndex+'">'+mob(run.bossIndex)+'</span>':'';
+ return '<div class="waveProgress" id="waveProgress" data-phase="'+w.phase+'"><div class="waveLine"><small id="waveProgressLabel"></small><div class="waveTrack" role="progressbar" aria-label="Bölümün zamanlı dalgaları" aria-valuemin="0" aria-valuemax="'+w.total+'" aria-valuenow="0"><i id="waveProgressFill"></i>'+w.markers.map((m,i)=>'<span class="waveTick" style="left:'+m*100+'%" aria-label="Dalga '+(i+1)+' sonu"></span>').join('')+'</div></div>'+portrait+'</div>';
 }
 function launch() {
   const s = stage;
@@ -621,7 +626,7 @@ function launch() {
       pill('coin', '<b id="gold"></b>') +
       '</div></div>' +
       '<div id="boss" class="bar"><i></i><b></b></div><div id="combo"></div>' +
-      '<div id="activeSkills" class="skillLayout battleLayout">'+slotMarkup(run.active.slots,false)+'</div>'+
+      '<div id="activeSkills" class="skillLayout battleLayout">'+slotMarkup(run.active.slots,false)+'</div>'+waveProgressMarkup(run)+
       (save.tutorial
         ? '<div class="tutorial">Hareket etmek için sürükle<p>Atış otomatik · Yeşil kristalleri topla</p></div>'
         : ''),
@@ -659,7 +664,15 @@ function updateHud() {
   txt('#count', run.kills);
   txt('#gold', run.gold);
   txt('#wave',run.boss?'KAPTAN':run.clearing?'SON DÜŞMANLAR':'DALGA '+run.wave+'/3');
-  txt('#clock',run.boss?'VS':'0:'+String(Math.max(0,Math.ceil(run.clearing||run.timeLeft))).padStart(2,'0'));
+  txt('#clock',run.boss?'VS':countdown(run.clearing||run.timeLeft));
+  const w=waveProgress(run),progress=$('#waveProgress');
+  if(progress){
+    progress.dataset.phase=w.phase;
+    $('#waveProgressFill').style.width=(w.fraction*100)+'%';
+    progress.querySelector('.waveTrack').setAttribute('aria-valuenow',w.elapsed.toFixed(2));
+    const label=w.phase==='finished'?'Bölüm tamamlandı':w.phase==='defeat'?'Kaptan yenildi!':w.phase==='arrival'?'Kaptan geliyor!':w.phase==='boss'?'Kaptan savaşı':w.phase==='clearing'?'Son düşmanlar · '+countdown(run.clearing):'Dalga '+run.wave+'/3 · '+(run.bossStage?'Kaptana':'Bölüm sonuna')+' '+countdown(w.remaining);
+    txt('#waveProgressLabel',label);
+  }
   if(!run.bossIntro)$('.captainIntro')?.remove();
   if (!run.boss) $('#boss').style.display = 'none';
   if (run.boss) {
@@ -713,7 +726,7 @@ function offers() {
           ).join('') +
           '</div>'
         : '') +
-      (run.offenseFallback?'<small>Tüm uygun saldırı güçleri dolu; diğer güçlerden seçim yap.</small>':'<small>Her seçimde en az bir saldırı gücü bulunur.</small>')+
+      (run.offenseFallback?'<small>Tüm uygun saldırı güçleri dolu; diğer güçlerden seçim yap.</small>':'<small>Her seçimde en az bir saldırı gücü bulunur.</small>')+(run.legendaryForced?'<small>Kart havuzu tükendiği için bir efsanevi kart zorunlu olarak eklendi.</small>':'')+
       '<small>Bu güçler bölüm sonuna kadar sende.</small>',
     'choices',
   );

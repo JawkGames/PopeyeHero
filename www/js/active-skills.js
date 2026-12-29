@@ -283,7 +283,7 @@ export class ActiveSkills {
      if(id==='spectral'){const a=r.time*2.6;q.x+=(p.x+Math.sin(a)*1.65-q.x)*Math.min(1,dt*6);q.z+=(p.z+Math.cos(a)*1.65-q.z)*Math.min(1,dt*6);}
      this.clock[id]=(this.clock[id]||0)-dt;
      const target=r.nearest(q);
-     if(target&&dist(q,target)<10){q.yaw=angle(q,target);if(this.clock[id]<=0){this.clock[id]=Math.max(.30,(id==='turret'?.60:.72)/Math.sqrt(v.factor));r.shot({x:q.x+Math.sin(q.yaw)*.4,z:q.z+Math.cos(q.yaw)*.4,y:.61},id==='turret'?'cannon':'fish',q.yaw,10,r.damage()*.73*v.factor,.16,{life:1.4,homing:id==='spectral'});r.emit('activeSkill',q.x,q.z,{id,rank:this.levels[id]});}}
+     if(target&&dist(q,target)<10){q.yaw=angle(q,target);if(this.clock[id]<=0){this.clock[id]=Math.max(.30,(id==='turret'?.60:.72)/Math.sqrt(v.factor));r.shot({x:q.x+Math.sin(q.yaw)*.4,z:q.z+Math.cos(q.yaw)*.4,y:.61},id==='turret'?'cannon':'fish',q.yaw,10,r.damage()*.73*v.factor,.16,{life:1.4,homing:id==='spectral',homingTarget:target});r.emit('activeSkill',q.x,q.z,{id,rank:this.levels[id]});}}
    }
    this.zones=this.zones.filter(z=>{
      z.life-=dt;z.tick-=dt;if(z.life<=0)return false;

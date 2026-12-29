@@ -10,6 +10,13 @@ import { CombatFX } from './combat-fx.js';
 import { makeArchipelago } from './archipelago.js';
 import { mapStops } from './voyage.js';
 
+// Positive effective healing must never round to +0; show a compact amount.
+export function healPopupLabel(amount){
+ if(!Number.isFinite(amount)||amount<=0)return '';
+ if(amount<.0001)return '+<0,0001';
+ const digits=amount<.01?4:2;
+ return '+'+Number(amount.toFixed(digits)).toLocaleString('tr-TR',{maximumFractionDigits:digits,useGrouping:false});
+}
 const tau = Math.PI * 2,
   sin = Math.sin,
   cos = Math.cos,
@@ -249,15 +256,24 @@ export class World {
     return [(point.x + 1) * innerWidth * 0.5, (1 - point.y) * innerHeight * 0.5];
   }
   effect(type, x, z, v) {
+    // Merge rapid effective heals into the same short-lived popup. HP has
+    // already changed in combat.js; only visual/audio event frequency changes.
+    if(type==='heal'){
+      if(!Number.isFinite(v)||v<=0)return;
+      const recent=this.texts.find(q=>q.healAmount>0&&q.t<.40);
+      if(recent){recent.healAmount+=v;recent.e.textContent=healPopupLabel(recent.healAmount);return;}
+      // Keep meaningful healing visible during dense hit spam, without exceeding the pool.
+      if(this.texts.length>=16){const i=this.texts.findIndex(q=>q.e.className==='hit');if(i>=0){this.texts[i].e.remove();this.texts.splice(i,1);}}
+    }
     if(type==='bossDefeat'){this.fx.event('boom',x,z,3.2);this.fx.event('win',x,z,v);this.kick=.12;}else this.fx.event(type,x,z,v);
     if(type==='hurt')this.kick=.115;
     if(type==='chain'||type==='grappleLink'){if(this.arcs.length<80)this.arcs.push({x,z,toX:v.x,toZ:v.z,t:0,rope:type==='grappleLink'});}
     if (['hit', 'crit', 'hurt', 'heal'].includes(type) && this.texts.length < 16) {
       const e = document.createElement('b');
       e.className = type;
-      e.textContent = (type === 'heal' ? '+' : '') + Math.round(v);
+      e.textContent = type==='heal'?healPopupLabel(v):String(Math.round(v));
       this.fxNode.append(e);
-      this.texts.push({ x: x + Math.random() * 0.46 - 0.23, z, t: 0, e });
+      this.texts.push({ x: x + Math.random() * 0.46 - 0.23, z, t: 0, e, healAmount:type==='heal'?v:0 });
     }
   }
   battle(run, dt) {

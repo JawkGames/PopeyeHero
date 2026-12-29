@@ -1429,3 +1429,22 @@ h2 {
 .layoutScreen .top{z-index:6}
 .layoutScreen .top .small{min-width:0;min-height:2.25rem;white-space:nowrap}
 @media(max-height:620px) and (orientation:portrait){.layoutInstruction p{font-size:11px}.layoutInstruction{padding:3px 6px}.layoutInstruction h2{margin:0}}
+
+/* The bottom timeline is passive and lies entirely below the skill placement
+   rectangle. Only its small dedicated strip consumes additional safe space. */
+:root{--wave-bar-size:clamp(24px,1.35rem,32px);--wave-bar-bottom:max(2px,env(safe-area-inset-bottom));--wave-bar-gap:3px}
+.battleLayout,#skillEditor.fullEditor{bottom:max(calc(var(--foot) + .4rem),calc(var(--wave-bar-bottom) + var(--wave-bar-size) + var(--wave-bar-gap)))}
+.waveProgress{position:absolute;left:max(2%,env(safe-area-inset-left));right:max(2%,env(safe-area-inset-right));bottom:var(--wave-bar-bottom);height:var(--wave-bar-size);display:flex;align-items:center;gap:.28rem;z-index:3;pointer-events:none;touch-action:none}
+.waveProgress *{pointer-events:none;touch-action:none}
+.waveLine{display:flex;min-width:0;flex:1;flex-direction:column;justify-content:flex-end;gap:2px;height:100%}
+.waveLine>small{display:block;color:#fff0c3;white-space:nowrap;text-align:center;font-size:clamp(10px,.61rem,14px);line-height:1;text-shadow:0 1px #08213e,0 1px 2px #08213e}
+.waveTrack{position:relative;width:100%;min-width:0;height:clamp(5px,.40rem,10px);flex:none;background:#132d47df;border:1px solid #8cbbd5;border-radius:99px;box-shadow:0 1px 3px #072745a0;overflow:hidden}
+#waveProgressFill{display:block;background:linear-gradient(#fbf083,#e9a82d);width:0;height:100%;border-radius:inherit}
+.waveTick{width:2px;position:absolute;top:0;bottom:0;translate:-50% 0;background:#f9f3dd;box-shadow:1px 0 #193958}
+.waveEndpoint{display:grid;place-items:center;flex:none;width:var(--wave-bar-size);height:var(--wave-bar-size);border-radius:50%;border:1px solid #ffc963;background:#153b60;box-shadow:0 0 0 1px #16324d}
+.waveEndpoint>.mob,.waveEndpoint>.mobIndividual{width:100%;height:100%;object-fit:contain;border-radius:50%}
+.waveProgress[data-phase="arrival"] #waveProgressFill,.waveProgress[data-phase="boss"] #waveProgressFill{background:linear-gradient(#ff955d,#df3d2c)}
+.waveProgress[data-phase="boss"] .waveLine>small{color:#ffd291}
+.waveProgress[data-phase="clearing"] #waveProgressFill{background:linear-gradient(#8df6b3,#0ba96e)}
+
+.waveProgress[data-phase="finished"] #waveProgressFill,.waveProgress[data-phase="defeat"] #waveProgressFill{background:linear-gradient(#8df6b3,#0ba96e)}
