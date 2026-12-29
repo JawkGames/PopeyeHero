@@ -36,6 +36,11 @@ export function cord(g, c, t, ...ps) {
   const path = new T.CatmullRomCurve3(ps.map((v) => new T.Vector3(...v)));
   return part(g, new T.TubeGeometry(path, Math.max(8, ps.length * 4), t, 7), c);
 }
+function roundedLathe(profile, segments=28) {
+  const curve=new T.SplineCurve(profile.map(([x,y])=>new T.Vector2(x,y)));
+  const points=curve.getPoints(profile.length*5).map(p=>new T.Vector2(Math.max(0,p.x),p.y));
+  return new T.LatheGeometry(points,segments);
+}
 export function anchor(g, c = gold) {
   ring(g, c, 0, 0.69, 0, 0.16, 0.075);
   cord(g, c, 0.095, [0, 0.51, 0], [0, -0.72, 0]);
@@ -87,13 +92,17 @@ export async function makeHero() {
     neck = group(body, 0, 0.98, 0.04);
   // Splayed shoes and flared trousers
   const legs = [],
-    arms = [];
+    arms = [], forearms = [], grips = [];
   for (let s of [-1, 1]) {
     let leg = group(body, s * 0.235, -0.07);
     legs.push(leg);
-    drum(leg, blue, 0, -0.39, 0, 0.195, 0.242, 0.76);
-    ball(leg, blue, 0, -0.12, 0, 0.213, 0.23, 0.221);
-    ring(leg, 0x15489a, 0, -0.72, 0, 0.211, 0.036).rotation.x = pi / 2;
+    // A continuous tapered trouser mesh with a soft flared hem, no ball joints.
+    const trouser = roundedLathe([
+      [0,-0.82],[0.202,-0.82],[0.232,-0.77],[0.219,-0.63],[0.192,-0.38],
+      [0.211,-0.12],[0.195,0.10],[0,0.15]
+    ],28);
+    part(leg,trouser,blue);
+    ring(leg, 0x15489a, 0, -0.74, 0, 0.218, 0.017).rotation.x = pi/2;
     let boot = group(leg, 0, -0.88, 0.085);
     boot.rotation.y = s * 0.18;
     ball(boot, 0x11182c, 0, -0.092, 0.045, 0.267, 0.09, 0.398);
@@ -102,21 +111,35 @@ export async function makeHero() {
     bake(leg);
     let arm = group(body, 0.54 * s, 0.66, 0);
     arms.push(arm);
-    ball(arm, dark, 0, -0.09, 0, 0.247, 0.29, 0.26);
-    drum(arm, dark, 0, -0.228, 0, 0.234, 0.258, 0.19);
-    ring(arm, 0xffab20, 0, -0.32, 0, 0.231, 0.041).rotation.x = pi / 2;
-    ball(arm, skin, 0, -0.47, 0.02, 0.166, 0.22, 0.175);
-    let fore = group(arm, 0, -0.52, 0.02);
-    fore.rotation.x = -0.97;
-    ball(fore, skin, 0, -0.32, 0, 0.306, 0.432, 0.308, 22);
-    ball(fore, skin, 0, -0.74, 0, 0.221, 0.245, 0.21);
-    for (let k = 0; k < 4; k++) ball(fore, skin, (k - 1.5) * 0.088, -0.869, 0.075, 0.085, 0.124, 0.123);
-    ball(fore, skin, -s * 0.159, -0.734, 0.12, 0.116, 0.17, 0.126).rotation.z = -s * 0.34;
-    let ink = group(fore, s * 0.233, -0.319, 0.194);
-    ink.rotation.y = s * 0.88;
-    ink.scale.setScalar(0.193);
-    anchor(ink, 0x38394a);
+    // Shoulder/sleeve joins the torso; organic skin contours hide the elbow seam.
+    ball(arm,dark,0,-0.095,0,0.258,0.315,0.267,24);
+    part(arm,roundedLathe([
+      [0,-0.41],[0.222,-0.41],[0.245,-0.36],[0.244,-0.13],[0.205,0.10],[0,0.15]
+    ],28),dark);
+    ring(arm, 0xffab20, 0, -0.36, 0, 0.228, 0.026).rotation.x = pi/2;
+    ball(arm,skin,0,-0.49,0.02,0.171,0.20,0.178,24);
     bake(arm);
+    const fore = group(arm, 0, -0.48, 0.02);
+    forearms.push(fore);
+    // Single lathed forearm from elbow to palm, rounded but not segmented.
+    part(fore,roundedLathe([
+      [0,0.15],[0.14,0.10],[0.19,0.00],[0.23,-0.12],[0.295,-0.26],
+      [0.302,-0.38],[0.272,-0.49],[0.218,-0.60],[0.171,-0.67],
+      [0.156,-0.76],[0,-0.80]
+    ],32),skin);
+    ball(fore,skin,0,-0.75,0.002,0.212,0.195,0.182,24);
+    // Curled fingers wrap around the grip; the thumb crosses the near side.
+    for (let k=0;k<4;k++) {
+      const finger=ball(fore,skin,(k-1.5)*0.083,-0.808,0.118,0.064,0.092,0.091,18);
+      finger.rotation.z=(k-1.5)*0.10;
+    }
+    ball(fore,skin,-s*0.143,-0.722,0.115,0.099,0.133,0.098,20).rotation.z=-s*0.32;
+    const ink=group(fore,s*0.227,-0.33,0.176);
+    ink.rotation.y=s*0.87; ink.scale.set(0.17,0.17,0.11); anchor(ink,0x38394a);
+    bake(fore);
+    const grip=group(fore,0,-0.768,0.015);
+    grip.rotation.x=pi/2;
+    grips.push(grip);
   }
   ball(torso, blue, 0, -0.05, 0, 0.458, 0.29, 0.34);
   ball(torso, dark, 0, 0.53, 0, 0.606, 0.604, 0.396, 24);
@@ -125,7 +148,8 @@ export async function makeHero() {
   ball(torso, gold, 0, 0.08, 0.357, 0.16, 0.099, 0.044);
   ball(torso, 0x9e4524, 0, 0.08, 0.389, 0.091, 0.054, 0.025);
   for (let i = 0; i < 2; i++) ball(torso, gold, 0, 0.291 + i * 0.16, 0.389, 0.048, 0.048, 0.027);
-  ball(torso, white, 0, 0.89, 0.131, 0.362, 0.215, 0.229);
+  ball(torso, skin, 0, 1.005, 0.035, 0.226, 0.245, 0.218,24);
+  ball(torso, white, 0, 0.89, 0.131, 0.362, 0.175, 0.229);
   for (let s of [-1, 1]) {
     cord(
       torso,
@@ -159,7 +183,7 @@ export async function makeHero() {
   bake(hat);
   // Store vertex ranges once. Changing uniform does not load or allocate new meshes.
   const dye = [];
-  for (const part of [hat, torso, ...legs, ...arms]) {
+  for (const part of [hat, torso, ...legs, ...arms, ...forearms]) {
     const attr = part.children[0].geometry.attributes.color;
     const keys = [dark, blue, red, white, 0x15489a];
     const channels = keys.map(() => []);
@@ -181,24 +205,31 @@ export async function makeHero() {
       attr.needsUpdate = true;
     }
   };
+  root.userData.grips = grips;
   let phase = 0;
-  root.userData.pose = (time, dt, moving = false, firing = 0, power = false, home = false) => {
+  root.userData.pose = (time, dt, moving = false, firing = 0, power = false, home = false, armed = false, dual = false, left = 0, right = firing) => {
     phase += dt * (moving ? 12 : 4);
     let pace = moving ? Math.sin(phase) : 0;
     body.position.y = 1.12 + (moving ? 0.105 * Math.abs(pace) : 0.022 * Math.sin(time * 3));
     body.rotation.z = 0.043 * (moving ? pace : Math.sin(time * 2));
-    body.rotation.x = (moving ? 0.115 : 0) - firing * 0.68;
+    body.rotation.x = (moving ? 0.06 : 0) - firing * 0.25;
     neck.rotation.y = (home ? 0.18 : 0.05) * Math.sin(time * 1.9);
     neck.rotation.x = home ? 0.03 * Math.cos(time * 2) : -0.12;
     legs.forEach((l, i) => {
       let s = i ? 1 : -1;
       l.rotation.x = s * pace * 0.72;
       l.rotation.z = s * 0.066;
-      let a = arms[i];
-      a.rotation.z =
-        s * (power ? 1.5 : home && i === 0 ? 0.71 + 0.08 * Math.sin(time * 3) : 0.35 + 0.055 * Math.cos(time * 3));
-      a.rotation.x =
-        home && i === 0 ? -1.69 + 0.12 * Math.sin(time * 2) : -0.21 - s * pace * 0.62 - (i ? firing * 6 : 0);
+      let a = arms[i], fore = forearms[i];
+      const hasGun = armed && (i === 1 || dual), recoil = i === 1 ? right : left;
+      if (hasGun) {
+        a.rotation.set(-0.72 - recoil*0.42, 0, s*0.12);
+        fore.rotation.set(-0.85 - recoil*1.1, 0, s*0.035);
+        grips[i].rotation.set(pi/2 + recoil*0.5,0,0);
+      } else {
+        a.rotation.z=s*(power?0.78:home&&i===0?0.71:0.19);
+        a.rotation.x=home&&i===0?-1.22+0.12*Math.sin(time*2):-0.27 - s*pace*0.46;
+        fore.rotation.set(home&&i===0?-0.52:-0.76+0.12*pace*s,0,0);
+      }
     });
   };
   root.userData.pose(0, 0);

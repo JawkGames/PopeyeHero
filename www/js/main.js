@@ -193,7 +193,7 @@ function goHome() {
       btn('shop', img('cannon') + 'Tersane') +
       btn('book', img('book') + 'Günlük') +
       btn('tasks', img('chest') + 'Görevler', goals().some((g) => g.ready) ? 'notice' : '') +
-      '</nav>',
+      '</nav><small class="build-label">v1.1.0</small>',
     'home',
   );
 }
@@ -702,6 +702,7 @@ function pause() {
         ' · Dalga ' +
         run.wave +
         ' / 3</p>' +
+        (upgrades.some(u=>run.ranks[u.id]) ? '<div class="build-list" aria-label="Etkin güçler">'+upgrades.filter(u=>run.ranks[u.id]).map(u=>'<span title="'+u.name+'">'+img(u.icon)+'<b>'+run.ranks[u.id]+'</b><small>'+u.name+'</small></span>').join('')+'</div>':'') +
         btn('close', 'Devam et', 'action go') +
         btn('sound', ['Müzik ve efekt', 'Yalnız efekt', 'Ses kapalı'][save.sound], 'option') +
         btn('quit', 'Limana dön', 'option red'),
@@ -847,10 +848,8 @@ Object.assign(actions, {
   choose: (i) => {
     if (run.choose(i)) {
       close();
-      $('#combo').innerHTML = upgrades
-        .filter((u) => run.ranks[u.id])
-        .map((u) => img(u.icon))
-        .join('');
+      const active=upgrades.filter(u=>run.ranks[u.id]);
+      $('#combo').innerHTML = active.slice(-9).map(u=>'<span title="'+u.name+'">'+img(u.icon)+'<b>'+run.ranks[u.id]+'</b></span>').join('')+(active.length>9?'<small>+'+(active.length-9)+'</small>':'');
       updateHud();
     }
   },

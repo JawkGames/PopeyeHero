@@ -3,6 +3,7 @@ import { cutter, launcher, ordnance } from './gear.js';
 import { makeHero, group, ball, bake } from './hero.js';
 import { islands, makeIsland } from './islands.js';
 import { makeEnemy } from './creatures.js';
+import { CAMERA_WIDTH, MAX_ENEMIES, MAX_SHOTS, MAX_DROPS } from './arena.js';
 
 const tau = Math.PI * 2,
   sin = Math.sin,
@@ -65,6 +66,7 @@ const colors = {
   fish: 0xff9121,
   boomerang: 0xffb61b,
   anchor: 0x4866ed,
+  firebrand: 0xff5722, frostbite: 0x8eeaff, stormshot: 0xffe653, venom: 0x78da33,
 };
 export class World {
   async init() {
@@ -77,23 +79,25 @@ export class World {
     });
     this.cam = new T.OrthographicCamera(-10, 10, 10, -10, 0.1, 140);
     this.homeCam = new T.PerspectiveCamera(39, 1, 0.1, 110);
-    const key = new T.DirectionalLight(0xffedd6, 2.1),
-      rim = new T.DirectionalLight(0xfff6d2, 0.95);
+    const key = new T.DirectionalLight(0xffedd6, 1.85),
+      rim = new T.DirectionalLight(0xfff6d2, 0.82);
     key.position.set(-5, 8, 4);
     rim.position.set(3, 4, -5);
-    scene.add(key, rim, new T.HemisphereLight(0xfffaff, 0xffcfbc, 1.91));
+    scene.add(key, rim, new T.HemisphereLight(0xfffaff, 0xffcfbc, 1.25));
     this.hero = await makeHero();
     scene.add(this.hero);
     this.ship = cutter();
     scene.add(this.ship);
     this.play = group(scene);
     this.ordnance = ordnance(this.play);
-    this.guns = Array.from({ length: 6 }, (_, i) => {
-      let gun = launcher(i);
-      gun.visible = false;
-      this.hero.add(gun);
-      return gun;
-    });
+    this.guns = this.hero.userData.grips.map(grip =>
+      Array.from({ length: 6 }, (_, i) => {
+        const gun=launcher(i);
+        gun.visible=false;
+        grip.add(gun);
+        return gun;
+      })
+    );
     this.clouds = group(scene);
     for (let i = 0; i < 16; i++) {
       let g = group(this.clouds, ((i % 8) - 3.5) * 7, 2.9 + (i % 5) * 1.48, -22 - (i % 4) * 4);
@@ -102,6 +106,7 @@ export class World {
     bake(this.clouds);
     this.actors = new Map();
     this.pool = new Map();
+    this.actorBatches = new Map();
     this.mode = 'home';
     this.clock = 0;
     this.shadow = batch(
@@ -114,21 +119,22 @@ export class World {
         opacity: 0.39,
         depthWrite: false,
       }),
-      220,
+      MAX_ENEMIES + MAX_DROPS + 64,
     );
-    this.disc = batch(this.play, circle, basic(0xffffff, 0.32), 120);
-    this.stripe = batch(this.play, plane, basic(0xffffff, 0.47), 60);
-    this.ring = batch(this.play, flatRing, basic(0xffffff, 0.88), 150);
+    this.disc = batch(this.play, circle, basic(0xffffff, 0.32), 240);
+    this.stripe = batch(this.play, plane, basic(0xffffff, 0.47), 140);
+    this.ring = batch(this.play, flatRing, basic(0xffffff, 0.88), 600);
     this.sphere = batch(
       this.play,
       new T.SphereGeometry(1, 10, 8),
       new T.MeshStandardMaterial({ roughness: 0.31 }),
-      420,
+      MAX_SHOTS + 280,
     );
     this.bits = batch(this.play, new T.OctahedronGeometry(1), new T.MeshStandardMaterial({ roughness: 0.41 }), 380);
-    this.spark = batch(this.play, new T.SphereGeometry(1, 7, 5), new T.MeshBasicMaterial(), 320);
+    this.spark = batch(this.play, new T.SphereGeometry(1, 7, 5), new T.MeshBasicMaterial(), 1500);
     this.puffs = [];
     this.wakes = [];
+    this.arcs = [];
     this.texts = [];
     this.fxNode = document.querySelector('#numbers');
     this.time = 0;
@@ -143,8 +149,9 @@ export class World {
     this.density = density || this.density;
     this.r.setSize(innerWidth, innerHeight, false);
   }
-  site(i, variation = 0) {
-    if (this.islandIndex === i && this.variation === variation) return;
+  site(i, variation = 0, battle = false) {
+    if (this.islandIndex === i && this.variation === variation && this.largeArena === battle) return;
+    this.largeArena = battle;
     this.variation = variation;
     if (this.land) {
       this.scene.remove(this.land);
@@ -155,7 +162,7 @@ export class World {
       });
       mats.forEach((m) => m.dispose());
     }
-    this.land = makeIsland(i, variation);
+    this.land = makeIsland(i, variation, battle);
     this.islandIndex = i;
     this.scene.add(this.land);
     let hue = new T.Color(islands[i].sky);
@@ -171,11 +178,11 @@ export class World {
     this.arrive = 0.7;
   }
   show(mode, i, id, variation) {
-    this.site(i, variation);
+    this.site(i, variation, mode === 'play');
     this.mode = mode;
     this.arrive = 0.55;
     this.ship.visible = mode === 'map';
-    this.guns.forEach((g, i) => (g.visible = mode === 'play' && id === i));
+    this.guns.forEach((hand, side) => hand.forEach((g, i) => g.visible = mode === 'play' && side === 1 && id === i));
     this.play.visible = mode === 'play';
     this.hero.visible = mode !== 'mob';
     this.clouds.visible = mode === 'home';
@@ -196,8 +203,11 @@ export class World {
     for (let m of this.actors.values()) this.play.remove(m);
     this.actors.clear();
     this.pool.clear();
+    for (const b of this.actorBatches.values()) { this.play.remove(b); b.dispose(); }
+    this.actorBatches.clear();
     this.puffs = [];
     this.wakes = [];
+    this.arcs = [];
     this.fxNode.replaceChildren();
     this.texts = [];
     this.kick = 0;
@@ -208,17 +218,18 @@ export class World {
     return [(point.x + 1) * innerWidth * 0.5, (1 - point.y) * innerHeight * 0.5];
   }
   effect(type, x, z, v) {
+    if (type === 'chain') { if (this.arcs.length < 80) this.arcs.push({x,z,toX:v.x,toZ:v.z,t:0}); return; }
     const c =
-      type === 'slow'
+      type === 'electric' ? 0xffe14c : type === 'vortex' ? 0x996bff : type === 'splash' ? 0xff6b31 : type === 'slow'
         ? 0x45dfff
         : type === 'skill' || type === 'heal'
           ? 0x68f748
           : type === 'hurt'
             ? 0xff3037
             : 0xffbc16;
-    if (['kill', 'boom', 'crit', 'hurt', 'skill', 'slow', 'hit'].includes(type)) {
+    if (['kill', 'boom', 'crit', 'hurt', 'skill', 'slow', 'hit','electric','vortex','splash'].includes(type)) {
       const n = type === 'hit' ? 3 : type === 'skill' ? 30 : type === 'kill' ? 12 : 7;
-      for (let i = 0; i < n && this.puffs.length < 145; i++) {
+      for (let i = 0; i < n && this.puffs.length < 230; i++) {
         let a = Math.random() * tau,
           v = 0.4 + Math.random() * 2;
         this.puffs.push({
@@ -231,7 +242,7 @@ export class World {
           c: i % 3 ? c : 0xfffbe3,
         });
       }
-      if (type === 'boom' || type === 'slow' || type === 'skill')
+      if (['boom','slow','skill','electric','vortex','splash'].includes(type) && this.wakes.length < 110)
         this.wakes.push({ x, z, c, t: 0, r: type === 'skill' ? 4.3 : v });
       if (type === 'hurt') this.kick = 0.135;
     }
@@ -249,16 +260,40 @@ export class World {
     for (let f of [this.sphere, this.bits, this.ring, this.disc, this.stripe, this.spark]) f();
     const h = this.hero;
     this.ordnance.reset();
-    this.guns[run.weapon].position.set(0.73, 1.404 + sin(t * 4) * 0.04, 0.79 - p.firing * 1.63);
+    this.guns.forEach((hand, i) => hand.forEach((g,j) => {
+      g.visible = j===run.weapon && (i===1 || !!run.ranks.dual);
+      g.scale.setScalar(1 + 0.10*run.ranks.evolve);
+      g.userData.evolution.forEach((a,k) => a.visible=run.ranks.evolve>k);
+      const chosen=['firebrand','frostbite','stormshot','venom'].filter(k=>run.ranks[k]);
+      const energy=g.userData.energy;
+      energy.visible=chosen.length>0;
+      if(chosen.length)energy.material.color.setHex(colors[chosen[Math.floor(t*4)%chosen.length]]);
+
+    }));
     h.position.set(p.x, 0.012, p.z);
-    h.scale.setScalar((p.power ? 0.592 : 0.494) * (p.flash ? 0.93 : 1));
+    h.scale.setScalar((p.power ? 0.66 : 0.56) * (p.flash ? 0.93 : 1));
     h.rotation.y += Math.atan2(sin(p.yaw - h.rotation.y), cos(p.yaw - h.rotation.y)) * Math.min(1, 21 * dt);
-    h.userData.pose(t, dt, p.moving, p.firing, !!p.power);
+    h.userData.pose(t, dt, p.moving, p.firing, !!p.power, false, true, !!run.ranks.dual, p.firingLeft, p.firingRight);
+    // Each flashed weapon uses its real rig muzzle, not the character origin.
+    h.updateMatrixWorld(true);
+    this.guns.forEach((hand, i) => {
+      const fire=i===0?p.firingLeft:p.firingRight;
+      if (fire <= 0.075 || !hand[run.weapon].visible) return;
+      const q = hand[run.weapon].userData.muzzle.getWorldPosition(new T.Vector3());
+      const r=0.13+0.08*fire/0.16, color=run.ranks.firebrand?0xff6e24:run.ranks.frostbite?0x80eaff:run.ranks.venom?0xa3ed36:0xffdf69;
+      this.spark(q.x,q.y,q.z,r,r,r,color);
+      this.bits(q.x,q.y,q.z,r*0.75,r*2.2,r*0.6,0xfff6be,p.yaw);
+    });
     this.shadow(p.x, 0.032, p.z, 1.86, 1.34, 1);
     this.ring(p.x, 0.046, p.z, 0.713, 0.713, 1, p.power ? 0x91ff39 : p.invul ? 0xffffff : 0x09bd96);
     if (p.guard || p.power) this.ring(p.x, 0.18, p.z, 0.93, 0.93, 1, p.guard ? 0x7eedff : 0xbdff39);
+    // All enemy parts sharing a sculpt/geometry are GPU-instanced. Each figure
+    // still has its own animated pose; only the draw calls are consolidated.
+    for (const b of this.actorBatches.values()) b.count=0;
+    const live=new Set(enemies);
+    const visible=e => Math.abs(e.x-p.x)<this.viewWidth/2+4 && Math.abs(e.z-p.z)<this.viewDepth/2+6;
     for (let [a, m] of this.actors)
-      if (a.hp <= 0 || !enemies.includes(a)) {
+      if (a.hp <= 0 || !live.has(a) || !visible(a)) {
         this.play.remove(m);
         this.actors.delete(a);
         let b = this.pool.get(a.index) || [];
@@ -266,10 +301,10 @@ export class World {
         this.pool.set(a.index, b);
       }
     for (const e of enemies) {
+      if (!visible(e)) continue;
       let m = this.actors.get(e);
       if (!m) {
         m = this.pool.get(e.index)?.pop() || makeEnemy(e.index);
-        this.play.add(m);
         this.actors.set(e, m);
       }
       const k = e.scale * Math.min(1, 0.35 + e.age * 5),
@@ -277,12 +312,29 @@ export class World {
       m.scale.set(k * (1 + f), k * (1 - f), k * (1 + f));
       m.position.set(e.x, 0.01, e.z);
       m.rotation.y = e.yaw;
-      m.userData.animate(t + e.index * 0.17 + e.age * 0.4, true);
+      m.userData.animate(t + e.index * 0.17 + e.age * 0.4, !e.wind && !(e.frozen>0), e.slow > 0, e.charge > 0);
+      m.updateMatrixWorld(true);
+      m.traverse(part => {
+        if(!part.isMesh) return;
+        let b=this.actorBatches.get(part.geometry);
+        if(!b) {
+          b=new T.InstancedMesh(part.geometry,part.material,MAX_ENEMIES+8);
+          b.count=0;b.frustumCulled=false;
+          b.instanceMatrix.setUsage(T.DynamicDrawUsage);
+          this.actorBatches.set(part.geometry,b);this.play.add(b);
+        }
+        if(b.count>=MAX_ENEMIES+8)return;
+        b.setMatrixAt(b.count,part.matrixWorld);
+        // Tint is part of the instance only, leaving the shared source colors intact.
+        const tint=e.frozen>0?0x77dfff:e.slow>0?0xc1eaff:e.poison>0?0xd9ffb8:e.flash>0?0xffedcf:0xffffff;
+        b.setColorAt(b.count,new T.Color(tint));b.count++;
+      });
       this.shadow(e.x, 0.028, e.z, k * 1.61, k * 1.25, 1);
-      if (e.slow || e.fire || e.elite || e.boss)
-        this.ring(e.x, 0.048, e.z, 0.58 * k, 0.58 * k, 1, e.slow ? 0x2ceeff : e.fire ? 0xff6923 : 0xff335a);
+      if (e.slow || e.fire || e.poison || e.elite || e.boss)
+        this.ring(e.x, 0.048, e.z, 0.58 * k, 0.58 * k, 1, e.slow ? 0x2ceeff : e.fire ? 0xff6923 : e.poison ? 0x94db42 : 0xff335a);
       if (e.tell) this.spark(e.x, k * 1.49, e.z, 0.1, 0.1, 0.18, 0xff2632);
     }
+    for(const b of this.actorBatches.values()) {b.instanceMatrix.needsUpdate=true;if(b.instanceColor)b.instanceColor.needsUpdate=true;}
     for (let a of warnings) {
       let { x, z, r, length: l, progress: b, yaw: y } = a;
       if (l) {
@@ -295,11 +347,13 @@ export class World {
       }
     }
     for (let a of shots) {
+      if (!visible(a)) continue;
       if (this.ordnance.draw(a, t)) continue;
       let { x, z, y, yaw: d, size: r, kind: k } = a,
-        col = a.enemy ? 0xff1b49 : colors[k] || 0xffd325;
+        col = a.enemy ? 0xff1b49 : colors[a.element] || colors[k] || 0xffd325;
       const stretch = k === 'harpoon' ? 2.25 : k === 'fish' ? 1.6 : 1;
-      this.sphere(x, y, z, r, r * stretch, r, col, d);
+      if (a.element === 'frostbite' || a.element === 'stormshot') this.bits(x,y,z,r,r*stretch*1.3,r*0.85,col,d);
+      else this.sphere(x, y, z, r, r * stretch, r, col, d);
       this.spark(x - 0.28 * r, y + 0.78 * r, z + 0.39 * r, r * 0.32, r * 0.32, r * 0.32, 0xffffdb);
       if (a.enemy) {
         this.disc(x, 0.05, z, r * 1.6, r * 1.6, 1, col);
@@ -316,11 +370,12 @@ export class World {
           r * 0.48,
           r * 1.12,
           r * 0.48,
-          a.enemy ? 0xff672b : 0xffe562,
+          a.enemy ? 0xff672b : colors[a.element] || 0xffe562,
           d,
         );
     }
     for (let a of drops) {
+      if (!visible(a)) continue;
       let { x, z, kind: k } = a,
         y = 0.235 + 0.05 * sin(t * 4 + x);
       this.shadow(x, 0.026, z, 0.62, 0.39, 1);
@@ -336,6 +391,19 @@ export class World {
         this.bits(x, y + 0.242, z, 0.136, 0.14, 0.146, 0xfbff66);
       }
     }
+    this.arcs = this.arcs.filter(q => {
+      q.t += dt; if(q.t>0.17) return false;
+      const dx=q.toX-q.x, dz=q.toZ-q.z, d=Math.hypot(dx,dz)||1;
+      let lx=q.x,lz=q.z;
+      for(let i=1;i<=5;i++) {
+        const off=i===5?0:(i%2?1:-1)*0.15;
+        const nx=q.x+dx*i/5+dz/d*off, nz=q.z+dz*i/5-dx/d*off;
+        const length=Math.hypot(nx-lx,nz-lz), yaw=Math.atan2(nx-lx,nz-lz);
+        this.spark((nx+lx)/2,.44,(nz+lz)/2,.045,length/2+.03,.045,0xffee64,yaw);
+        lx=nx;lz=nz;
+      }
+      return true;
+    });
     this.puffs = this.puffs.filter((q) => {
       q.t += dt;
       let b = q.t / q.life,
@@ -390,8 +458,9 @@ export class World {
       c.position.set(sin(angle) * z, 1.77 + 0.182 * z, z * cos(angle));
       c.lookAt(0, 1.77, 0);
     } else {
-      let w = map ? Math.max(27, 25 * a) : mob ? Math.max(4.55, 5 * a) : Math.max(11.8, 16 * a);
-      w *= 1 + zoom * 0.85;
+      let w = map ? Math.max(27, 25 * a) : mob ? Math.max(4.55, 5 * a) : Math.max(CAMERA_WIDTH, 23 * a);
+      if (map || mob) w *= 1 + zoom * 0.85;
+      this.viewWidth=w; this.viewDepth=w/a/0.83;
       c.left = -w / 2;
       c.right = w / 2;
       c.top = w / 2 / a;
@@ -399,7 +468,7 @@ export class World {
       let x = 0,
         y = 0,
         z = 0,
-        tilt = map ? 0.655 : 0.887;
+        tilt = map ? 0.655 : 1.015;
       if (map) {
         const f = 0.58 * sin(t * 0.22) + zoom * 2.5 - 0.17;
         this.ship.position.set(14.54 * sin(f), -0.924 + 0.065 * sin(t * 3.2), 14.54 * cos(f));
@@ -419,8 +488,8 @@ export class World {
         y = 1.14 - (w / a) * 0.083;
       } else if (run) {
         this.kick = Math.max(0, this.kick - dt);
-        x = run.player.x * 0.89 + sin(t * 142) * this.kick;
-        z = run.player.z * 0.9 + 0.52;
+        x = run.player.x + sin(t * 142) * this.kick * 0.55;
+        z = run.player.z + 0.35;
       }
       c.position.set(x, y + 42 * sin(tilt), z + 42 * cos(tilt));
       c.lookAt(x, y, z);

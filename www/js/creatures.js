@@ -4,7 +4,7 @@ import * as T from '../lib/three.module.js';
 
 const templates = [],
   base = new Map();
-const clay = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.76, metalness: 0 });
+const clay = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.69, metalness: 0 });
 const ink = 0x23203e,
   milk = 0xfff3db,
   white = 0xffffff,
@@ -85,7 +85,7 @@ function sculpt(id) {
     stamp(
       unit(
         'ball',
-        s > 0.37 ? (Math.min(w, h, d) < 0.112 ? 9 : 16) : s > 0.21 ? 11 : s > 0.115 ? 9 : s > 0.072 ? 8 : 6,
+        s > 0.37 ? (Math.min(w, h, d) < 0.112 ? 10 : 24) : s > 0.21 ? 16 : s > 0.115 ? 12 : s > 0.072 ? 9 : 7,
       ),
       c,
       x,
@@ -128,7 +128,7 @@ function sculpt(id) {
     const mount = flutter.has(id) ? both : limbs;
     mount((s) => {
       ball(c, s * w, y, 0.083, 0.158, y, 0.204, 0, 0, 0.22 * s);
-      ball(c, s * w * 0.859, y + 0.098, 0.006, 0.099, 0.177, 0.111, 0.234 * s);
+      ball(c, s * w * 0.859, y + 0.098, 0.006, 0.121, 0.208, 0.127, 0.185 * s);
     });
   }
   function eye(x, y, z, r = 0.108, patch = false) {
@@ -159,7 +159,7 @@ function sculpt(id) {
     orb(c, y);
   }
   function arms(c, b = 0.442, y = 0.57, angle = 0.4) {
-    limbs((s) => ball(c, b * s, y, 0.037, 0.118, 0.205, 0.142, s * angle));
+    limbs((s) => ball(c, b * s * 0.94, y+0.018, 0.037, 0.147, 0.245, 0.157, s * angle));
   }
   function snout(c = milk, y = 0.575, z = 0.457) {
     both((s) => ball(c, 0.076 * s, y, z, 0.12, 0.095, 0.078));
@@ -1234,22 +1234,26 @@ export function makeEnemy(index) {
   const fly = flyers.has(index),
     flap = flutter.has(index),
     phase = Math.random() * TAU;
-  root.userData.animate = (time, moving = true) => {
-    const t = time * (moving ? 10.2 : 3.4) + phase;
+  root.userData.animate = (time, moving = true, chilled = false, charging = false) => {
+    const role = creatures[index].role;
+    const tempo = role === "tank" ? 6.8 : role === "dash" ? 13.5 : fly ? 8.2 : 10.6;
+    const t = time * (moving ? tempo * (chilled ? .48 : charging ? 1.3 : 1) : 3.4) + phase;
     const stride = Math.sin(t) * (moving ? 1 : 0.18),
       hop = Math.abs(stride);
     const breathe = Math.sin(time * 3.7 + phase);
     rig.position.y = fly ? 0.115 + 0.079 * Math.sin(time * 4.7 + phase) : 0.071 * hop;
-    rig.rotation.z = stride * (fly ? 0.087 : 0.063);
+    rig.rotation.z = stride * (fly ? 0.065 : 0.037);
+    rig.rotation.x = charging ? 0.12 : 0.015 * stride;
     rig.scale.y = 1 + 0.021 * breathe + 0.043 * hop;
     rig.scale.x = 1 - 0.015 * breathe - 0.027 * hop;
     if (meshes[1]) {
       for (let i = 1; i <= 2; i++) {
         const m = meshes[i],
           side = i === 1 ? -1 : 1;
-        m.rotation.x = side * stride * (fly ? 0.11 : 0.223);
-        m.position.y = data[i].pivot.y + 0.052 * Math.max(0, stride * side);
-        m.rotation.z = flap ? 0.51 * side * Math.sin(t * 1.57) : 0.054 * side * breathe;
+        if (!m) continue;
+        m.rotation.x = side * stride * (fly ? 0.08 : 0.155);
+        m.position.y = data[i].pivot.y + 0.021 * Math.max(0, stride * side);
+        m.rotation.z = flap ? 0.51 * side * Math.sin(t * 1.57) : 0.031 * side * breathe;
       }
     }
     if (meshes[3]) {

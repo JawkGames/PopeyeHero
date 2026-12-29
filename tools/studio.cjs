@@ -9,6 +9,10 @@ const sets = [
   'anchor compass clock skull fish wave',
   'wheel lock chest trophy book map',
   'app',
+  'parallel dual burstfire fan rear cross',
+  'firebrand frostbite stormshot venom splash seek',
+  'heavy range leech breaker evolve nova',
+  'ember siphon shatter precision reserve',
 ];
 browser(async (p, u) => {
   await p.goto(u + '/lib/THREE-LICENSE.txt');
@@ -156,6 +160,61 @@ browser(async (p, u) => {
           ball(g, red, 0, 0, 0.25, 0.108);
         }
       } else if (name === 'star') star(g, gold, 0.85, 0);
+      else if (['parallel','dual','burstfire','fan','rear','cross','firebrand','frostbite','stormshot','venom','splash','seek','heavy','range','leech','breaker','evolve','nova','ember','siphon','shatter','precision','reserve'].includes(name)) {
+        const projectile=(x,y,z=0,angle=0,color=gold,scale=1) => {
+          const h=group(g,x,y,z); h.rotation.z=angle; h.scale.setScalar(scale);
+          drum(h,color,0,-0.04,0,0.19,0.22,0.60,24);
+          ball(h,color,0,0.24,0,0.19,0.29,0.19,24);
+          ring(h,navy,0,-0.29,0,0.213,0.035).rotation.x=pi/2;
+          ball(h,sun,-0.075,0.17,0.15,0.043,0.15,0.035);
+        };
+        const arrow=(h,col,angle=0,scale=1) => {
+          let a=group(h); a.rotation.z=angle; a.scale.setScalar(scale);
+          shape(a,col,[[0,0.92],[-0.36,0.45],[-0.15,0.45],[-0.15,-0.68],[0.15,-0.68],[0.15,0.45],[0.36,0.45]],0.05);
+        };
+        const flame=(h,col=red) => {
+          shape(h,col,[[-0.55,-0.63],[-0.73,-0.12],[-0.38,0.42],[-0.21,0.08],[-0.02,0.92],[0.44,0.42],[0.74,-0.12],[0.51,-0.64],[0,-0.82]],0.06);
+          const q=group(h,0,-0.12,0.16);q.scale.setScalar(.53);
+          shape(q,sun,[[-0.48,-0.55],[-0.52,0.03],[0.03,0.8],[0.47,0.1],[0.5,-0.5],[0,-0.72]],0.05);
+        };
+        const snow=(h,col=sea) => {
+          for(let i=0;i<6;i++){
+            const a=group(h);a.rotation.z=i*pi/3;
+            cord(a,col,0.083,[0,0,0],[0,0.78,0]);
+            cord(a,milk,0.045,[0,0.51,0],[0.23,0.69,0]);
+            cord(a,milk,0.045,[0,0.51,0],[-0.23,0.69,0]);
+          }
+          ball(h,0x8eefff,0,0,0.10,0.21);
+        };
+        const bolt=(h,col=sun)=>shape(h,col,[[.27,.83],[-.48,-.01],[-.07,-.01],[-.31,-.82],[.55,.15],[.10,.15]],.045);
+        switch(name) {
+          case 'parallel': projectile(-.34,0,0,0,gold,1.30); projectile(.34,0,0,0,sea,1.30); break;
+          case 'dual': {
+            for(const sign of [-1,1]){let q=group(g,sign*.38,-.04,0);q.rotation.z=sign*.32; ball(q,navy,0,.22,0,.28,.43,.20);drum(q,gold,0,.70,0,.22,.22,.20);disc(q,milk,0,.72,.13,.13,.04);ball(q,wood,0,-.31,0,.15,.26,.16); } break;
+          }
+          case 'burstfire': for(let i=0;i<3;i++) projectile(-.53+i*.50,-.32+i*.33,i*.08,-.55,gold,.84); break;
+          case 'fan': for(let i=-1;i<=1;i++) projectile(i*.49,Math.abs(i)*-.15,0,-i*.48,i===0?gold:sea,1.18); break;
+          case 'rear': arrow(group(g,-.31,0),sea,0,.85);arrow(group(g,.31,0),red,pi,.85); break;
+          case 'cross': for(let i=0;i<4;i++)arrow(group(g,Math.sin(i*pi/2)*.32,Math.cos(i*pi/2)*.32,0),i%2?sea:gold,i*pi/2,.62);break;
+          case 'firebrand': flame(group(g,0,0,-.1)); projectile(0,-.11,.29,-.25,gold,.91); break;
+          case 'frostbite': snow(group(g,0,.02,-.07)); projectile(0,-.05,.23,.42,0x8eeaff,.82); break;
+          case 'stormshot': for(let i of [-1,1]){let a=group(g,i*.37,.06,0);a.rotation.z=i*.19;a.scale.setScalar(.67);bolt(a,i>0?sea:gold);} projectile(0,-.1,.21,.14,gold,.94);break;
+          case 'venom': ball(g,green,0,-.19,0,.53,.56,.42);drum(g,wood,0,.55,0,.16,.22,.32); for(let i=0;i<3;i++)ball(g,0xa5ff5e,(i-1)*.23,-.20+i*.13,.40,.10); projectile(.4,-.44,.29,.48,green,.70);break;
+          case 'splash': star(g,red,.9,0);star(g,sun,.66,.14);ball(g,navy,0,0,.27,.32); break;
+          case 'seek': ring(g,sea,0,0,0,.61,.10);for(let i=0;i<4;i++){const a=group(g);a.rotation.z=i*pi/2;cord(a,milk,.06,[0,.81,0],[0,.39,0]);}projectile(0,0,.17,.53,gold,.85);break;
+          case 'heavy': projectile(0,0,0,-.30,0x556d9c,1.95);ring(g,gold,0,-.43,.17,.53,.07);break;
+          case 'range': projectile(.08,.25,.12,-.32,gold,1.12);for(let i=-1;i<=1;i++)cord(g,sea,.04,[-.54+i*.17,-.76,0],[-.13+i*.17,.03,0]);break;
+          case 'leech': shape(g,red,[[-.75,.20],[-.62,.61],[-.26,.66],[0,.38],[.26,.66],[.62,.61],[.75,.20],[0,-.77]],.10);projectile(.05,.00,.25,-.42,gold,.90);break;
+          case 'breaker': shape(g,navy,[[-.66,.59],[.67,.59],[.51,-.38],[0,-.73],[-.51,-.38]],.075);bolt(group(g,0,0,.23),gold);break;
+          case 'evolve': for(let i=-1;i<=1;i++)projectile(i*.38,-Math.abs(i)*.17,.02,-i*.15,i?sea:gold,1.10);star(g,sun,.34,.50);break;
+          case 'nova': ring(g,sea,0,0,0,.72,.085);snow(group(g));break;
+          case 'ember': flame(g);for(let i=-1;i<=1;i++)ball(g,i?red:sun,i*.47,-.68,.13,.13);break;
+          case 'siphon': for(let i=0;i<3;i++){let a=group(g);a.rotation.z=i*2*pi/3;ring(a,i===1?sea:0x9464f3,0,0,0,.65-i*.12,.09,pi*1.35);}ball(g,navy,0,0,.19,.19);break;
+          case 'shatter': snow(group(g,0,0,-.09));for(let i=0;i<3;i++) {let q=group(g,(i-1)*.43,.08+(i%2)*.24,.19);shape(q,0x99edff,[[-.15,-.22],[.05,.38],[.18,-.08]],.045);}break;
+          case 'precision': for(let [r,col] of [[.81,red],[.56,milk],[.29,red]])disc(g,col,0,0,.1+(1-r)*.10,r,.04);projectile(0,0,.32,-.88,gold,1);break;
+          case 'reserve': drum(g,green,-.26,-.09,0,.44,.44,.91,30);ring(g,milk,-.26,.36,0,.43,.045).rotation.x=pi/2;for(let i=-1;i<=1;i++)ball(g,0x93d940,-.26+i*.21,.51,0,.17,.30,.16);shape(group(g,.46,-.04,.24),gold,[[-.13,.33],[.13,.33],[.13,.13],[.33,.13],[.33,-.13],[.13,-.13],[.13,-.33],[-.13,-.33],[-.13,-.13],[-.33,-.13],[-.33,.13],[-.13,.13]],.045);break;
+        }
+      }
       else if (name === 'heart' || name === 'clover') {
         let n = name === 'heart' ? 1 : 4;
         for (let i = 0; i < n; i++) {

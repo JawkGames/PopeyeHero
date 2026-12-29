@@ -4,10 +4,14 @@
 
 Türkçe, dikey, tek oyunculu 3B aksiyon oyunu. Popeye ile 6 denizde 30 adayı keşfet. Her adada 5 bölüm var. Üç süreli dalgayı atlatıp kaptanı yenerek bir sonraki bölümü aç.
 
+## v1.1.0 — Açık Deniz Arenası
+
+Savaş alanı önceki alanın tam 6 katıdır (yarıçap √6 kat). Kamera oyun boyunca sabit ölçekte oyuncuyu takip eder. Kalabalık dalgalar, uzaktaki doğma noktaları, iki kollu silah tutuşu, seri/yan yana/yelpaze atışları ve dört farklı element ile birleşik silah dizilimleri eklendi.
+
 ## Oynanış
 
 - Hareket etmek için ekranda sürükle. En yakın düşmana otomatik ateş edilir. Kırmızı çizgiler ve halkalar yaklaşan saldırının alanını gösterir.
-- Yeşil kristallerle seviye atla ve 26 güç arasından sunulan üç karttan birini seç. Kartlar bölüm sonunda sıfırlanır.
+- Yeşil kristallerle seviye atla ve 48 güç arasından sunulan üç karttan birini seç. Kartlar bölüm sonunda sıfırlanır.
 - Sağ alttaki ıspanak dolunca dokun. Çevrendekileri iterek kısa süreli hasar bağışıklığı ve atış desteği kazanırsın.
 - Zaferde kalan cana göre 1–3 yıldız alırsın. %40 ve %75 can eşiklerini geçerek ek yıldızları al. Bölüm başına en yüksek derece saklanır.
 - Tersanede altınla 8 özelliği 20’şer kez geliştir, 6 silahtan birini kuşan. Yıldızlar 8 üniforma rengini açar. Görev ödüllerini sandıktan topla.

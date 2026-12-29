@@ -70,7 +70,7 @@ browser(
     await p.waitForTimeout(180);
     assert.equal(time, await p.evaluate(() => test.run.time));
     await tap('close');
-    for (let i = 0; i < 22; i++) {
+    for (let i = 0; i < 64; i++) {
       const result = await p.evaluate(() => {
         const r = test.run;
         for (let k = 0; k < 5000 && !r.offers && !r.result; k++) {

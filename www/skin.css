@@ -1131,3 +1131,15 @@ h2 {
     transform: translateY(-1rem);
   }
 }
+
+/* Keep a crowded build legible without blocking touch movement. */
+#combo {max-height:4.2rem; overflow:hidden; align-items:center; pointer-events:none}
+#combo span {position:relative;display:inline-flex}
+#combo span b {position:absolute;right:-.12rem;bottom:-.08rem;color:#fff3cb;background:#16496b;border-radius:.42rem;padding:0 .18rem;font-size:.62rem;line-height:1.05}
+#combo small {font-size:.86rem;color:#fff3cb;background:#153c64;border-radius:.65rem;padding:.2rem .35rem}
+.build-list {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.35rem;width:100%;max-height:23vh;overflow:auto;padding:.25rem}
+.build-list span {display:flex;flex-direction:column;align-items:center;position:relative;background:#d0eaf6;border-radius:.6rem;padding:.18rem}
+.build-list img {width:2.05rem;height:2.05rem}
+.build-list b {position:absolute;top:.2rem;right:.32rem;color:#135d8a;font-size:.73rem}
+.build-list small {font-size:.64rem;line-height:1.1;color:#163a59}
+.build-label {position:absolute;left:3%;bottom:calc(var(--foot) + .18rem);font-size:.67rem;color:#e8f7ff;opacity:.8;pointer-events:none}

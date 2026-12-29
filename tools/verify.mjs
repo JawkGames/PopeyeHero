@@ -22,7 +22,7 @@ const enemyCount = creatures.map((e, i) => inspect(makeEnemy(i)));
 assert.equal(creatures.length, 60);
 assert.equal(creatures.filter((c) => c.boss).length, 10);
 assert.equal(weapons.length, 6);
-assert.equal(upgrades.length, 26);
+assert.equal(upgrades.length, 48);
 assert.equal(outfits.length, 8);
 assert.equal(islands.length, 30);
 for (let { icon } of [...weapons, ...upgrades]) assert(fs.existsSync('www/art/' + icon + '.webp'));

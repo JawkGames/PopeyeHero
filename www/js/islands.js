@@ -1,5 +1,6 @@
 // Handmade miniature scenery. Each level bakes into indexed meshes with soft vertex shading.
 import * as T from '../lib/three.module.js';
+import { ARENA_SCALE } from './arena.js';
 
 const chapters = [
   [0x20b7cc, 0xb7ecff, 0xffdc93, 0xe39c59, 0x29b980, 0xe8ffce],
@@ -162,12 +163,12 @@ class Batch {
   }
 }
 
-function terrain(floor, rock, index, route) {
+function terrain(floor, rock, index, route, extent = 1) {
   const p = [0, 0, 0],
     c = [],
     ix = [],
-    count = 134,
-    rings = 41,
+    count = extent > 1 ? 208 : 134,
+    rings = extent > 1 ? 76 : 41,
     tone = new T.Color(floor);
   // Keep marks broad and quiet behind the actors. Six motifs each have five
   // local frequencies and rotations, from sand ripples to astral spirals.
@@ -246,10 +247,10 @@ function terrain(floor, rock, index, route) {
       const x = cos(t) * rad,
         z = sin(t) * rad,
         lum =
-          speckle(x, z, r, t) *
+          speckle(x * extent, z * extent, r * extent, t) *
           (1 - 0.14 * Math.max(0, r - 9.3)) *
           (1 - 0.14 * Math.max(0, Math.min(1, r - 8.55 + 0.26 * cos(t * 12))));
-      p.push(x, y, z);
+      p.push(x * extent, y, z * extent);
       c.push(tone.r * lum, tone.g * lum, tone.b * lum);
       const k = 1 + (ring - 1) * count + j,
         l = j === count - 1 ? k + 1 - count : k + 1;
@@ -266,12 +267,13 @@ function terrain(floor, rock, index, route) {
 }
 
 // A single water surface, including the shoreline. No render targets or noise textures.
-function ocean(sea, light) {
+function ocean(sea, light, extent = 1) {
   const m = new T.ShaderMaterial({
     fog: true,
     uniforms: {
       ...T.UniformsUtils.clone(T.UniformsLib.fog),
       t: { value: 0 },
+      extent: { value: extent },
       base: { value: new T.Color(sea) },
       foam: { value: new T.Color(light) },
     },
@@ -283,11 +285,11 @@ function ocean(sea, light) {
         gl_Position=projectionMatrix*mvPosition;
         #include <fog_vertex>
       }`,
-    fragmentShader: `uniform float t;uniform vec3 base,foam;varying vec2 uvw;
+    fragmentShader: `uniform float t,extent;uniform vec3 base,foam;varying vec2 uvw;
       #include <fog_pars_fragment>
       void main(){
         vec2 p=uvw;
-        float r=length(p),a=atan(p.x,p.y);
+        float r=length(p)/extent,a=atan(p.x,p.y);
         float v=sin(2.4*p.y+t*.65+.72*cos(p.x*1.1+t*.43))+.52*sin(p.y*5.5-p.x*1.7-t*.32);
         float w=r+.1*v+.17*sin(9.*a-.8*t)+.065*sin(19.*a+1.3*t);
         vec3 col=base*(.84+.046*v+.058*cos(p.x*.9+p.y*.2-t*.35));
@@ -311,8 +313,8 @@ function ocean(sea, light) {
 // Bake a soft, low-frequency shadow and contact tint into vertex colors once.
 // The coarse height grids include tall props but not the movable parts. No GPU
 // depth pass, shadow texture, or per-frame lights are needed by the scenery.
-function bakeShadows(root, material) {
-  const N = 192,
+function bakeShadows(root, material, extent = 1) {
+  const N = extent > 1 ? 448 : 192,
     f = 5.75;
   const depth = new Float32Array(N * N),
     top = new Float32Array(N * N);
@@ -349,7 +351,7 @@ function bakeShadows(root, material) {
       const h = p[i + 1],
         x = p[i] * f + N / 2,
         z = p[i + 2] * f + N / 2;
-      if (x < 6 || x > N - 7 || z < 6 || z > N - 7 || (x - 96) ** 2 + (z - 96) ** 2 < 1040) continue;
+      if (x < 6 || x > N - 7 || z < 6 || z > N - 7 || (x - N/2) ** 2 + (z - N/2) ** 2 < 1040) continue;
       const dx = n[i] * 1.95,
         dz = n[i + 2] * 1.95;
       const sx = x + dx + h * 2.72,
@@ -372,7 +374,8 @@ function bakeShadows(root, material) {
   }
 }
 
-export function makeIsland(index, route = 0) {
+export function makeIsland(index, route = 0, battle = false) {
+  const extent = battle ? ARENA_SCALE : 1;
   const { name, floor, rock, sea, light } = islands[index];
   const region = Math.floor(index / 5),
     type = index % 5;
@@ -381,8 +384,8 @@ export function makeIsland(index, route = 0) {
   const root = new T.Group();
   root.name = name;
   const mat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.91 });
-  const water = ocean(sea, light);
-  root.add(water, new T.Mesh(terrain(floor, rock, index, route), mat));
+  const water = ocean(sea, light, extent);
+  root.add(water, new T.Mesh(terrain(floor, rock, index, route, extent), mat));
   let batch = new Batch(),
     base = unit;
   const rot = new T.Quaternion(),
@@ -390,6 +393,7 @@ export function makeIsland(index, route = 0) {
     v = new T.Vector3(),
     s = new T.Vector3();
   function transform(x, y, z, w, h, d, rz = 0, rx = 0, ry = 0) {
+    if (base === unit) { x *= extent; z *= extent; }
     return pos
       .compose(v.set(x, y, z), rot.setFromEuler(euler.set(rx, ry, rz, 'YXZ')), s.set(w, h, d))
       .premultiply(base);
@@ -502,7 +506,7 @@ export function makeIsland(index, route = 0) {
   around(48, (x, z, j, q) => {
     add(disk, bright, 2.18 * x, 0.004, 2.18 * z, 0.035, 1, j % 4 ? 0.035 : 0.1, 0, 0, q);
   });
-  for (let j = 0; j < 125; j++) {
+  for (let j = 0; j < (battle ? 465 : 125); j++) {
     const a = rand() * tau,
       d = 2.39 + sqrt(rand()) * 7.43,
       x = cos(a) * d,
@@ -511,7 +515,7 @@ export function makeIsland(index, route = 0) {
     add(disk, j % 3 ? bright : ink, x, 0.003, z, r, 1, r * 0.62, 0, 0, rand() * PI);
     if (j % 2) add(disk, ink, x + 0.19, 0.004, z - 0.09, 0.05, 1, 0.038);
   }
-  for (let j = 0; j < 35; j++) {
+  for (let j = 0; j < (battle ? 130 : 35); j++) {
     const q = j * 2.4,
       r = 2.88 + ((j * 1.912) % 6.4),
       x = sin(q) * r,
@@ -546,16 +550,36 @@ export function makeIsland(index, route = 0) {
     0,
     0.004,
     0,
-    10,
-    10,
+    10 * extent,
+    10 * extent,
     0.15,
     0,
     PI / 2,
   );
-  around(88, (x, z, j, t) => {
+  around(battle ? 214 : 88, (x, z, j, t) => {
     add(disk, light, x * 10, 0.008, z * 10, 0.205, 1, 0.056, 0, 0, t);
     if (j % 4 === 0) add(lo, light, x * 10.14, 0.04, z * 10.14, 0.082, 0.08, 0.082);
   });
+  // A broad traversable center is essential for dodging. Put tiny themed details
+  // into the surface, rather than full-height props that would hide enemies.
+  if(battle){
+    const tones=[0xc79557,0x5b9d42,0xd88d48,0x8ecbe1,0x806078,0xbb8cd3];
+    for(let i=0;i<115;i++){
+      const a=i*2.39996+index*.12,r=(1.4+Math.sqrt(rand())*8.0),x=cos(a)*r,z=sin(a)*r;
+      const c=tint(floor,tones[region],0.40);
+      for(let j=0;j<3;j++){
+        const q=rand()*tau,dd=0.04+rand()*.14;
+        const size=0.06+rand()*.12;
+        add(disk,j===0?bright:c,x+cos(q)*dd,0.009,z+sin(q)*dd,size,1,size*.65,0,0,q);
+      }
+    }
+    // Broken concentric nautical trail inlays orient the player across the large field.
+    for(let i=0;i<5;i++){
+      const a=route*.32+i*tau/5;
+      for(let j=0;j<4;j++) add(disk,tint(floor,ink,.45),
+        sin(a)*(3.1+j*1.28),0.006,cos(a)*(3.1+j*1.28),.18,1,.035,0,0,a);
+    }
+  }
   const stamps = flush();
   const emboss = stamps.geometry.attributes.normal;
   for (let i = 0; i < emboss.count; i++) emboss.setXYZ(i, 0, 1, 0);
@@ -903,7 +927,7 @@ export function makeIsland(index, route = 0) {
       save = batch;
     const pivot = new T.Group();
     transform(x, y, z, 1, 1, 1).decompose(pivot.position, pivot.quaternion, pivot.scale);
-    base = unit;
+    base = new T.Matrix4();
     batch = new Batch();
     draw();
     const part = batch.mesh(mat);
@@ -1581,13 +1605,14 @@ export function makeIsland(index, route = 0) {
   const shore = [0xd9a15f, 0x75ba4b, 0xd78854, 0x96cbdf, 0x534565, 0xac82cf][region],
     grass = [0x42b972, 0x69b440, 0xe59641, 0xbdeafb, 0xaa5558, 0xeeacd9][region];
   // Bake in sectors to keep far-side props outside a moving camera's draw list.
-  for (let part = 0; part < 8; part++) {
+  const sectors = battle ? 20 : 8;
+  for (let part = 0; part < sectors; part++) {
     for (let j = 0; j < 8; j++) {
       const n = part * 8 + j;
-      const t = (tau * n) / 64,
+      const t = (tau * n) / (sectors * 8),
         x = sin(t),
         z = cos(t),
-        rear = Math.abs(n - 32);
+        rear = Math.abs(n - sectors * 4) / (sectors / 8);
       const d = 10.815 + rand() * 0.352,
         r = 0.803 + rand() * 0.41;
       const h = 0.817 + rand() * 0.233;
@@ -1690,7 +1715,7 @@ export function makeIsland(index, route = 0) {
       around(34, (x, z, j) => {
         const r = 10.53 + rand() * 2.661;
         const y = 0.936 + rand() * 2.94;
-        add(crystal, j % 3 ? light : white, x * r, y, z * r, 0.052, 0.102, 0.052);
+        add(crystal, j % 3 ? light : white, x * r * extent, y, z * r * extent, 0.052, 0.102, 0.052);
       });
     },
     (p, t) => {
@@ -1698,7 +1723,8 @@ export function makeIsland(index, route = 0) {
       p.position.y = 0.268 * sin(t * 1.383);
     },
   );
-  bakeShadows(root, mat);
+  bakeShadows(root, mat, extent);
+  root.userData.arenaScale = extent;
   root.userData.animate = (t) => {
     water.material.uniforms.t.value = t;
     for (const step of moving) step(t);
