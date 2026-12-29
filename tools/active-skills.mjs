@@ -24,7 +24,7 @@ assert.deepEqual(skillGroup(save.activeSlots,'roll'),['roll','dash']);assert.dee
 moveSkillSlot(save.activeSlots,'roll',.15,.12);assert.deepEqual(skillGroup(save.activeSlots,'roll'),['roll']);
 assert.equal(save.activeSlots.find(s=>s.id==='dash').link,null);
 for(let i=0;i<30;i++)resizeSkillSlot(save.activeSlots,'roll',.10);assert.equal(save.activeSlots.find(s=>s.id==='roll').size,2);
-moveSkillSlot(save.activeSlots,'roll',0,0,false);let roll=save.activeSlots.find(s=>s.id==='roll');assert(roll.x>=.30&&roll.y>=.30);
+moveSkillSlot(save.activeSlots,'roll',0,0,false);let roll=save.activeSlots.find(s=>s.id==='roll');assert(roll.x>=.30/1.75&&roll.y>=.30/1.75);
 for(let i=0;i<30;i++)resizeSkillSlot(save.activeSlots,'roll',-.10);assert.equal(roll.size,.5);
 assert.equal(moveSkillSlot(save.activeSlots,'roll',first.x,first.y).link,'dash');resizeSkillSlot(save.activeSlots,'roll',.10);assert.equal(roll.link,'dash');assert.equal(hydrateActive(JSON.parse(JSON.stringify(save))).activeSlots.find(x=>x.id==='roll').size,.6);
 unequipSkill(save,'shield');assert.equal(save.activeSlots.length,4);

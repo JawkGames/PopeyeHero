@@ -2,7 +2,7 @@ import { outfits } from './hero.js';
 import { classes, classById, hydrateClasses, unlockClass, finishReward } from './classes.js';
 import { createPreviewUnlock } from './preview-unlock.js';
 import { ACTIVE_SKILLS, skillDef, hydrateActive, skillLevel, skillGold, skillAdCount,
-  skillValues, buySkillRank, rewardSkillRank, equipSkill, unequipSkill, moveSkillSlot, resizeSkillSlot, unpair, activeSetup, slotCapacity, SLOT_MILESTONES, SLOT_SPOTS, applySlotReward } from './active-skills.js';
+  skillValues, buySkillRank, rewardSkillRank, equipSkill, unequipSkill, moveSkillSlot, resizeSkillSlot, migrateSkillLayout, unpair, activeSetup, slotCapacity, SLOT_MILESTONES, SLOT_SPOTS, applySlotReward } from './active-skills.js';
 import { World } from './world.js';
 import { SLOTS, RARITIES, SETS, hydrateEquipment, gearBonuses, itemStats, itemIcon, itemName, setDef, equipItem, unequipItem, compareItem, findDuplicate, forgeCost, forgeItem, salvageValue, salvageItem, openChest, rerollChest, resolveChest, refreshDaily, dayKey, awardMilestone, dailyAdReward, CHEST_PRICE, CHEST_PITY, DAILY_ADS } from './equipment.js';
 import { GRAPHICS, graphicsLevel } from './graphics.js';
@@ -58,7 +58,7 @@ const save = {
 };
 save.graphicsTier=graphicsLevel(save.graphicsTier);
 hydrateClasses(save);
-hydrateActive(save);hydrateEquipment(save);
+migrateSkillLayout(save);hydrateActive(save);hydrateEquipment(save);
 const previewUnlock=createPreviewUnlock({hostname:location.hostname,native:!!window.Capacitor?.isNativePlatform?.(),storage:sessionStorage});
 const hasClass=id=>previewUnlock.active||save.classOwned.includes(id);
 const hasWeapon=i=>previewUnlock.active||save.owned.includes(i);
@@ -211,7 +211,7 @@ function goHome() {
       btn('shop', img('harbor-market') + 'Tersane') +
       btn('book', img('book') + 'Günlük') +
       btn('tasks', img('chest') + 'Görevler', goals().some((g) => g.ready) ? 'notice' : '') +
-      '</nav><small class="build-label">v1.8.0</small>',
+      '</nav><small class="build-label">v1.8.1</small>',
     'home',
   );
 }
@@ -336,7 +336,7 @@ function slotMarkup(slots,editor=false){
 const capacity=()=>slotCapacity(save,previewUnlock.active);
 function slotGhosts(){
  const labels=['Başlangıç',...SLOT_MILESTONES.map(n=>String(n)), 'Reklam'];
- return SLOT_SPOTS.map(([x,y],i)=>{const open=previewUnlock.active||i===0||(i===6?save.slotAdProgress>=3:save.cleared>=SLOT_MILESTONES[i-1]);if(open)return '';const style='style="left:'+x*100+'%;top:'+Math.min(y,.85)*100+'%"';return i===6?btn('slotAd',img('chest')+'<small>'+save.slotAdProgress+'/3</small>','slotGhost adGhost',style+' aria-label="Üç ödüllü reklam ile ek tuş"'):'<div class="slotGhost" '+style+' title="'+labels[i]+'. bölümü tamamla">'+img('lock')+'<small>'+labels[i]+'</small></div>';}).join('');
+ return SLOT_SPOTS.map(([x,y],i)=>{const open=previewUnlock.active||i===0||(i===6?save.slotAdProgress>=3:save.cleared>=SLOT_MILESTONES[i-1]);if(open)return '';const style='style="left:'+x*100+'%;top:'+y*100+'%"';return i===6?btn('slotAd',img('chest')+'<small>'+save.slotAdProgress+'/3</small>','slotGhost adGhost',style+' aria-label="Üç ödüllü reklam ile ek tuş"'):'<div class="slotGhost" '+style+' title="'+labels[i]+'. bölümü tamamla">'+img('lock')+'<small>'+labels[i]+'</small></div>';}).join('');
 }
 function skillShopMarkup(){
   const def=skillDef(selectedSkill)||ACTIVE_SKILLS[0], lv=activeLevel(def.id),own=lv>0,equipped=save.activeSlots.some(s=>s.id===def.id),max=lv>=5,pending=save.pendingActiveSlots.some(s=>s.id===def.id);
@@ -350,11 +350,11 @@ function skillShopMarkup(){
   return '<div class="skillShop"><div class="skillList scroll"><div class="skillGrid">'+ACTIVE_SKILLS.map(k=>{
     const n=activeLevel(k.id),on=save.activeSlots.some(s=>s.id===k.id);
     return btn('skillSelect:'+k.id,img(k.icon)+'<small>'+k.name+'</small><b>'+n+'/5'+(on?' ✓':'')+'</b>','skillCard '+(k.id===def.id?'chosen ':'')+(n?'':'lockedSkill'));
-  }).join('')+'</div></div><div class="skillSide"><div class="layoutTitle">Oyun tuşları · '+save.activeSlots.length+'/'+capacity()+' · Azami 7</div>'+
+  }).join('')+'</div></div><div class="skillSide"><div class="skillTools"><div class="layoutTitle">Oyun tuşları · '+save.activeSlots.length+'/'+capacity()+' · Azami 7</div>'+
     btn('layout',img('wheel')+' Tuşları düzenle','action layoutOpen')+
     (save.slotAdProgress<3&&!previewUnlock.active?btn('slotAd',img('chest')+' Ek tuş · '+save.slotAdProgress+'/3','small yellow'):'')+
     (save.pendingActiveSlots.length?'<small class="layoutHint">'+save.pendingActiveSlots.length+' sahip olunan yetenek yerleriyle yedekte saklı.</small>':'')+
-    '<small class="layoutHint">Oyun ekranında gerçek boyut ve konum. Sürükle, birleştir veya büyüt.</small>'+selected+'</div></div>';
+    '<small class="layoutHint">Oyun ekranında gerçek boyut ve konum. Sürükle, birleştir veya büyüt.</small></div>'+selected+'</div></div>';
 }
 function layoutEditor(open=true){
   if(open){layoutScroll=$('.skillList')?.scrollTop||0;selectedLayout=save.activeSlots.some(s=>s.id===selectedLayout)?selectedLayout:save.activeSlots[0]?.id;playfield('play',isle,equippedWeapon());world.hero.position.set(0,.012,0);world.hero.scale.setScalar(.56);world.hero.rotation.y=0;}
@@ -362,11 +362,10 @@ function layoutEditor(open=true){
   const handles=selected?'<div class="slotHandles" style="left:'+selected.x*100+'%;top:'+selected.y*100+'%;--slot-size:'+(selected.size||1)+'">'+
     btn('sizeSkill:-1',img('ui-minus','uiGlyph'),'sizeHandle minus','aria-label="Seçili yeteneği küçült"')+
     btn('sizeSkill:1',img('ui-plus','uiGlyph'),'sizeHandle plus','aria-label="Seçili yeteneği büyüt"')+'</div>':'';
-  display('layout',header('Tuş yerleşimi','layoutDone')+
+  display('layout',header('Tuş yerleşimi','layoutDone',btn('layoutDone',img('ui-check','uiGlyph')+' Tamam','small yellow'))+
      '<div class="layoutInstruction"><h2>Tuşları istediğiniz gibi ayarlayın</h2><p>Bir tuşu seç ve + / − ile boyutunu ayarla. Basılı tutup sürükle. İki tuşu birbirine yaklaştırarak birlikte çalıştır.</p>'+
      (selected?'<b>'+skillDef(selected.id).name+' · '+Math.round((selected.size||1)*100)+'%</b>':'<b>Önce Tersanede bir yetenek tak.</b>')+'</div>'+
-     '<div id="skillEditor" class="skillLayout battleLayout fullEditor">'+slotGhosts()+slotMarkup(save.activeSlots,true)+handles+'</div>'+
-     '<div class="layoutExit">'+btn('layoutDone',img('ui-check','uiGlyph')+' Tamam','action go')+'</div>','layoutScreen');
+     '<div id="skillEditor" class="skillLayout battleLayout fullEditor">'+slotGhosts()+slotMarkup(save.activeSlots,true)+handles+'</div>','layoutScreen');
 }
 function endLayout(){playfield('home',isle);shop(1,layoutScroll);}
 let gearFilter=null,gearSelected=null,gearPage=0,gearCollection=false,gearScroll=0,salvagePending=null;
@@ -558,7 +557,7 @@ function renderSettings(){
       (!adsNative()&&location.hostname!=='appassets.androidplatform.net'&&location.protocol!=='file:'?btn('fullscreen',img('ui-fullscreen','uiGlyph')+' Tam ekran · O','option'):'')+
       btn('help', 'Nasıl oynanır?', 'option yellow') +
       btn('applySettings', img('ui-check','uiGlyph')+' Tamam', 'action go') +
-      btn('cancelSettings',img('ui-back','uiGlyph')+' Geri','option')+'<small>Jawk · Popeye Hero 1.8.0</small>',
+      btn('cancelSettings',img('ui-back','uiGlyph')+' Geri','option')+'<small>Jawk · Popeye Hero 1.8.1</small>',
   );
 }
 function help() {

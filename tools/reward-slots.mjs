@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {hydrateActive,slotCapacity,equipSkill,applySlotReward,activeSetup,ACTIVE_SKILLS,resizeSkillSlot,moveSkillSlot,skillGroup} from '../www/js/active-skills.js';
+import {hydrateActive,migrateSkillLayout,SKILL_REGION_SCALE,slotCapacity,equipSkill,applySlotReward,activeSetup,ACTIVE_SKILLS,resizeSkillSlot,moveSkillSlot,skillGroup} from '../www/js/active-skills.js';
 import {RewardGate,REWARD_GAP_MS} from '../www/js/reward-policy.js';
 const ids=ACTIVE_SKILLS.slice(0,7).map(x=>x.id),levels=Object.fromEntries(ids.map(x=>[x,3]));
 const base=hydrateActive({cleared:0,activeLevels:levels,activeSlots:ids.map((id,i)=>({id,x:.35+i*.04,y:.6,size:1.1}))});
@@ -16,3 +16,9 @@ let g=new RewardGate(store,()=>now);let token=g.begin();assert(token);assert.equ
 token=g.begin();assert(!g.finish(token,{shown:true,rewarded:false}));assert.equal(g.seconds(),90);assert.equal(g.begin(),null);assert(!g.finish(token,{shown:true,rewarded:true}));
 g=new RewardGate(store,()=>now);assert.equal(g.seconds(),90);now+=REWARD_GAP_MS-1;assert.equal(g.begin(),null);now++;token=g.begin();assert(g.finish(token,{shown:true,rewarded:true}));assert(!g.finish(token,{shown:true,rewarded:true}));now+=REWARD_GAP_MS;assert(g.begin());
 console.log('1–7 permanent slots, lossless old migration, selected replacement, 3 counted opt-in ads, saved progress, 90s cooldown and duplicate/cancel prevention passed.');
+
+// Upgrade preserves actual old screen centers when both anchored dimensions grow.
+const legacy={activeSlots:[{id:'dash',x:.15,y:.85,size:1,link:'roll'},{id:'roll',x:.29,y:.85,size:1,link:'dash'}],pendingActiveSlots:[{id:'shield',x:.66,y:.20,size:2}]};
+const old=JSON.parse(JSON.stringify(legacy));assert(migrateSkillLayout(legacy));assert(!migrateSkillLayout(legacy));
+for(const k of ['activeSlots','pendingActiveSlots'])for(let i=0;i<legacy[k].length;i++){const a=legacy[k][i],b=old[k][i];assert(Math.abs((1-a.x)*SKILL_REGION_SCALE-(1-b.x))<1e-8);assert(Math.abs((1-a.y)*SKILL_REGION_SCALE-(1-b.y))<1e-8);assert.equal(a.size,b.size);assert.equal(a.link,b.link);}
+console.log('3.0625× anchored expansion preserves previous absolute centers, sizes and linked/pending slots exactly once.');

@@ -40,16 +40,32 @@ export const skillDef=id=>ACTIVE_SKILLS.find(x=>x.id===id);
 export const skillGold=(id,level)=>Math.round((skillDef(id)?.price||0)*2**Math.max(0,level));
 export const skillAdCount=level=>2**Math.max(0,level);
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
-export const SLOT_SPOTS=[[.75,.79],[.28,.64],[.76,.48],[.28,.33],[.76,.18],[.28,.85],[.28,.15]];
+// The editor and battle HUD share an anchored area 1.75× in each dimension.
+// Transform the former normalized coordinates about the fixed bottom-right
+// corner; existing buttons retain their exact screen centers and footprint.
+export const SKILL_REGION_SCALE=1.75, SKILL_LAYOUT_VERSION=2;
+export function migrateSkillLayout(save){
+ if(save.skillLayoutVersion>=SKILL_LAYOUT_VERSION)return false;
+ for(const key of ['activeSlots','pendingActiveSlots']){
+  if(!Array.isArray(save[key]))continue;
+  save[key]=save[key].map(s=>s&&typeof s==='object'?{...s,
+   x:Number.isFinite(s.x)?1-(1-s.x)/SKILL_REGION_SCALE:s.x,
+   y:Number.isFinite(s.y)?1-(1-s.y)/SKILL_REGION_SCALE:s.y
+  }:s);
+ }
+ save.skillLayoutVersion=SKILL_LAYOUT_VERSION;return true;
+}
+export const SLOT_SPOTS=[[.85,.86],[.54,.69],[.85,.48],[.54,.31],[.85,.13],[.22,.85],[.22,.46]];
+const SLOT_EDGE=.15/SKILL_REGION_SCALE;
 const spots=SLOT_SPOTS;
 const scaleOf=s=>clamp(Number.isFinite(+s.size)?+s.size:1,.5,2);
 function positionSlot(s,x=s.x,y=s.y){
-  s.size=scaleOf(s);const margin=.15*s.size,vertical=.15*s.size;
+  s.size=scaleOf(s);const margin=SLOT_EDGE*s.size,vertical=margin;
   s.x=clamp(x,margin,1-margin);s.y=clamp(y,vertical,1-vertical);return s;
 }
 function placePair(a,b){
-  const offset=.14*(scaleOf(a)+scaleOf(b))/2;
-  const roomL=b.x-.15*scaleOf(a),roomR=1-.15*scaleOf(a)-b.x;
+  const offset=.14/SKILL_REGION_SCALE*(scaleOf(a)+scaleOf(b))/2;
+  const roomL=b.x-SLOT_EDGE*scaleOf(a),roomR=1-SLOT_EDGE*scaleOf(a)-b.x;
   const sign=a.x<b.x&&roomL>=offset?-1:a.x>b.x&&roomR>=offset?1:roomR>=roomL?1:-1;
   positionSlot(a,b.x+sign*offset,b.y);
 }
@@ -107,7 +123,7 @@ export function equipSkill(save,id,replace=null,test=false){
    pending.push({...old,link:null});
    save.activeSlots[idx]=take({id,x:old.x,y:old.y,size:1,link:null});return true;
  }
- const spot=spots.find(([x,y])=>!save.activeSlots.some(s=>Math.hypot(s.x-x,s.y-y)<.15))||spots[save.activeSlots.length%spots.length];
+ const spot=spots.find(([x,y])=>!save.activeSlots.some(s=>Math.hypot(s.x-x,s.y-y)<.15/SKILL_REGION_SCALE))||spots[save.activeSlots.length%spots.length];
  save.activeSlots.push(take({id,x:spot[0],y:spot[1],size:1,link:null}));return true;
 }
 export function unequipSkill(save,id){
@@ -120,7 +136,7 @@ export function moveSkillSlot(slots,id,x,y,snap=true){
  const a=slots.find(s=>s.id===id);if(!a)return {link:null};
  const was=unpair(slots,id);positionSlot(a,x,y);
  if(snap){const target=slots.filter(s=>s!==a).sort((b,c)=>Math.hypot(b.x-a.x,b.y-a.y)-Math.hypot(c.x-a.x,c.y-a.y))[0];
-   if(target&&Math.hypot(target.x-a.x,target.y-a.y)<.17*(scaleOf(a)+scaleOf(target))/2){
+   if(target&&Math.hypot(target.x-a.x,target.y-a.y)<.17/SKILL_REGION_SCALE*(scaleOf(a)+scaleOf(target))/2){
      unpair(slots,target.id);placePair(a,target);a.link=target.id;target.link=a.id;
    }
  }

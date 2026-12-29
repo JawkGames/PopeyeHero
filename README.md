@@ -4,6 +4,11 @@
 
 Türkçe, dikey, tek oyunculu 3B aksiyon oyunu. Popeye ile sonsuz deniz seferinde 30 biyomu keşfet. Her biyomda dört normal ada ve bir kaptan adası var. Dalgalardan sağ çıkıp bir sonraki bölümü aç.
 
+## v1.8.1 — Tersane ve tuş yerleşimi
+
+- Aktif yetenek marketi geniş ekranda iki düzgün panel, dar ekranda üst-alt düzen. Seçili yetenek, geliştirme ve yerleşim tuşları tam genişlikte.
+- Gerçek savaş yerleşimi ve editör alanı 3,06 kat büyütüldü. Eski kayıtlardaki ekran konumları ve tuş boyutları korunur.
+
 ## v1.8.0 — Tılsımlar, sandıklar ve kaptan koleksiyonu
 
 - Altı görünmez tılsım yuvası: baş, gövde, sağ/sol kol ve sağ/sol ayak. 8 farklı set × 6 parça = 48 eşya. 3 parçayla set etkisi, 6 parçayla 2,1 kat etki; iki ayrı 3+3 seti geçerlidir. Gerçek savaş istatistikleri, sınırlandırılmış hasar/iyileşme, karşılaştırma, kuşanma/çıkarma, koleksiyon ve beş rütbeli dövme. Önceki kalıcı eğitim yatırımları aynen saklanır.
