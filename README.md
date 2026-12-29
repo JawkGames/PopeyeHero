@@ -4,6 +4,15 @@
 
 Türkçe, dikey, tek oyunculu 3B aksiyon oyunu. Popeye ile 6 denizde 30 adayı keşfet. Her adada 5 bölüm var. Üç süreli dalgayı atlatıp kaptanı yenerek bir sonraki bölümü aç.
 
+## v1.2.0 — Kaptan Koleksiyonu
+
+- 9 karakter sınıfı (klasik + 8 özgün 3D kostüm), 10 silah, gerçek tutuş ve sınıfa özel kalıcı başlangıç güçleri. Klasik renkler ve mevcut silahlar korunur. Altın ücretleri 4.200, 7.200, 11.500, 18.000, 30.000, 45.000 ve 60.000; Derin Denizci için 5 tamamlanmış ödüllü reklam gerekir.
+- Ateş, buz, yıldırım ve zehir aynı mermide birikir. 15 farklı 3B element geometrisi (4 tekil, 6 ikili, 4 üçlü ve dörtlü füzyon) gerçek etkileriyle birlikte oluşturulur.
+- Her kart yuvası için temel nadirlik dağılımı %60 klasik, %28 ender, %10 nadir, %2 efsane. Şans yükseldikçe efsane oranı en fazla %4; boş kategori daha düşük kategoriye düşer. Çift silah ilk yükselmede verilmez.
+- Normal kristal 0,25 XP, elit kristal 0,75 XP; v1.1.1'deki üç kat XP eşiği korunur. 150 bölümün patron canı tam beş kat. Başlangıçtan itibaren uzaktan enerji püskürten ve yaylım ateşi yapan düşmanlar çıkabilir.
+- Gerçek reklam SDK/AdMob uygulama kimliği henüz bağlı değil. Tarayıcıda yalnız açıkça **?testads=1** ile test reklamı gösterilir. Üretim modunda ödül, güvenilir yerel köprüden tamamlanmış reklam sonucu olmadan verilmez. Premium ürün kimlikleri hazırlanmıştır; ödeme henüz açık değildir.
+- Test kapsamı: sınıf/mağaza/XP/nadirlik, 150 patron canı, sekme ve delme; 10 temsili bölüm adaptif simülasyonu ve tarayıcı mağaza akışı.
+
 ## v1.1.2 — Sekme ve delme
 
 Mermiler önce sekme haklarını kullanır, son isabetten sonra delme hakları devreye girer. Sekme hedefi uzak veya hareketli olabilir; diğer güçler yönlendirmeyi bozmaz. Bomba ve bumerang da sekebilir.
@@ -22,7 +31,7 @@ Savaş alanı önceki alanın tam 6 katıdır (yarıçap √6 kat). Kamera oyun 
 - Yeşil kristallerle seviye atla ve 48 güç arasından sunulan üç karttan birini seç. Kartlar bölüm sonunda sıfırlanır.
 - Sağ alttaki ıspanak dolunca dokun. Çevrendekileri iterek kısa süreli hasar bağışıklığı ve atış desteği kazanırsın.
 - Zaferde kalan cana göre 1–3 yıldız alırsın. %40 ve %75 can eşiklerini geçerek ek yıldızları al. Bölüm başına en yüksek derece saklanır.
-- Tersanede altınla 8 özelliği 20’şer kez geliştir, 6 silahtan birini kuşan. Yıldızlar 8 üniforma rengini açar. Görev ödüllerini sandıktan topla.
+- Tersanede altınla 8 özelliği 20’şer kez geliştir, 6 silahtan birini kuşan. Yıldızlar 8 klasik renk seçeneğini açar; yeni kostümler Kaptan Koleksiyonu'ndadır. Görev ödüllerini sandıktan topla.
 - Haritada adalar arasında kaydır, günlükte 60 canlıyı incele ve döndür. Bunların 10’u kaptan.
 - Klavyede WASD veya oklar, boşluk, P ve kartlar için 1–3 kullanılabilir.
 
@@ -34,7 +43,7 @@ Oyun dosyaları ve bağımlılıklar www içinde yerel olarak bulunur. Python 3 
 python3 -m http.server 8080 --directory www
 ```
 
-Tarayıcıda [oyunu aç](http://localhost:8080). WebGL ve ES modülleri gerekir. İlk etkileşim sesi açar. İlerleme aynı cihazın yerel depolama alanına yazılır. Bağlantı, reklam, hesap veya uygulama içi ödeme gerekmez.
+Tarayıcıda [oyunu aç](http://localhost:8080). WebGL ve ES modülleri gerekir. İlk etkileşim sesi açar. İlerleme aynı cihazın yerel depolama alanına yazılır. Çevrimdışı oynanabilir; gerçek reklam ve ödeme entegrasyonu henüz etkin değildir.
 
 ## Android
 

@@ -30,10 +30,12 @@ browser(async(p,u)=>{
     const mountPositions=w.hero.userData.grips.map(g=>g.getWorldPosition(new T.Vector3()).toArray());
     const zoom1=w.cam.right-w.cam.left;
     w.tick(.016,r);const zoom2=w.cam.right-w.cam.left;
-    return {arena:w.land.userData.arenaScale,gunPositions,mountPositions,zoom1,zoom2,visible:w.guns.map(hand=>hand[r.weapon].visible),actors:w.actors.size,render:w.r.info.render,shots:r.shots.length};
+    const fusion=w.play.children.filter(o=>o.name.startsWith('fusion-'));
+    const masks=fusion.map(o=>({name:o.name,vertices:o.geometry.attributes.position.count,colors:o.geometry.attributes.color.count,count:o.count}));
+    return {masks,arena:w.land.userData.arenaScale,gunPositions,mountPositions,zoom1,zoom2,visible:w.guns.map(hand=>hand[r.weapon].visible),actors:w.actors.size,render:w.r.info.render,shots:r.shots.length};
   });
   console.log(JSON.stringify(result,null,2));
-  assert.deepEqual(result.visible,[true,true]);assert(result.gunPositions[0][0]<0&&result.gunPositions[1][0]>0);
+  assert.equal(result.masks.length,15);assert(result.masks.every(v=>v.vertices>0&&v.colors===v.vertices));assert(result.masks.find(v=>v.name==='fusion-15').count>0);assert.deepEqual(result.visible,[true,true]);assert(result.gunPositions[0][0]<0&&result.gunPositions[1][0]>0);
   assert(result.gunPositions.every(g=>g[2]>0.6));
   assert.equal(result.zoom1,result.zoom2);assert(result.actors>35);assert(result.shots>=10);
   if(process.env.PREVIEWS)await p.screenshot({path:'/tmp/hero-chaos-'+process.argv[2]+'.png'});

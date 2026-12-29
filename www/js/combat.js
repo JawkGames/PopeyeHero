@@ -1,6 +1,8 @@
 // Ground-plane simulation. All times are in seconds, yaw 0 points along +Z.
 // No rendering or timers escape a Run, so pausing also suspends every attack.
 import { creatures } from './creatures.js';
+import { classById } from './classes.js';
+import { activeElements, elementMask } from './elements.js';
 import { ARENA_RADIUS, PLAYER_RADIUS, MAX_ENEMIES, MAX_SHOTS, MAX_DROPS, enemyLimit, muzzle } from './arena.js';
 
 const TAU = 2 * Math.PI,
@@ -30,6 +32,10 @@ export const weapons = [
   ['bomb', 'Misket Bombası', 'Hedefte patlar, çevreye de hasar verir.', 36, 0.68],
   ['bubble', 'Köpük Atar', 'Üç baloncukla geniş bir alanı tarar.', 15, 0.40],
   ['ice', 'Kutup Nefesi', 'Temas ettiği düşmanları dondurur ve yavaşlatır.', 26, 0.32],
+  ['scatter', 'Liman Saçması', 'Beş yakın menzil saçması yayılır.', 12, 0.58],
+  ['rapid', 'Güverte Tarayıcı', 'Düşük hasarlı hızlı seri atış.', 9, 0.12],
+  ['thunder', 'Fırtına Atar', 'Hedefler arasında elektrik sıçratır.', 22, 0.32],
+  ['inferno', 'Alev Topu', 'Alevli, ağır ve güçlü enerji atışı.', 30, 0.38],
 ].map(([icon, name, desc, damage, period]) => ({ icon, name, desc, damage, period }));
 
 // Rank caps also determine when an item leaves the draft pool.
@@ -87,6 +93,16 @@ export const upgrades = [
 
 // Preserve the advancement curve while requiring three times as much XP.
 const XP_COST_MULTIPLIER = 3;
+export const GEM_XP_MULTIPLIER = 0.25;
+const legendary = new Set(['dual','evolve','surge','blast','cross']);
+const rare = new Set(['gem','burstfire','stormshot','firebrand','frostbite','venom','nova','siphon','leech','rear','guard','fury','double','ember']);
+const uncommon = new Set(['ricochet','pierce','fan','focus','crit','heavy','range','seek','splash','precision','breaker','shatter','anchor','wave','mine','fish','watch','flame','regain','reserve']);
+for(const u of upgrades)u.rarity=legendary.has(u.id)?3:rare.has(u.id)?2:uncommon.has(u.id)?1:0;
+// Per card slot; never promote a common roll to a legendary just because a tier is empty.
+export function rollTier(random,luck=0) {
+  const bonus=Math.min(.02,Math.max(0,luck)*.001);
+  return random < .02+bonus ? 3 : random < .12+bonus ? 2 : random < .40+bonus ? 1 : 0;
+}
 
 const roles = {
   chase: [1, 1, 1],
@@ -109,16 +125,17 @@ export function bossForStage(stage) {
 }
 
 export class Run {
-  constructor(stage, stats = {}, weapon = 0, emit = () => {}) {
+  constructor(stage, stats = {}, weapon = 0, emit = () => {}, classId = 'sailor') {
     this.stage = clamp(Math.floor(stage), 1, 150);
     this.region = Math.floor((this.stage - 1) / 25);
     this.local = (this.stage - 1) % 5;
     this.emit = emit;
-    this.weapon = weapons[weapon] ? weapon : 0;
+    this.character = classById(classId);
+    this.weapon = this.character.weapon ?? (weapons[weapon] && weapon < 6 ? weapon : 0);
     this.stats = {};
     for (const key of ['damage', 'hp', 'speed', 'rate', 'magnet', 'armor', 'crit', 'luck'])
       this.stats[key] = clamp(Number(stats[key]) || 0, 0, 20);
-    const hp = 100 + this.stats.hp * 8;
+    const hp = Math.round((100 + this.stats.hp * 8) * (this.character.hp || 1));
     this.player = {
       x: 0,
       z: 0,
@@ -150,6 +167,7 @@ export class Run {
     this.skillReady = 0.5;
     this.boss = null;
     this.ranks = Object.fromEntries(upgrades.map((u) => [u.id, 0]));
+    Object.assign(this.ranks, this.character.starter || {});
     this.time = 0;
     this.attack = 0;
     this.spawn = 0.3;
@@ -164,6 +182,8 @@ export class Run {
     const pool = pools[this.region],
       n = pool.length;
     this.roster = Array.from({ length: 6 }, (_, i) => pool[(this.stage - 1 + i * 5) % n]);
+    this.rangedRoster=pool.filter(i=>creatures[i].role==='shoot');
+    this.rangedCursor=0;this.spawnGroupCount=0;
     if (this.stage === 1)
       this.roster.sort((a, b) => Number(creatures[b].role === 'chase') - Number(creatures[a].role === 'chase'));
     this.bossIndex = bossForStage(this.stage);
@@ -205,6 +225,7 @@ export class Run {
       if (u.id === 'shell' && this.stats.armor * 0.025 + this.ranks.shell * 0.15 >= 0.65) return false;
       if (u.id === 'freeze' && this.weapon === 5) return false;
       if (u.id === 'evolve' && this.level < 5) return false;
+      if (u.id === 'dual' && this.level < 3) return false;
       // Returning blades already pierce; bombs detonate rather than pierce.
       if (u.id === 'pierce' && (this.weapon === 2 || this.weapon === 3)) return false;
       return true;
@@ -215,19 +236,17 @@ export class Run {
     }
     this.offers = [];
     for (let i = 0; i < 3 && pool.length; i++) {
-      const luck = st.luck * 0.02 + this.ranks.luck * 0.1;
-      const roll = rnd() / (1 + luck);
-      let rarity = roll < 0.09 ? 2 : roll < 0.4 ? 1 : 0;
-      if (this.level % 4 === 0 && i === 0) rarity = 2;
-      const group = pool.filter((u) => u.rarity === rarity);
-      let card = pick(group.length ? group : pool);
-      if (i === 0 && this.level === 2) card = pool.find(u => u.id === 'dual') || card;
-      else if (i === 0 && this.level % 2 === 1) card = pick(pool.filter(u => ['double','burstfire','fan','firebrand','frostbite','stormshot','venom','heavy','splash','cross','rear','evolve','seek','range'].includes(u.id)).concat(card));
-      if (i === 2 && p.hp < p.maxHp * 0.32)
-        card = pool.find((u) => u.id === 'life') || pool.find((u) => u.id === 'regain') || card;
+      let rarity = rollTier(rnd(), st.luck + this.ranks.luck * 3);
+      let group = pool.filter(u => u.rarity === rarity);
+      while(!group.length && rarity>0){rarity--;group=pool.filter(u=>u.rarity===rarity);}
+      if(!group.length) continue;
+      let card = pick(group);
+      if (i === 2 && p.hp < p.maxHp * 0.32 && rarity===0)
+        card = group.find(u=>u.id==='life') || card;
       pool.splice(pool.indexOf(card), 1);
       this.offers.push({ ...card, rank: this.ranks[card.id] + 1 });
     }
+    if(!this.offers.length){this.offers=null;this.heal(20);return;}
     this.emit('level', p.x, p.z, this.level);
   }
   choose(i) {
@@ -250,7 +269,7 @@ export class Run {
     const role = baby ? 'chase' : creatures[index].role;
     const [hp, move, size] = roles[role] || roles.chase;
     const elite = !baby && !boss && this.local === 3 && rnd() < 0.19;
-    const maxHp = Math.round(
+    const maxHp = (boss ? 5 : 1) * Math.round(
       (boss ? 660 + this.local * 50 : (15 + this.wave * 3) * hp * (elite ? 1.8 : baby ? 0.38 : 1)) * this.difficulty,
     );
     const o = {
@@ -291,12 +310,18 @@ export class Run {
   }
   spawnGroup(boss = false) {
     const p = this.player;
+    if(!boss)this.spawnGroupCount++;
     const cap = boss ? MAX_ENEMIES : enemyLimit(this.wave, this.region, !!this.boss);
     const amount = boss ? 1 : Math.min(cap - this.enemies.length, 3 + (this.wave - 1) + Number(this.local === 1) + Number(this.burst > 0));
     const n = Math.min(this.roster.length, 1 + this.wave + Math.min(2, this.local) + Number(this.stage > 5));
     const a = rnd() * TAU;
     for (let i = 0; i < amount; i++) {
-      const index = boss ? this.bossIndex : this.time < 3 && this.stage === 1 ? this.roster[0] : pick(this.roster.slice(0, n));
+      const ranged=this.rangedRoster;
+      const liveRanged=this.enemies.filter(e=>e.hp>0&&e.role==='shoot').length;
+      const rangedLimit=Math.max(2,Math.ceil(cap*.28));
+      const wantRanged=!boss && ranged.length && liveRanged<rangedLimit && (i===1 || (amount===1 && this.spawnGroupCount%3===0));
+      const choices=this.roster.slice(0,n).filter(i=>creatures[i].role!=='shoot');
+      const index=boss?this.bossIndex:wantRanged?ranged[this.rangedCursor++%ranged.length]:pick(choices.length?choices:this.roster);
       let pos, score = -Infinity;
       // Search a broad ring around the player. At the shoreline, select a point
       // on land rather than teleporting the enemy nearby or into the ocean.
@@ -365,6 +390,7 @@ export class Run {
   }
   shot(src, kind, yaw, speed, damage, size, extra = {}) {
     if (this.shots.length >= MAX_SHOTS) return;
+    const elements=extra.enemy||extra.orbit?[]:Array.from(new Set([...activeElements(this.ranks),...(extra.element?[extra.element]:[])]));
     this.shots.push({
       kind,
       x: src.x,
@@ -382,6 +408,7 @@ export class Run {
       bounce: extra.enemy || extra.orbit ? 0 : this.ranks.ricochet,
       hits: new Set(),
       ...extra,
+      elements,elementMask:elementMask(elements),element:elements[0]||'',
     });
   }
   addAnchor() {
@@ -394,16 +421,13 @@ export class Run {
     p.firing = p.firingRight = 0.16;
     if (r.dual) p.firingLeft = 0.16;
     this.emit('shoot', p.x, p.z, this.weapon);
-    const elements = ['firebrand', 'frostbite', 'stormshot', 'venom'].filter(k => r[k]);
     const hands = r.dual ? [-1, 1] : [1];
-    const speed = (this.weapon === 1 ? 16 : this.weapon === 3 ? 11 : 12) * (1 + 0.2 * r.focus + 0.25 * r.range + 0.13 * r.evolve);
+    const speed = (this.weapon === 1 ? 16 : this.weapon === 3 ? 11 : this.weapon === 7 ? 19 : this.weapon === 6 ? 14 : 12) * (1 + 0.2 * r.focus + 0.25 * r.range + 0.13 * r.evolve);
     const emit = (hand, yaw, lane, strength) => {
       const src = muzzle(p, hand, lane);
-      const element = elements.length ? elements[this.elementCycle++ % elements.length] : '';
       this.shot(src, w.icon, yaw, speed, w.damage * dmg * strength * power * (1 + 0.2 * r.heavy + 0.38 * r.evolve),
         (this.weapon === 3 ? 0.26 : 0.19) * (1 + 0.2 * r.heavy + 0.12 * r.evolve), {
-          life: 2.25 * (1 + 0.25 * r.range),
-          element,
+          life: (this.weapon===6?.52:2.25) * (1 + 0.25 * r.range),
           pierce: this.weapon === 2 || this.weapon === 3 ? 0 : (this.weapon === 1 ? 3 : 0) + r.pierce,
           bounce: r.ricochet,
           homing: Boolean(r.seek) && this.weapon !== 2,
@@ -416,7 +440,7 @@ export class Run {
       const n = 1 + r.double;
       // Parallel projectiles differ in position, not heading.
       for (let i = 0; i < n; i++) emit(hand, a, (i - (n - 1) / 2) * 0.22, factor * (i === 0 ? 1 : 0.67));
-      const fan = r.fan + Number(this.weapon === 4);
+      const fan = r.fan + (this.weapon===6?2:Number(this.weapon===4));
       for (let i = 1; i <= fan; i++) for (const side of [-1, 1]) emit(hand, a + side * i * 0.23, 0, factor * 0.63);
     }
     if (r.rear) emit(1, a + Math.PI, 0, 0.66);
@@ -425,7 +449,12 @@ export class Run {
       for (let i = 0; i < 12; i++) this.shot(p, 'fire', a + i * TAU / 12, 11, 16 * dmg, 0.16, { element: 'firebrand', life: 2 });
   }
   attackPlayer() {
-    const p = this.player, target = this.nearest(p), r = this.ranks;
+    const p=this.player,r=this.ranks;
+    const nearest=this.nearest(p);
+    // The captain is a real combat objective, not an invulnerable bystander
+    // behind endless small enemies. Close threats still take priority.
+    const bossRange=this.weapon===6?6.5:11;
+    const target=this.boss?.hp>0&&distance(p,this.boss)<bossRange&&(!nearest||nearest===this.boss||distance(p,nearest)>2.65)?this.boss:nearest;
     if (!target) { this.pendingVolleys.length = 0; return; }
     const w = weapons[this.weapon], a = bearing(p, target), dmg = this.damage() / 16;
     if (!p.firing) p.yaw = a;
@@ -437,7 +466,7 @@ export class Run {
       this.fireVolley(target);
       for (let i = 1; i <= r.burstfire; i++) this.pendingVolleys.push(this.time + i * 0.105);
       this.pendingVolleys.sort((a,b) => a-b);
-      this.attack = Math.max(0.12, w.period / (1 + this.stats.rate * 0.04) / (1 + r.haste * 0.22 + r.evolve * 0.16) / (p.power > 0 ? 1.55 : 1));
+      this.attack = Math.max(this.weapon===7?.065:.12, w.period / (1 + this.stats.rate * 0.04) / (1 + r.haste * 0.22 + r.evolve * 0.16) / (p.power > 0 ? 1.55 : 1));
     }
     if (r.nova && !this.clock.nova) {
       this.clock.nova = 6.4 - r.nova * 0.75;
@@ -522,7 +551,19 @@ export class Run {
     }
     if (r.flame) { e.fire = 3; e.burnPower = Math.max(e.burnPower, this.damage() * 0.21 * r.flame); }
   }
-  applyShotEffects(e, s) {
+  applyShotEffects(e,s) {
+    const all=s.elements?.length?s.elements:(s.element?[s.element]:[]);
+    for(const element of all)this.applyElement(e,{...s,element});
+    const r=this.ranks;
+    if (r.splash && !s.orbit && s.kind !== 'bomb') {
+      const radius = 0.85 + r.splash * 0.28;
+      this.emit('splash', e.x, e.z, radius);
+      for (const f of this.enemies) if (f !== e && f.hp > 0 && distance(e, f) < radius + f.r)
+        this.strike(f, s.damage * (0.24 + r.splash * 0.11), 'blast');
+    }
+    if (r.leech && ++this.hitCount % 12 === 0) this.heal(2 * r.leech);
+  }
+  applyElement(e, s) {
     const r = this.ranks;
     if (s.element === 'firebrand') {
       e.fire = 2.6 + r.firebrand * 0.4;
@@ -547,13 +588,6 @@ export class Run {
       }
       this.emit('electric', e.x, e.z, e.r);
     }
-    if (r.splash && !s.orbit && s.kind !== 'bomb') {
-      const radius = 0.85 + r.splash * 0.28;
-      this.emit('splash', e.x, e.z, radius);
-      for (const f of this.enemies) if (f !== e && f.hp > 0 && distance(e, f) < radius + f.r)
-        this.strike(f, s.damage * (0.24 + r.splash * 0.11), 'blast');
-    }
-    if (r.leech && ++this.hitCount % 12 === 0) this.heal(2 * r.leech);
   }
   explode(x, z, r, damage, push = false, kind = 'bomb', shot = null) {
     this.emit('boom', x, z, r);
@@ -740,12 +774,12 @@ export class Run {
     e.windTotal = duration;
     e.move = pattern;
     e.aim = e.yaw = bearing(e, this.player);
-    e.length = pattern === 'rush' ? Math.min(e.boss ? 7 : 5.6, distance(this.player, e) + 1.2) : 6;
+    e.length = pattern === 'rush' ? Math.min(e.boss ? 7 : 5.6, distance(this.player, e) + 1.2) : e.role==='shoot'?9.2:6;
   }
   release(e) {
     const p = this.player,
       boss = e.boss;
-    e.cd = boss ? 1.8 - this.region * 0.11 : 3.25 + rnd() * 0.8;
+    e.cd = boss ? 1.8 - this.region * 0.11 : e.role==='shoot'?2.7+rnd()*.85:3.25 + rnd() * 0.8;
     const profile = Math.floor(e.index / 6);
     const volley = (count, step, offset = 0, velocity = 3.7) => {
       for (let i = 0; i < count; i++) {
@@ -786,6 +820,19 @@ export class Run {
         volley(3 + 2 * (profile % 3), 0.235, 0, 4.4);
         if (profile >= 3) volley(2, 0.36, 0, 3.1);
         break;
+      case 'shot': {
+        // Energy emerges from the actual front/mouth rather than the enemy centre.
+        const spit=creatures[e.index].ranged==='spit';
+        const count=spit?1:(this.stage<10?2:3);
+        const size=spit?.24:.16, reach=e.r*(spit?1.08:.9), y=e.scale*(spit?.60:.83);
+        const src={x:e.x+sin(e.aim)*reach,z:e.z+cos(e.aim)*reach,y};
+        for(let i=0;i<count;i++){
+          const a=e.aim+(i-(count-1)/2)*.14;
+          this.shot(src,spit?'enemySpit':'enemyBolt',a,spit?4.8:6.8,spit?9:7,size,{enemy:true,life:3.6});
+        }
+        this.emit('enemyShoot',src.x,src.z,{y,spit});
+        break;
+      }
       default:
         volley(1, 0);
     }
@@ -855,12 +902,12 @@ export class Run {
             speed *= 1.24;
           }
         } else if (e.role === 'shoot') {
-          if (!e.cd && d < 5.9) {
-            this.windUp(e, 'shot', 0.8);
+          if (!e.cd && d < 9.0) {
+            this.windUp(e, 'shot', 0.68);
             speed = 0;
-          } else if (d < 4.6) {
-            move = a + e.side * (d < 3 ? 2.4 : 1.45);
-            speed *= 0.68;
+          } else if (d < 7.0) {
+            move = a + e.side * (d < 4.7 ? 2.55 : 1.57);
+            speed *= 0.76;
           }
         } else if (e.role === 'dash' && !e.cd && d < 5.3) {
           this.windUp(e, 'rush', 0.82);
@@ -951,7 +998,7 @@ export class Run {
   }
   collect(dt) {
     const p = this.player;
-    const radius = 1.8 + this.stats.magnet * 0.15 + this.ranks.pull * 1.4;
+    const radius = (1.8 + this.stats.magnet * 0.15 + this.ranks.pull * 1.4) * (this.character.magnet||1);
     this.drops = this.drops.filter((d) => {
       d.age += dt;
       const r = distance(d, p);
@@ -966,7 +1013,7 @@ export class Run {
       if (d.kind === 'heart') this.heal(d.value);
       if (d.kind === 'spinach') { this.skillReady = Math.min(1, this.skillReady + d.value + 0.08*this.ranks.reserve); this.heal(4*this.ranks.reserve); }
       if (d.kind === 'coin') this.gold += d.value;
-      if (d.kind === 'gem') this.xp += d.value * (1 + 0.5 * this.ranks.gem);
+      if (d.kind === 'gem') this.xp = Math.round((this.xp + d.value * GEM_XP_MULTIPLIER * (1 + 0.5 * this.ranks.gem))*1000)/1000;
       this.emit('pickup', d.x, d.z, d.kind);
       return false;
     });
@@ -981,7 +1028,7 @@ export class Run {
     if (this.result || this.offers || !Number.isFinite(dt) || dt <= 0) return;
     const p = this.player,
       r = this.ranks;
-    const speed = 4.1 * (1 + 0.02 * this.stats.speed) * (1 + 0.15 * r.speed);
+    const speed = 4.1 * (1 + 0.02 * this.stats.speed) * (1 + 0.15 * r.speed) * (this.character.speed||1);
     const len = hypot(dx, dz);
     p.moving = len > 0.03;
     // Prevent tunnelling even if the display falls below 30 frames per second.

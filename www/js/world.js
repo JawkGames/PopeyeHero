@@ -3,6 +3,7 @@ import { cutter, launcher, ordnance } from './gear.js';
 import { makeHero, group, ball, bake } from './hero.js';
 import { islands, makeIsland } from './islands.js';
 import { makeEnemy } from './creatures.js';
+import { weapons } from './combat.js';
 import { CAMERA_WIDTH, MAX_ENEMIES, MAX_SHOTS, MAX_DROPS } from './arena.js';
 
 const tau = Math.PI * 2,
@@ -65,7 +66,7 @@ const colors = {
   bomb: 0x342856,
   fish: 0xff9121,
   boomerang: 0xffb61b,
-  anchor: 0x4866ed,
+  anchor: 0x4866ed, scatter:0xf6ce76, rapid:0xf1ed89, thunder:0xffdf38, inferno:0xff7025,
   firebrand: 0xff5722, frostbite: 0x8eeaff, stormshot: 0xffe653, venom: 0x78da33,
 };
 export class World {
@@ -91,7 +92,7 @@ export class World {
     this.play = group(scene);
     this.ordnance = ordnance(this.play);
     this.guns = this.hero.userData.grips.map(grip =>
-      Array.from({ length: 6 }, (_, i) => {
+      Array.from({ length: weapons.length }, (_, i) => {
         const gun=launcher(i);
         gun.visible=false;
         grip.add(gun);
@@ -180,6 +181,7 @@ export class World {
   show(mode, i, id, variation) {
     this.site(i, variation, mode === 'play');
     this.mode = mode;
+    this.previewWeapon=null;
     this.arrive = 0.55;
     this.ship.visible = mode === 'map';
     this.guns.forEach((hand, side) => hand.forEach((g, i) => g.visible = mode === 'play' && side === 1 && id === i));
@@ -218,6 +220,13 @@ export class World {
     return [(point.x + 1) * innerWidth * 0.5, (1 - point.y) * innerHeight * 0.5];
   }
   effect(type, x, z, v) {
+    if(type==='enemyShoot'){
+      for(let i=0;i<6&&this.puffs.length<230;i++){
+        const a=i*Math.PI/3;
+        this.puffs.push({x,z,y:v.y,dx:Math.cos(a)*.7,dz:Math.sin(a)*.7,t:0,life:.23,c:v.spit?0xf0ff55:0xff7941});
+      }
+      return;
+    }
     if (type === 'chain') { if (this.arcs.length < 80) this.arcs.push({x,z,toX:v.x,toZ:v.z,t:0}); return; }
     const c =
       type === 'electric' ? 0xffe14c : type === 'vortex' ? 0x996bff : type === 'splash' ? 0xff6b31 : type === 'slow'
@@ -348,9 +357,16 @@ export class World {
     }
     for (let a of shots) {
       if (!visible(a)) continue;
-      if (this.ordnance.draw(a, t)) continue;
+      if (this.ordnance.draw(a, t)) {
+        // Alternating trail sparks emphasize all colors without extra draw calls.
+        if(a.elementMask && a.elements?.length){
+          const k=a.elements[Math.floor(a.age*26)%a.elements.length];
+          this.spark(a.x-sin(a.yaw)*a.size*1.5,a.y,a.z-cos(a.yaw)*a.size*1.5,a.size*.42,a.size*.42,a.size*.68,colors[k],a.yaw);
+        }
+        continue;
+      }
       let { x, z, y, yaw: d, size: r, kind: k } = a,
-        col = a.enemy ? 0xff1b49 : colors[a.element] || colors[k] || 0xffd325;
+        col = a.enemy ? (k==='enemySpit'?0xff9d36:k==='enemyBolt'?0xff3957:0xff1b49) : colors[a.element] || colors[k] || 0xffd325;
       const stretch = k === 'harpoon' ? 2.25 : k === 'fish' ? 1.6 : 1;
       if (a.element === 'frostbite' || a.element === 'stormshot') this.bits(x,y,z,r,r*stretch*1.3,r*0.85,col,d);
       else this.sphere(x, y, z, r, r * stretch, r, col, d);
@@ -409,7 +425,7 @@ export class World {
       let b = q.t / q.life,
         r = 0.085 * (1 - b);
       if (b >= 1) return false;
-      this.spark(q.x + q.dx * q.t, 0.46 + sin(b * Math.PI) * 0.52, q.z + q.dz * q.t, r, r, r, q.c);
+      this.spark(q.x + q.dx * q.t, (q.y??0.46) + sin(b * Math.PI) * 0.52, q.z + q.dz * q.t, r, r, r, q.c);
       return true;
     });
     this.wakes = this.wakes.filter((q) => {
@@ -449,7 +465,9 @@ export class World {
       h.position.set(0, 0.024, 0);
       h.scale.setScalar(1);
       h.rotation.y = 0.08 + 0.11 * sin(t * 0.8);
-      h.userData.pose(t, dt, false, 0, false, true);
+      const preview=Number.isInteger(this.previewWeapon);
+      this.guns.forEach((hand,side)=>hand.forEach((g,i)=>g.visible=preview&&side===1&&i===this.previewWeapon));
+      h.userData.pose(t, dt, false, 0, false, true,preview);
       this.shadow(0.09, 0.034, 0, 3.75, 1.82, 1);
       this.shadow(0.28, 0.027, -0.35, 3.4, 2.7, 1);
       c.aspect = a;

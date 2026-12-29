@@ -1143,3 +1143,26 @@ h2 {
 .build-list b {position:absolute;top:.2rem;right:.32rem;color:#135d8a;font-size:.73rem}
 .build-list small {font-size:.64rem;line-height:1.1;color:#163a59}
 .build-label {position:absolute;left:3%;bottom:calc(var(--foot) + .18rem);font-size:.67rem;color:#e8f7ff;opacity:.8;pointer-events:none}
+
+/* Full 3D class showroom, readable on small portrait screens. */
+.className {position:absolute;top:calc(var(--pad) + 3.1rem);left:0;right:0;text-align:center;gap:.2rem}
+.className h1 {font-size:clamp(1.3rem,4.7vw,2.3rem);margin:0;text-shadow:0 2px 0 #123e6a}
+.className .pill {align-self:center;font-size:.78rem}
+.classCloset {position:absolute;bottom:calc(var(--foot) + .65rem);left:3%;right:3%;width:94%;max-width:38rem;margin:auto;gap:.42rem}
+.classRail {display:flex;gap:.35rem;overflow-x:auto;scrollbar-width:thin;width:100%;padding:.22rem}
+.classRail .classTile {flex:0 0 3.6rem;height:3.6rem;position:relative;padding:.12rem;background:#cceaf5;border:2px solid #1b6c9e;border-radius:.7rem;display:grid;place-items:center}
+.classTile>.art {width:100%;height:100%;object-fit:contain}
+.classTile.chosen {border-color:#ffdb52;box-shadow:0 0 .35rem #fff4b0}
+.classTile span {position:absolute;bottom:0;right:0;width:1.1rem;height:1.1rem}
+.classTile span .art {width:100%;height:100%}
+.classInfo {width:100%;padding:.42rem .6rem;background:#0b416ee8;border:1px solid #65cee8;border-radius:.8rem;color:#fff5d9;text-align:left;box-shadow:0 .17rem #0a2e52}
+.classInfo>div {display:flex;align-items:center;gap:.4rem}
+.classInfo>div>.art {width:2.6rem;height:2.6rem}
+.classInfo h3,.classInfo p {margin:.05rem 0;font-size:.88rem}
+.classInfo small {font-size:.71rem}
+.classCloset .action {min-height:2.7rem}
+.classCloset .small {font-size:.74rem;padding:.15rem .6rem;min-height:1.7rem}
+.choices .rare3 {background:linear-gradient(135deg,#fff0a8,#f7ac45);border-color:#b56a22}
+@media (max-height:680px) {.classCloset {gap:.22rem}.classRail .classTile {height:2.8rem;flex-basis:2.8rem}.classInfo {padding:.24rem .45rem}.className {top:3.8rem}.classCloset .action {min-height:2.2rem}}
+
+.classRail {touch-action:pan-x}

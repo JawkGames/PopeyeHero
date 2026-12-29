@@ -1214,7 +1214,13 @@ const roles = [
 ]
   .join(' ')
   .split(' ');
-export const creatures = names.map((name, index) => ({ name, role: roles[index], boss: index % 6 === 5 }));
+// Distinct ranged species occur in every biome, including the opening harbor.
+const rangedExtras=new Set([8,13,26,37,46,56]);
+const spitters=new Set([2,8,13,20,26,33,46,48,56]);
+export const creatures = names.map((name, index) => {
+  const role=rangedExtras.has(index)&&index%6!==5?'shoot':roles[index];
+  return {name,role,boss:index%6===5,ranged:role==='shoot'?(spitters.has(index)?'spit':'burst'):null};
+});
 const flyers = new Set([1, 2, 4, 7, 9, 12, 19, 25, 29, 32, 37, 43, 45, 48, 50, 52, 53, 55, 56, 58]);
 const flutter = new Set([4, 12, 19, 25, 28, 37, 43, 45, 47, 48]);
 export function makeEnemy(index) {

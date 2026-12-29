@@ -1,4 +1,5 @@
 import { outfits } from './hero.js';
+import { classes, classById, hydrateClasses, unlockClass, finishReward } from './classes.js';
 import { World } from './world.js';
 import { islands } from './islands.js';
 import { creatures } from './creatures.js';
@@ -57,6 +58,9 @@ const save = {
   used: [],
   ...read(),
 };
+hydrateClasses(save);
+const equippedWeapon=()=>classById(save.classId).weapon??save.weapon;
+const setHero=()=>{world.hero.userData.costume(classById(save.classId).style,save.outfit);world.previewWeapon=null;};
 function read() {
   try {
     return JSON.parse(localStorage.getItem(key)) || {};
@@ -149,7 +153,7 @@ function playfield(mode, i, s) {
   last = performance.now();
 }
 function goHome() {
-  world.hero.userData.uniform(save.outfit);
+  setHero();
   run = null;
   stage = next();
   isle = idx(stage);
@@ -193,7 +197,7 @@ function goHome() {
       btn('shop', img('cannon') + 'Tersane') +
       btn('book', img('book') + 'Günlük') +
       btn('tasks', img('chest') + 'Görevler', goals().some((g) => g.ready) ? 'notice' : '') +
-      '</nav><small class="build-label">v1.1.2</small>',
+      '</nav><small class="build-label">v1.2.0</small>',
     'home',
   );
 }
@@ -299,7 +303,7 @@ function map(i = isle, n) {
       (creatures[boss].name.startsWith('Kaptan') ? '' : 'Kaptan ') +
       creatures[boss].name +
       '</p></div>' +
-      btn('loadout', img(weapons[save.weapon].icon), '', 'aria-label="Silah seç"') +
+      btn('loadout', img(weapons[equippedWeapon()].icon), '', 'aria-label="Silah seç"') +
       '</div>' +
       (locked
         ? btn('latest', img('lock') + 'Bölüm ' + next() + ' · Dön', 'action yellow')
@@ -317,33 +321,54 @@ function map(i = isle, n) {
     );
 }
 let shoppingFromMap = false;
-let fitting = 0;
-function wardrobe(i = save.outfit) {
-  fitting = (i + outfits.length) % outfits.length;
-  const [name, need] = outfits[fitting],
+let fitting = 0, oldFitting=0, adPending=false;
+const testAds=location.protocol!=='file:' && location.hostname!=='appassets.androidplatform.net' && new URLSearchParams(location.search).get('testads')==='1';
+function wardrobe(i=classes.findIndex(c=>c.id===save.classId)){
+  fitting=(i+classes.length)%classes.length;
+  const c=classes[fitting],owned=save.classOwned.includes(c.id),w=weapons[c.weapon??save.weapon];
+  if(page!=='wardrobe')playfield('home',isle);
+  world.hero.userData.costume(c.style,save.outfit);
+  world.previewWeapon=c.weapon??save.weapon;
+  const unlock=owned?btn('wear',save.classId===c.id?'Kuşanıldı':'Kuşan','action go',save.classId===c.id?'disabled':''):
+    c.mode==='ads'?btn('rewardSuit',img('chest')+(testAds?'TEST · ':'')+'Reklam izle ('+save.classAdProgress+'/'+c.price+')','action yellow',adPending?'disabled':''):
+    btn('buySuit',img('coin')+c.price.toLocaleString('tr-TR')+' altın','action yellow');
+  display('wardrobe',header('Kaptan Koleksiyonu','backShop')+
+    '<div class="col className"><h1>'+c.name+'</h1><div class="pill">'+c.title+' · '+(fitting+1)+'/'+classes.length+'</div></div>'+
+    '<div class="mapNav">'+btn('suit:-1','‹','circle yellow')+btn('suit:1','›','circle yellow')+'</div>'+
+    '<div class="classCloset col"><div class="classRail">'+classes.map((q,j)=>btn('try:'+j,img('class-'+q.id)+(save.classOwned.includes(q.id)?'': '<span>'+img('lock')+'</span>'),'classTile '+(j===fitting?'chosen':''),'aria-label="'+q.name+'"')).join('')+'</div>'+
+    '<div class="classInfo"><div>'+img(w.icon)+'<div><h3>'+w.name+'</h3><small>'+w.desc+'</small></div></div><p>'+c.trait+'</p>'+
+    (c.mode==='ads'&&!owned?'<small>'+(testAds?'Yalnız tarayıcı test reklamı.':'Gerçek reklam mobil bağlantı hazır olduğunda açılır.')+'</small>':'')+
+    (c.premiumSku?'<small>Gerçek para seçeneği daha sonra etkinleştirilecek.</small>':'')+'</div>'+unlock+
+    btn('colors','Klasik renkler','small')+'</div>','shade');
+  const el=$('.classRail .chosen');if(el)el.scrollIntoView({block:'nearest',inline:'center'});
+}
+function colors(i=save.outfit) {
+  oldFitting=(i+outfits.length)%outfits.length;
+  const [name, need] = outfits[oldFitting],
     open = sumStars() >= need;
   if (page !== 'wardrobe') playfield('home', isle);
-  world.hero.userData.uniform(fitting);
+  world.hero.userData.costume(0,oldFitting);
+  world.previewWeapon=null;
   display(
     'wardrobe',
-    header('Üniformalar', 'backShop', pill('star', sumStars())) +
+    header('Üniformalar', 'wardrobe', pill('star', sumStars())) +
       '<div class="col mapName"><h1>' +
       name +
       '</h1><div class="pill">' +
-      (fitting + 1) +
+      (oldFitting + 1) +
       ' / ' +
       outfits.length +
       '</div></div>' +
       '<div class="mapNav">' +
-      btn('suit:-1', '‹', 'circle yellow') +
-      btn('suit:1', '›', 'circle yellow') +
+      btn('suitColor:-1', '‹', 'circle yellow') +
+      btn('suitColor:1', '›', 'circle yellow') +
       '</div><div class="closet col"><div class="row">' +
       outfits
         .map(([n, , , color, , hat], j) =>
           btn(
-            'try:' + j,
+            'tryColor:' + j,
             '',
-            'swatch ' + (j === fitting ? 'chosen' : ''),
+            'swatch ' + (j === oldFitting ? 'chosen' : ''),
             'aria-label="' +
               n +
               '" style="background:linear-gradient(135deg,#' +
@@ -356,8 +381,8 @@ function wardrobe(i = save.outfit) {
         .join('') +
       '</div>' +
       (open
-        ? btn('wear', save.outfit === fitting ? 'Kuşanıldı' : 'Giy', 'action go')
-        : btn('try:' + fitting, img('lock') + need + ' yıldız', 'action yellow', 'disabled')) +
+        ? btn('wearColor', save.outfit === oldFitting ? 'Kuşanıldı' : 'Giy', 'action go')
+        : btn('tryColor:' + oldFitting, img('lock') + need + ' yıldız', 'action yellow', 'disabled')) +
       '</div>',
     'shade',
   );
@@ -369,15 +394,15 @@ function shop(which = tab, offset = 0) {
     header('Tersane', shoppingFromMap ? 'mapBack' : 'home') +
       '<div class="tabs">' +
       btn('tab:0', 'Eğitim', 'small ' + (!tab ? 'yellow' : '')) +
-      btn('tab:1', 'Silahlar', 'small ' + (tab ? 'yellow' : '')) +
-      btn('wardrobe', 'Üniforma', 'small') +
+      btn('tab:1', 'Klasik silahlar', 'small ' + (tab ? 'yellow' : '')) +
+      btn('wardrobe', 'Kostümler', 'small') +
       '</div>' +
       '<div class="scroll"><p class="intro">' +
-      (tab ? 'Bir silah seç. Çatışmada otomatik ateş eder.' : 'Kalıcı eğitimler her bölümde geçerli.') +
+      (tab ? 'Klasik Popeye için silah seç. Özel kostümler kendi silahını kullanır.' : 'Kalıcı eğitimler her bölümde geçerli.') +
       '</p>' +
       (tab
         ? '<div class="grid">' +
-          weapons
+          weapons.slice(0,6)
             .map((w, i) => {
               let owned = save.owned.includes(i),
                 active = save.weapon === i;
@@ -569,8 +594,9 @@ function launch() {
   const s = stage;
   isle = idx(s);
   audio.music(true, chapter(s));
+  setHero();
   run = new Run(s, save.stats, save.weapon, (type, x, z, v) => {
-    audio.fx(type);
+    audio.fx(type==='enemyShoot'?'shoot':type);
     world.effect(type, x, z, v);
     if (type === 'wave') toast('Dalga ' + v + ' / 3');
     if (type === 'boss') toast(creatures[v].name + ' geldi!');
@@ -581,7 +607,7 @@ function launch() {
       save.elims++;
     }
     if (type === 'skill') save.skills++;
-  });
+  }, save.classId);
   if (save.tutorial) {
     for (let i = 0; i < 3; i++) {
       let a = [-0.73, 1.19, 3.29][i];
@@ -590,7 +616,7 @@ function launch() {
     }
     run.spawn = 1.64;
   }
-  playfield('play', isle, save.weapon);
+  playfield('play', isle, run.weapon);
   gameTime = 0;
   display(
     'play',
@@ -611,6 +637,8 @@ function launch() {
         : ''),
     'battle',
   );
+  const initial=upgrades.filter(u=>run.ranks[u.id]);
+  $('#combo').innerHTML=initial.map(u=>'<span title="'+u.name+'">'+img(u.icon)+'<b>'+run.ranks[u.id]+'</b></span>').join('');
   updateHud();
   release();
   if (!save.tutorial) {
@@ -671,7 +699,7 @@ function offers() {
             'choose:' + i,
             img(u.icon) +
               '<div><small>' +
-              ['Klasik', 'Nadir', 'Efsane'][u.rarity] +
+              ['Klasik', 'Ender', 'Nadir', 'Efsane'][u.rarity] +
               ' · ' +
               u.rank +
               '/' +
@@ -698,7 +726,7 @@ function pause() {
         ' · ' +
         stage +
         '</h3><p>' +
-        weapons[save.weapon].name +
+        weapons[run.weapon].name +
         ' · Dalga ' +
         run.wave +
         ' / 3</p>' +
@@ -716,7 +744,7 @@ function finish() {
     save.cleared = Math.max(stage, save.cleared);
     save.stars[stage] = Math.max(n, save.stars[stage] || 0);
     save.wins++;
-    if (!save.used.includes(save.weapon)) save.used.push(save.weapon);
+    if (!save.used.includes(run.weapon)) save.used.push(run.weapon);
   }
   save.coins += run.gold;
   store();
@@ -771,15 +799,45 @@ Object.assign(actions, {
   suit: (k) => wardrobe(fitting + k),
   try: wardrobe,
   wear: () => {
-    if (outfits[fitting][1] <= sumStars()) {
-      save.outfit = fitting;
-      store();
-      audio.fx('level');
-      actions.backShop();
+    const c=classes[fitting];
+    if(save.classOwned.includes(c.id)){save.classId=c.id;store();audio.fx('level');actions.backShop();}
+  },
+  buySuit: () => {
+    const c=classes[fitting];
+    if(!unlockClass(save,c.id)){toast('Yeterli altın yok.');return;}
+    save.classId=c.id;store();audio.fx('level');wardrobe(fitting);
+  },
+  rewardSuit: () => {
+    const c=classes[fitting],at=fitting;
+    if(c.mode!=='ads'||adPending||save.classOwned.includes(c.id))return;
+    if(testAds){
+      adPending=true;
+      modal('testReward','<h2>TEST REKLAMI</h2><p>Bu gerçek reklam değildir. İzleme akışını denemek için tamamla.</p>'+btn('rewardComplete','Tamamla','action go','disabled')+btn('rewardCancel','İptal','option'));
+      setTimeout(()=>{const b=$('[data-cmd="rewardComplete"]');if(b)b.disabled=false;},1500);
+      return;
+    }
+    if(!window.HeroRewardBridge || typeof window.HeroRewardBridge.request!=='function'){toast('Ödüllü reklam henüz bağlanmadı.');return;}
+    adPending=true;
+    Promise.resolve().then(()=>window.HeroRewardBridge.request(c.id)).then(result=>{
+      if(result?.rewarded===true && finishReward(save,c.id,true)){store();audio.fx('level');}
+      else toast('Reklam tamamlanmadı.');
+    }).catch(()=>toast('Reklam şu anda hazır değil.')).finally(()=>{adPending=false;if(page==='wardrobe')wardrobe(at);});
+  },
+  rewardComplete: () => {
+    if(!testAds||!adPending||panel!=='testReward'||$('[data-cmd="rewardComplete"]')?.disabled)return;
+    adPending=false;close();if(finishReward(save,classes[fitting].id,true)){store();audio.fx('level');}wardrobe(fitting);
+  },
+  rewardCancel: () => {adPending=false;close();wardrobe(fitting);},
+  colors: () => colors(),
+  suitColor: k=>colors(oldFitting+k),
+  tryColor: colors,
+  wearColor: () => {
+    if(outfits[oldFitting][1]<=sumStars()){
+      save.outfit=oldFitting;save.classId='sailor';store();audio.fx('level');wardrobe(0);
     }
   },
   backShop: () => {
-    world.hero.userData.uniform(save.outfit);
+    setHero();
     shop();
   },
   shop: () => {
@@ -858,6 +916,7 @@ Object.assign(actions, {
   },
 });
 function back() {
+  if(panel==='testReward'){actions.rewardCancel();return;}
   if (panel === 'draft') return;
   if (panel === 'result') {
     goHome();

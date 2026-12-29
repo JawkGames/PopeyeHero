@@ -41,7 +41,7 @@ e.hp=e.maxHp=f.hp=f.maxHp=1000;
 r.ranks.stormshot=2;
 r.applyShotEffects(e,{kind:'cannon',damage:30,element:'stormshot'});
 assert(f.hp<1000);
-assert.equal(upgrades.length,48);assert.equal(weapons.length,6);
+assert.equal(upgrades.length,48);assert.equal(weapons.length,10);
 console.log('Chaos: sixfold arena, dense safe spawns, distinct dual-hand trajectories, delayed volleys, bomb element effects, electric chain and 48 cards passed.');
 
 // Every successive XP threshold is exactly three times the original curve.
@@ -58,12 +58,12 @@ for(let level=1;level<=30;level++){
   r.draft();
   assert.equal(r.level,level+1);
   assert.equal(r.xp,0);
-  if(level===1)assert.equal(r.offers[0].id,'dual');
+  if(level===1)assert(!(r.offers||[]).some(o=>o.id==='dual'));
   if(r.offers)r.choose(0);
   originalCost+=3+Math.floor(level/6);
 }
 assert.equal(new Run(150).nextXp,15);
-console.log('XP: 30 consecutive thresholds verified at exactly 3x; first dual-wield offer and new-stage reset preserved.');
+console.log('XP: 30 consecutive thresholds verified at exactly 3x; no first-level dual-wield offer and new-stage reset preserved.');
 
 // Regression: ricochet entirely precedes penetration, with a target far beyond
 // the previous five-metre limit and the first collision at high projectile speed.
@@ -131,7 +131,7 @@ console.log('Ricochet: six projectile types, distance, homing then penetration, 
   run.attackPlayer();
   assert(run.shots.length>10);
   assert(run.shots.every(s=>s.bounce===3&&s.pierce===5&&s.homing));
-  assert.equal(new Set(run.shots.map(s=>s.element)).size,4);
+  assert(run.shots.every(s=>s.elements.length===4&&s.elementMask===15));
 }
 {
   const {run,spawn}=chainRun();

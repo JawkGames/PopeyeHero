@@ -1,11 +1,11 @@
 {
   "name": "popeyehero",
   "private": true,
-  "version": "1.1.2",
+  "version": "1.2.0",
   "type": "module",
   "scripts": {
     "start": "python3 -m http.server --directory www 8080",
-    "test": "node tools/verify.mjs && node tools/chaos.mjs && node tools/playthrough.mjs",
+    "test": "node tools/verify.mjs && node tools/chaos.mjs && node tools/classes.mjs && node tools/playthrough.mjs",
     "smoke": "node tools/smoke.cjs",
     "android": "bash mobile/build.sh"
   },

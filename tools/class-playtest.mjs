@@ -1,0 +1,40 @@
+import {Run} from '../www/js/combat.js';
+import {PLAYER_RADIUS} from '../www/js/arena.js';
+import {classes} from '../www/js/classes.js';
+let seed=20313;Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/2**32);
+const priority='dual evolve burstfire stormshot splash heavy fan firebrand frostbite precision seek venom shatter breaker cross rear nova siphon ember leech range reserve blast double surge punch anchor flame haste ricochet mine fish crit pierce focus regain life speed watch luck pull shell gold wave guard fury gem freeze'.split(' ');
+function direction(r,t){
+ const p=r.player,rad=13.5;let best=-Infinity,vec=[0,0];
+ // Score real available movement choices using nearby threats and pickups.
+ for(let i=0;i<20;i++){
+   const a=i*Math.PI/10,dx=Math.sin(a),dz=Math.cos(a),x=p.x+dx*2.2,z=p.z+dz*2.2;
+   let score=0,d=Math.hypot(x,z);if(d>PLAYER_RADIUS-1)score-=(d-PLAYER_RADIUS+1)*10;
+   if(d>rad)score-=(d-rad)*.16;
+   for(const e of r.enemies){const dis=Math.hypot(x-e.x,z-e.z)-e.r; if(dis<6)score-=3/Math.max(.12,dis)**1.6;}
+   for(const s of r.shots)if(s.enemy){const dis=Math.hypot(x-s.x,z-s.z);if(dis<3)score-=1.6/Math.max(.1,dis)**1.8;}
+   for(const w of r.warnings){const dist=Math.hypot(x-w.x,z-w.z);if(dist<(w.r||.8)+1)score-=3;}
+   for(const q of r.drops){const dis=Math.hypot(x-q.x,z-q.z);if(dis<4&&q.kind==='gem')score+=.09/Math.max(.4,dis);if(dis<5&&q.kind==='heart'&&p.hp<p.maxHp*.8)score+=1.2/Math.max(.4,dis);}
+   // prefer traversing the arena instead of standing against its edge
+   score+=.15*Math.cos(a-t*.35);
+   if(score>best){best=score;vec=[dx,dz];}
+ }return vec;
+}
+const cases=process.env.CASES?process.env.CASES.split(',').map(v=>v.split(':')):[['1','sailor'],['5','sailor'],['25','guard'],['35','pirate'],['50','engineer'],['75','diver'],['100','frost'],['125','storm'],['140','inferno'],['150','cosmic']];
+let won=0;
+for(const [stage,c] of cases){
+ let s=Math.min(20,Math.floor((Number(stage)-1)/7)),stats=Object.fromEntries(['hp','damage','speed','rate','armor','magnet','luck','crit'].map(k=>[k,s]));
+ let result;
+ for(let attempt=0;attempt<3;attempt++){
+  let r=new Run(Number(stage),stats,0,()=>{},c),dir=[1,0];
+  for(let i=0;i<720*30&&!r.result;i++){
+    if(r.offers){r.choose(r.offers.reduce((a,v,j)=>priority.indexOf(v.id)<priority.indexOf(r.offers[a].id)?j:a,0));}
+    if(r.skillReady===1)r.skill();
+    if(i%6===0)dir=direction(r,r.time);
+    r.step(1/30,...dir);
+  }
+  result=r.result;console.log({stage,c,attempt,result,hp:r.player.hp,t:Math.round(r.time),lv:r.level,kills:r.kills,bossHp:r.boss?.hp});
+  if(result==='win'){won++;break;}
+ }
+}
+console.log('Won',won,'of',cases.length);
+if(won!==cases.length)process.exitCode=1;

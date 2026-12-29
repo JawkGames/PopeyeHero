@@ -6,7 +6,7 @@ const pi = Math.PI,
   dark = 0x172748,
   red = 0xf33a34,
   gold = 0xffb727,
-  skin = 0xf8a77d,
+  skin = 0xeeb99a,
   blue = 0x2161c0,
   white = 0xfffaf1;
 export function group(parent, x = 0, y = 0, z = 0) {
@@ -83,13 +83,15 @@ export async function makeHero() {
   face.traverse((m) => {
     if (m.isMesh) {
       m.material.side = T.FrontSide;
-      m.material.normalScale.setScalar(0.65);
+      m.material.normalScale.setScalar(0.8);
+      m.material.color.setHex(0xf3e5d8);
+      m.material.roughness=.72;
     }
   });
   const root = new T.Group(),
     body = group(root, 0, 1.12),
     torso = group(body),
-    neck = group(body, 0, 0.98, 0.04);
+    neck = group(body, 0, 0.95, 0.035);
   // Splayed shoes and flared trousers
   const legs = [],
     arms = [], forearms = [], grips = [];
@@ -148,8 +150,13 @@ export async function makeHero() {
   ball(torso, gold, 0, 0.08, 0.357, 0.16, 0.099, 0.044);
   ball(torso, 0x9e4524, 0, 0.08, 0.389, 0.091, 0.054, 0.025);
   for (let i = 0; i < 2; i++) ball(torso, gold, 0, 0.291 + i * 0.16, 0.389, 0.048, 0.048, 0.027);
-  ball(torso, skin, 0, 1.005, 0.035, 0.226, 0.245, 0.218,24);
-  ball(torso, white, 0, 0.89, 0.131, 0.362, 0.175, 0.229);
+  // One tapered neck emerging from the collar; the old separate round ball
+  // intersected the scanned jaw. The scan's lower neck is recessed inside it.
+  part(torso,roundedLathe([[0,.76],[.23,.76],[.24,.86],[.22,.96],[.205,1.06],[0,1.07]],32),skin).position.z=.035;
+  // Sculpted split collar rather than a pale sphere below the chin.
+  for(const side of [-1,1]){
+    cord(torso,white,.052,[side*.17,.95,-.15],[side*.26,.91,.10],[side*.20,.86,.29],[side*.06,.81,.36]);
+  }
   for (let s of [-1, 1]) {
     cord(
       torso,
@@ -164,10 +171,20 @@ export async function makeHero() {
   }
   ball(torso, red, 0, 0.644, 0.429, 0.112, 0.093, 0.088);
   bake(torso);
-  face.scale.setScalar(0.89);
-  face.position.set(0.012, -0.16, 0.04);
+  face.scale.setScalar(0.85);
+  face.position.set(0.026, -0.25, 0.015);
+  // Seat the lowest part of the scanned neck into the new shaped collar.
+  face.traverse(m=>{
+    if(!m.isMesh||m.name!=='kafa')return;
+    const p=m.geometry.attributes.position;
+    for(let i=0;i<p.count;i++)if(p.getY(i)<.18){
+      const t=Math.max(0,p.getY(i)/.18);
+      p.setX(i,p.getX(i)*(.78+.22*t));p.setZ(i,p.getZ(i)*(.8+.2*t));
+    }
+    p.needsUpdate=true;m.geometry.computeVertexNormals();
+  });
   neck.add(face);
-  let hat = group(neck, 0, 1.307, 0.004);
+  let hat = group(neck, 0.01, 1.16, 0.004);
   hat.rotation.z = -0.11;
   hat.rotation.x = -0.065;
   ball(hat, white, 0, 0.178, -0.058, 0.744, 0.32, 0.717, 32);
@@ -205,6 +222,164 @@ export async function makeHero() {
       attr.needsUpdate = true;
     }
   };
+  // Tailored overlays stay on the same articulated rig. Each outfit has its
+  // own silhouette, hat, chest construction, accessories and footwear.
+  const wardrobes = [];
+  const metal = 0x334557, ivory = 0xf8ebd7, leather=0x6d4025;
+  const solid=(g,col,x,y,z,w,h,d)=>ball(g,col,x,y,z,w,h,d,24);
+  const belt=(g,col,y,r=.51)=>{
+    drum(g,col,0,y,0,r,r,.135,32).scale.z=.80;
+    solid(g,gold,0,y,.43,.16,.105,.055);
+    solid(g,metal,0,y,.475,.085,.052,.025);
+  };
+  const coat=(g,col,low=-.13,top=.95,width=.62)=>{
+    const mesh=part(g,roundedLathe([[0,low],[width*.77,low],[width*.86,low+.12],[width*.79,.20],[width*.92,.48],[width,.66],[width*.82,.82],[.30,top],[0,top]],32),col);
+    mesh.scale.z=.71;return mesh;
+  };
+  const seam=(g,col,ys=.66)=>cord(g,col,.028,[0,ys,.45],[0,.28,.46],[0,-.12,.40]);
+  const cap=(g,col,band,peak=true)=>{
+    solid(g,col,0,1.52,-.055,.73,.235,.71);
+    drum(g,col,0,1.38,0,.70,.66,.20,40);
+    drum(g,band,0,1.28,0,.675,.66,.12,40);
+    if(peak)solid(g,band,0,1.265,.49,.55,.055,.40);
+    solid(g,gold,0,1.38,.685,.10,.095,.035);
+  };
+  const paddedArm=(g,col,trim)=>{
+    solid(g,col,0,-.07,0,.31,.29,.32);
+    ring(g,trim,0,-.28,0,.255,.027).rotation.x=pi/2;
+  };
+  const bootCuff=(g,col,trim)=>{
+    drum(g,col,0,-.58,0,.25,.24,.36,24);
+    ring(g,trim,0,-.41,0,.247,.032).rotation.x=pi/2;
+  };
+  const lapels=(g,col)=>{
+    for(let side of [-1,1])cord(g,col,.066,[side*.23,.89,.19],[side*.40,.72,.37],[side*.12,.44,.47]);
+  };
+  const crystal=(g,col,x,y,z,r)=>{
+    const m=part(g,new T.OctahedronGeometry(r),col,x,y,z);
+    m.scale.y=1.55;
+  };
+  for(let id=1;id<=8;id++){
+    const top=group(body),head=group(neck,0,-.14,0),aa=arms.map(a=>group(a)),ff=forearms.map(a=>group(a)),ll=legs.map(a=>group(a));
+    const col=[0,0x536a44,0xc27532,0x167d8c,0x8d2534,0x294c76,0x3047a4,0x76243a,0x432a79][id];
+    const trim=[0,0xe6b45b,0xffca36,0x52e2dc,0xf3bc50,0xbfe8ff,0xffd433,0xff9d2b,0x38d6ee][id];
+    if(id===1){ // Reinforced harbor guard: vest, peaked field cap, cartridge belt, high boots.
+      coat(top,col,-.18,.92);belt(top,leather,.03);
+      for(let side of [-1,1]){
+        solid(top,0x405435,side*.30,.51,.43,.20,.14,.09);
+        cord(top,0xbd9253,.048,[side*.42,.83,.26],[side*.29,.39,.47],[side*.20,.07,.43]);
+        for(let i=0;i<3;i++)drum(top,gold,side*(.18+i*.105),.13,.48,.037,.037,.17,12);
+      }
+      lapels(top,0xa6b47c);cap(head,col,metal);
+      for(let side of [-1,1]){solid(top,0x324530,side*.37,.10,.37,.155,.15,.11);cord(top,0xc3a467,.021,[side*.49,.17,.43],[side*.32,.17,.49],[side*.26,.17,.43]);}
+    }else if(id===2){ // Engineer: bib overalls, steel helmet, oversized goggles, tool pouch.
+      coat(top,0x4e535b,-.12,.89);belt(top,leather,.02);
+      solid(top,col,0,.47,.415,.42,.38,.105);
+      for(let side of [-1,1]){
+        cord(top,col,.084,[side*.36,.88,.17],[side*.28,.64,.38],[side*.27,.40,.49]);
+        solid(top,gold,side*.27,.59,.51,.065,.065,.035);
+      }
+      solid(top,leather,.40,.09,.34,.19,.21,.11);
+      solid(top,0x544b40,0,.46,-.36,.36,.35,.18);for(let n=0;n<3;n++)drum(top,gold,(n-1)*.13,.38,-.55,.05,.05,.29,12);
+      solid(head,0xee9b29,0,1.53,-.055,.76,.31,.71);
+      drum(head,0x856138,0,1.39,0,.72,.67,.13,36);
+      for(let side of [-1,1]){
+        ring(head,metal,side*.25,1.53,.61,.205,.055);
+        solid(head,0x7fe2f4,side*.25,1.53,.625,.168,.168,.05);
+      }
+      cord(head,metal,.055,[-.15,1.53,.65],[.15,1.53,.65]);
+    }else if(id===3){ // Copper diving hood open around the face and twin breathing tanks.
+      coat(top,0x176a78,-.18,.96);belt(top,metal,.02);
+      for(let side of [-1,1]){
+        drum(top,0xb7874c,side*.29,.49,-.42,.18,.18,.83,24);
+        ring(top,trim,side*.29,.70,-.42,.19,.032).rotation.x=pi/2;
+        cord(top,metal,.07,[side*.30,.81,-.46],[side*.56,.77,-.14],[side*.47,.43,.33]);
+      }
+      solid(head,col,0,1.48,-.09,.78,.26,.74);
+      for(let side of [-1,1])solid(head,0xc28b4b,side*.69,.93,-.05,.13,.34,.34);
+      ring(head,0xc28b4b,0,1.33,.28,.67,.06).rotation.x=pi/2;
+      ring(top,trim,0,.72,.44,.20,.04);solid(top,0x2fb1b7,0,.72,.46,.15,.15,.05);
+    }else if(id===4){ // Long pirate coat, broad tricorn, diagonal leather sash.
+      coat(top,col,-.28,.98,.64);lapels(top,trim);belt(top,leather,-.06);
+      cord(top,0x953921,.115,[-.44,.84,.26],[-.23,.60,.45],[.19,.25,.47],[.42,.02,.31]);
+      for(let side of [-1,1]) for(let i=0;i<3;i++)solid(top,gold,side*.24,.2+i*.18,.47,.045,.045,.026);
+      solid(head,0x372837,0,1.47,-.09,.72,.25,.65);
+      for(let side of [-1,1])solid(head,0x372837,side*.51,1.38,.01,.69,.12,.46).rotation.z=side*.31;
+      cord(head,trim,.045,[-1.02,1.50,0],[-.48,1.45,.53],[0,1.39,.61],[.48,1.45,.53],[1.02,1.50,0]);
+      crystal(head,gold,0,1.52,.62,.10);
+      for(let side of [-1,1]) {
+        solid(ll[side===1?1:0],col,0,-.09,-.18,.27,.39,.20);
+        cord(ll[side===1?1:0],trim,.051,[-.17,-.28,-.25],[0,-.41,-.33],[.17,-.28,-.25]);
+      }
+    }else if(id===5){ // Polar explorer: padded winter parka, fur rim, short sculpted icy beard.
+      coat(top,col,-.24,.97,.66);seam(top,0x7bbee2);belt(top,0x153c57,-.03);
+      solid(top,ivory,0,.83,.20,.54,.19,.42);
+      for(let y of [.14,.38,.60])cord(top,0x789fb9,.027,[-.48,y,.29],[-.18,y,.45],[.18,y,.45],[.48,y,.29]);
+      solid(head,0x42739c,0,1.47,-.08,.76,.34,.71);
+      for(let i=0;i<4;i++)solid(top,0x335b80,0,.14+i*.145,-.39,.43,.085,.105);
+      for(let side of [-1,1])solid(top,ivory,side*.43,.04,.24,.13,.20,.13);
+      for(let side of [-1,1]){
+        solid(head,ivory,side*.66,1.10,-.05,.17,.38,.39);
+        solid(head,0x42739c,side*.70,.85,-.11,.11,.21,.22);
+      }
+      for(let i=0;i<11;i++){
+        const a=(i-5)*.17;solid(head,ivory,Math.sin(a)*.44,1.29+.04*Math.cos(a),Math.cos(a)*.64,.13,.12,.13);
+      }
+      for(let i=0;i<7;i++){const x=(i-3)*.105;solid(head,0xe4edf5,x,.19-.05*(1-Math.abs(i-3)/3),.42-Math.abs(x)*.3,.12,.19,.13);}
+    }else if(id===6){ // Lightning armor: sculpted shoulder plates, chest conductor, winged cap.
+      coat(top,col,-.18,.94,.65);belt(top,metal,.01);
+      for(let side of [-1,1]){
+        solid(top,trim,side*.50,.79,.01,.24,.20,.31);
+        cord(top,trim,.053,[side*.40,.73,.30],[side*.25,.60,.45],[side*.31,.35,.44]);
+      }
+      cord(top,trim,.077,[.13,.81,.49],[-.14,.52,.51],[.11,.52,.51],[-.15,.25,.48]);
+      solid(head,col,0,1.50,-.04,.72,.27,.68);drum(head,metal,0,1.32,0,.67,.65,.16,36);
+      for(let side of [-1,1]){solid(head,trim,side*.71,1.49,-.03,.17,.37,.18).rotation.z=-side*.38;crystal(head,0xffed79,side*.71,1.70,-.03,.13);}
+    }else if(id===7){ // Fire admiral: broad armored coat and flame-shaped medals, scorched helmet.
+      coat(top,col,-.29,.98,.66);lapels(top,trim);belt(top,metal,-.03);
+      for(let side of [-1,1]){
+        solid(top,0x792b16,side*.43,.77,.05,.24,.20,.32);
+        for(let i=0;i<3;i++)crystal(top,trim,side*(.29+i*.09),.93+.02*i,.1,.08);
+      }
+      for(let i=0;i<5;i++)crystal(top,i%2?0xe54f20:trim,(i-2)*.075,.61-Math.abs(i-2)*.07,.49,.09);
+      cap(head,0x54212d,0x182739);crystal(head,trim,0,1.44,.70,.16);
+      const cape=part(top,new T.SphereGeometry(1,28,20,0,pi*2,0,pi*.82),0x90222d,0,.30,-.40);
+      cape.scale.set(.69,.83,.20);
+      for(let side of [-1,1])cord(top,trim,.036,[side*.43,.84,-.28],[side*.59,.35,-.46],[side*.61,-.15,-.48]);
+    }else if(id===8){ // Space suit: asymmetric protective panels, open-face orbital helmet and oxygen pack.
+      coat(top,0x392e7a,-.18,.99,.65);belt(top,0x20234b,.01);
+      solid(top,0x7c58af,0,.60,.37,.46,.26,.18);
+      for(let side of [-1,1]){
+        solid(top,0x58cfe5,side*.32,.60,.5,.07,.10,.045);
+        drum(top,0x9b91cc,side*.18,.54,-.39,.15,.15,.73,24);
+      }
+      solid(head,0x4d3b96,0,1.48,-.16,.79,.32,.69);
+      for(let side of [-1,1])solid(head,0x7465bd,side*.69,1.01,-.04,.16,.37,.38);
+      solid(top,0x302556,0,.52,-.41,.46,.43,.24);
+      cord(head,trim,.049,[-.68,1.15,.20],[-.47,1.43,.56],[0,1.50,.62],[.47,1.43,.56],[.68,1.15,.20]);
+    }
+    for(let k=0;k<2;k++){
+      paddedArm(aa[k],id===2?0x4e535b:col,trim);
+      if(id===3||id===5||id===6||id===7||id===8){
+        // protective forearm shells do not cover the fingers or grip
+        solid(ff[k],col,0,-.32,-.015,.313,.35,.30);
+        ring(ff[k],trim,0,-.56,0,.245,.029).rotation.x=pi/2;
+      }else {
+        ring(ff[k],id===2?leather:trim,0,-.61,0,.207,.035).rotation.x=pi/2;
+      }
+      bootCuff(ll[k],id===2?metal:id===5?ivory:col,trim);
+    }
+    for(const g of [top,head,...aa,...ff,...ll]) {if(g.children.length)bake(g);g.visible=false;}
+    wardrobes.push([top,head,...aa,...ff,...ll]);
+  }
+  root.userData.costume=(style,dyeId=0)=>{
+    const palette=[0,2,3,1,5,4,7,5,6][style]||0;
+    root.userData.uniform(style?palette:dyeId);
+    hat.visible=style===0;
+    wardrobes.forEach((gs,i)=>gs.forEach(g=>g.visible=i===style-1));
+    root.userData.costumeStyle=style;
+  };
+  root.userData.costume(0);
   root.userData.grips = grips;
   let phase = 0;
   root.userData.pose = (time, dt, moving = false, firing = 0, power = false, home = false, armed = false, dual = false, left = 0, right = firing) => {

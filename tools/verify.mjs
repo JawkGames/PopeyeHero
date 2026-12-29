@@ -21,7 +21,7 @@ function inspect(root) {
 const enemyCount = creatures.map((e, i) => inspect(makeEnemy(i)));
 assert.equal(creatures.length, 60);
 assert.equal(creatures.filter((c) => c.boss).length, 10);
-assert.equal(weapons.length, 6);
+assert.equal(weapons.length, 10);
 assert.equal(upgrades.length, 48);
 assert.equal(outfits.length, 8);
 assert.equal(islands.length, 30);
