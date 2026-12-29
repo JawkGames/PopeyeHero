@@ -4,6 +4,12 @@
 
 Türkçe, dikey, tek oyunculu 3B aksiyon oyunu. Popeye ile 6 denizde 30 adayı keşfet. Her adada 5 bölüm var. Üç süreli dalgayı atlatıp kaptanı yenerek bir sonraki bölümü aç.
 
+## v1.6.0 — Aktif tuşlar, grafik kademeleri ve savaş efektleri
+
+- Fare basışında tuş merkez konumu artık değişmez; aktif yetenek tuşları basıldığı anda bir kez çalışır ve joystick hareketi başlatmaz. Ayrı parmakla hareket devam eder; önceki 1–5 ve O kısayolları korunur.
+- Ayarlarda Low, Medium, High ve Ultra: eski görünüm Low tabanıdır. Medium/High/Ultra gölge katmanlarını, ışık rigini, kum/zemin mikrodokusunu ve su parıltısını, çözünürlük bütçesini ve efekt ayrıntısını aşamalı artırır. Yalnız Tamam'a basıldığında kaydedilir; 15 küçük adımda gölge → ışık → çözünürlük → efektler uygulanır. Geçiş görünür durum çubuğuyla ve bir defada en çok bir değişiklikle ilerler. GPU'ya göre cihazın piksel sınırı uygulanır.
+- Düşman mermileri belirgin kırmızı/turuncu çerçeve, parlak çekirdek ve yönlü kuyruk; oyuncu elementleri, 20 aktif yetenek, dalga, sıçrama, vuruş, patlama, durum hasarı, düşman saldırı uyarıları ve ganimet için katmanlı 3B efektler. Efektler sabit GPU örnek havuzlarındadır, yeni Mesh her parçacıkta yaratılmaz. Ultra'nın daha zengin ayrıntıları oynanış/hasar/çarpışma değerlerini değiştirmez.
+
 ## v1.5.0 — Çoklu reklam sistemi (AdMob)
 
 - Tek ortak sistem `www/js/ads.js`: kimlikler `AD_CONFIG`, teklifler tek tablolarda (`FIELD_OFFERS`, `DRAFT_OFFERS`, `RESULT_OFFERS`, `REVIVE_OFFER`). Yeni teklif = yeni satır. Ödüller yalnız reklam sonunda ödül olayı gelince verilir; tüm teklifler isteğe bağlıdır.

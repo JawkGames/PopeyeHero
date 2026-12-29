@@ -273,6 +273,7 @@ function ocean(sea, light, extent = 1) {
     uniforms: {
       ...T.UniformsUtils.clone(T.UniformsLib.fog),
       t: { value: 0 },
+      detail: { value: 0 },
       extent: { value: extent },
       base: { value: new T.Color(sea) },
       foam: { value: new T.Color(light) },
@@ -285,7 +286,7 @@ function ocean(sea, light, extent = 1) {
         gl_Position=projectionMatrix*mvPosition;
         #include <fog_vertex>
       }`,
-    fragmentShader: `uniform float t,extent;uniform vec3 base,foam;varying vec2 uvw;
+    fragmentShader: `uniform float t,extent,detail;uniform vec3 base,foam;varying vec2 uvw;
       #include <fog_pars_fragment>
       void main(){
         vec2 p=uvw;
@@ -299,6 +300,16 @@ function ocean(sea, light, extent = 1) {
         col=mix(col,foam,.33*(1.-smoothstep(.016,.055,abs(w-12.12)))*smoothstep(-.6,.3,v));
         float s=sin(p.y*12.+.65*sin(p.x*2.+t)+1.6*t)*.8+.2*cos(p.x*1.7-t);
         col=mix(col,foam,.77*smoothstep(.96,.999,s)*smoothstep(.45,1.25,v));
+        if(detail>.001){
+          // A second moving capillary-wave scale and soft specular shimmer.
+          float u=sin(p.x*9.7+p.y*5.3+t*1.4+sin(p.y*3.5-t*.6));
+          float q=cos(p.y*13.1-p.x*2.5-t*1.1+.4*u);
+          col+=foam*detail*.038*(u+q);
+          float gleam=smoothstep(.88,1.,u)*smoothstep(.88,1.,q)*smoothstep(.1,1.,v);
+          col=mix(col,foam,gleam*detail*.48);
+          float lace=sin(p.x*10.7+p.y*9.4+t*.9);
+          col=mix(col,foam,detail*.22*smoothstep(.82,1.,lace)*(1.-smoothstep(.03,.18,abs(w-11.70))));
+        }
         gl_FragColor=vec4(col,1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -384,6 +395,23 @@ export function makeIsland(index, route = 0, battle = false) {
   const root = new T.Group();
   root.name = name;
   const mat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.91 });
+  // Keep the previous low terrain exactly. High-quality detail is a uniform,
+  // so menu changes never rebuild geometry or recompile the shader.
+  const terrainDetail={value:0};
+  mat.onBeforeCompile=shader=>{
+    shader.uniforms.terrainDetail=terrainDetail;
+    shader.vertexShader='varying vec3 detailWorld;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n detailWorld=(modelMatrix*vec4(transformed,1.)).xyz;');
+    shader.fragmentShader='uniform float terrainDetail;varying vec3 detailWorld;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+      if(terrainDetail>.001){
+        float f=1.-smoothstep(.10,.50,abs(detailWorld.y));
+        vec2 p=detailWorld.xz;
+        float grain=sin(p.x*21.3+sin(p.y*11.7))*cos(p.y*23.1+sin(p.x*7.7));
+        float patches=sin(p.x*3.1+p.y*.9)*cos(p.y*2.8-p.x*.75);
+        float ridges=sin(p.y*9.1+.8*sin(p.x*4.7)+p.x*1.8);
+        diffuseColor.rgb*=1.+terrainDetail*f*(grain*.046+patches*.045+ridges*.022);
+      }`);
+  };
+  mat.customProgramCacheKey=()=> 'hero-terrain-detail-v1';
   const water = ocean(sea, light, extent);
   root.add(water, new T.Mesh(terrain(floor, rock, index, route, extent), mat));
   let batch = new Batch(),
@@ -1725,6 +1753,7 @@ export function makeIsland(index, route = 0, battle = false) {
   );
   bakeShadows(root, mat, extent);
   root.userData.arenaScale = extent;
+  root.userData.qualityDetail=q=>{terrainDetail.value=q;water.material.uniforms.detail.value=q;};
   root.userData.animate = (t) => {
     water.material.uniforms.t.value = t;
     for (const step of moving) step(t);

@@ -4,6 +4,7 @@ import { createPreviewUnlock } from './preview-unlock.js';
 import { ACTIVE_SKILLS, skillDef, hydrateActive, skillLevel, skillGold, skillAdCount,
   skillValues, buySkillRank, rewardSkillRank, equipSkill, unequipSkill, moveSkillSlot, unpair, activeSetup } from './active-skills.js';
 import { World } from './world.js';
+import { GRAPHICS, graphicsLevel } from './graphics.js';
 import { islands } from './islands.js';
 import { creatures } from './creatures.js';
 import { Run, weapons, upgrades, bossForStage } from './combat.js';
@@ -58,11 +59,12 @@ const save = {
   wins: 0,
   elims: 0,
   sound: 0,
-  quality: 1,
+  graphicsTier: 0,
   tutorial: true,
   used: [],
   ...read(),
 };
+save.graphicsTier=graphicsLevel(save.graphicsTier);
 hydrateClasses(save);
 hydrateActive(save);
 const previewUnlock=createPreviewUnlock({hostname:location.hostname,native:!!window.Capacitor?.isNativePlatform?.(),storage:sessionStorage});
@@ -136,12 +138,12 @@ function toast(txt, ms = 1800) {
   el.classList.add('on');
   toastTimer = setTimeout(() => el.classList.remove('on'), ms);
 }
-function release() {
+function releaseStick() {
   dx = dz = 0;
-  held.clear();
   stick = null;
   $('#joystick').style.display = 'none';
 }
+function release() { held.clear(); releaseStick(); }
 function display(id, body, cls = 'backdrop') {
   page = id;
   panel = '';
@@ -213,7 +215,7 @@ function goHome() {
       btn('shop', img('harbor-market') + 'Tersane') +
       btn('book', img('book') + 'Günlük') +
       btn('tasks', img('chest') + 'Görevler', goals().some((g) => g.ready) ? 'notice' : '') +
-      '</nav><small class="build-label">v1.5.0</small>',
+      '</nav><small class="build-label">v1.6.0</small>',
     'home',
   );
 }
@@ -561,15 +563,22 @@ function tasks() {
       '</div>',
   );
 }
+let selectedGraphics=0, settingsReturn=null;
 function settings() {
+  if(panel==='pause')settingsReturn='pause';
+  else if(panel!=='settings')settingsReturn=null;
+  selectedGraphics=save.graphicsTier;
+  renderSettings();
+}
+function renderSettings(){
   modal(
     'settings',
     '<h1>Ayarlar</h1>' +
       btn('sound', 'Ses · ' + ['Müzik ve efekt', 'Yalnız efekt', 'Kapalı'][save.sound], 'option') +
-      btn('quality', 'Grafik · ' + ['Akıcı', 'Dengeli', 'Yüksek'][save.quality], 'option') +
+      '<div class="graphicsPicker"><small>Grafik kalitesi</small><div class="graphicsOptions">'+GRAPHICS.map((q,i)=>btn('qualitySelect:'+i,q.name,'small '+(selectedGraphics===i?'yellow':'')+' graphicsChoice','aria-pressed="'+(selectedGraphics===i)+'"')).join('')+'</div><p>'+GRAPHICS[selectedGraphics].desc+'</p><small>Uygulamak için Tamam’a bas; gölge, ışık, çözünürlük ve efektler sırayla geçer.</small></div>' +
       btn('help', 'Nasıl oynanır?', 'option yellow') +
-      btn('close', 'Tamam', 'action go') +
-      '<small>Jawk · Popeye Hero 1.0</small>',
+      btn('applySettings', 'Tamam', 'action go') +
+      btn('cancelSettings','Geri','option')+'<small>Jawk · Popeye Hero 1.6.0</small>',
   );
 }
 function help() {
@@ -577,7 +586,7 @@ function help() {
     'help',
     '<h1>Nasıl oynanır?</h1>' +
       img('spinach', 'giant') +
-      '<p>Hareket için parmağını sürükle. Popeye en yakın hedefe ateş eder. Yeşil kristalleri topla ve bu bölüme özel güçlerini seç.</p><p>Üç dalgayı atlat, sonra kaptanı yen. Ispanak dolunca sağ alttaki kutuya dokun. Kısa süreliğine güçlenir ve hasar almazsın.</p><p>Zafer bir yıldız getirir. Canının en az %40’ını ve %75’ini korursan ek yıldızlar kazanırsın.</p>' +
+      '<p>Hareket için parmağını sürükle. Popeye en yakın hedefe ateş eder. Yeşil kristalleri topla ve bu bölüme özel güçlerini seç.</p><p>Üç dalgayı atlat, sonra kaptanı yen. Tersanede aldığın aktif yeteneklerden en fazla beşini tak. Sağ alttaki simgelere veya 1–5 tuşlarına bas. Ispanak da satın alınabilir.</p><p>Zafer bir yıldız getirir. Canının en az %40’ını ve %75’ini korursan ek yıldızlar kazanırsın.</p>' +
       btn('settings', 'Anladım', 'action go'),
   );
 }
@@ -737,6 +746,7 @@ function pause() {
         (upgrades.some(u=>run.ranks[u.id]) ? '<div class="build-list" aria-label="Etkin güçler">'+upgrades.filter(u=>run.ranks[u.id]).map(u=>'<span title="'+u.name+'">'+img(u.icon)+'<b>'+run.ranks[u.id]+'</b><small>'+u.name+'</small></span>').join('')+'</div>':'') +
         btn('close', 'Devam et', 'action go') +
         btn('sound', ['Müzik ve efekt', 'Yalnız efekt', 'Ses kapalı'][save.sound], 'option') +
+        btn('settings','Ayarlar','option') +
         btn('quit', 'Limana dön', 'option red'),
     );
 }
@@ -1049,14 +1059,12 @@ Object.assign(actions, {
     if (panel === 'pause') {
       close();
       pause();
-    } else settings();
+    } else if(panel==='settings')renderSettings();
+    else settings();
   },
-  quality: () => {
-    save.quality = (save.quality + 1) % 3;
-    world.resize([1, 1.65, 3][save.quality]);
-    store();
-    settings();
-  },
+  qualitySelect: i=>{selectedGraphics=graphicsLevel(i);renderSettings();},
+  applySettings:()=>{save.graphicsTier=selectedGraphics;store();close();world.changeGraphics(selectedGraphics);},
+  cancelSettings:()=>{const prior=settingsReturn;close();if(prior==='pause')pause();},
   choose: (i) => {
     if (run.choose(i)) {
       close();
@@ -1065,13 +1073,15 @@ Object.assign(actions, {
       updateHud();
     }
   },
-  skillUse:id=>{if(!panel&&run){const used=run.useActive(id);if(!used.length)toast('Yetenek doluyor.',650);}},
+  skillUse:id=>{if(page==='play'&&!panel&&run){const used=run.useActive(id);if(!used.length)toast('Yetenek doluyor.',650);else{save.tutorial=false;$('.tutorial')?.remove();updateHud();}}},
   skill:()=>{if(run&&!panel){const id=run.active.equipped('spinach')?'spinach':run.active.slots[0]?.id;if(id)actions.skillUse(id);}},
 
 });
 function back() {
   if (panel === 'adOffer') { actions.adSkip(); return; }
   if (panel === 'adWait') return;
+
+  if(panel==='settings'){actions.cancelSettings();return;}
   if(panel==='testSkillReward'){actions.skillAdCancel();return;}
   if(panel==='replaceSkill'){actions.replaceCancel();return;}
   if(panel==='testReward'){actions.rewardCancel();return;}
@@ -1111,17 +1121,30 @@ function bind() {
     let b = e.target.closest('[data-cmd]');
     if (!b || b.disabled) return;
     let [name, v] = b.dataset.cmd.split(':');
+    // Battle abilities are consumed on pointerdown, and keyboard/programmatic
+    // activation still arrives as a detail=0 click. Never cast twice.
+    if(name==='skillUse' && e.detail>0)return;
     audio.unlock();
     audio.fx('click');
     actions[name]?.(Number.isFinite(Number(v)) ? Number(v) : v);
   });
   addEventListener('pointerdown', (e) => {
     audio.unlock();
+    if (e.button!==0 && e.pointerType!=='touch') return;
+    const battleButton=e.target.closest?.('.battleSkill');
+    if(battleButton && page==='play'&&!panel){
+      e.preventDefault();e.stopPropagation();
+      audio.fx('click');actions.skillUse(battleButton.dataset.slot);
+      // A skill's pointer is never a movement joystick; another touch may
+      // still own that joystick. Pointer capture also prevents a stray drag.
+      try{battleButton.setPointerCapture(e.pointerId);}catch{}
+      return;
+    }
     const node=e.target.closest('.editorSkill');
     if(node&&!panel){
       const slot=save.activeSlots.find(s=>s.id===node.dataset.slot),box=$('#skillEditor');
       if(!slot||!box)return;
-      e.preventDefault();node.setPointerCapture?.(e.pointerId);
+      e.preventDefault();try{node.setPointerCapture(e.pointerId);}catch{}
       skillDrag={id:e.pointerId,slot:slot.id,node,box,x:e.clientX,y:e.clientY,moved:false,original:slot.link,oldSlots:save.activeSlots.map(s=>({...s}))};return;
     }
     if (e.target.closest('button') || panel) return;
@@ -1156,7 +1179,7 @@ function bind() {
         }else toast('Basılı tutup sürükleyerek tuşu taşı.');
         return;
       }
-      if (stick?.id === e.pointerId) release();
+      if (stick?.id === e.pointerId) releaseStick();
       if (swipe?.id === e.pointerId) {
         if (page === 'map' && name === 'pointerup' && Math.abs(e.clientX - swipe.x) > 55)
           map(isle + Math.sign(swipe.x - e.clientX));
@@ -1222,7 +1245,9 @@ function bind() {
 }
 function frame(now) {
   requestAnimationFrame(frame);
-  if (pausedApp || panel || !['home', 'map', 'play', 'mob', 'wardrobe'].includes(page)) return;
+  if (pausedApp) return;
+  world.updateGraphics(now);
+  if (panel || !['home', 'map', 'play', 'mob', 'wardrobe'].includes(page)) return;
   const elapsed = (now - last) * 0.001;
   if (elapsed < (page === 'play' ? 0.006 : 0.031)) return;
   last = now;
@@ -1245,7 +1270,7 @@ function frame(now) {
 }
 async function start() {
   await world.init();
-  world.resize([1, 1.65, 3][save.quality]);
+  world.changeGraphics(save.graphicsTier);
   audio.mute(save.sound);
   initAds();
   bind();

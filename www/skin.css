@@ -1249,3 +1249,17 @@ h2 {
 .adSteps { display: flex; justify-content: center; gap: 0.4rem; margin: 0.3rem 0; }
 .adSteps i { width: 1.6rem; height: 0.55rem; border-radius: 0.3rem; background: #0003; border: 0.1rem solid var(--ink); }
 .adSteps i.on { background: #5bd52d; }
+
+/* Keep the absolute center translation even while pressed. The previous global
+   button:active transform replaced it and shifted the hit target diagonally. */
+.activeSlot{transform:none;translate:-50% -50%;scale:1}
+.activeSlot:active:not(:disabled){transform:none;scale:1}
+.activeSlot:active:not(:disabled)>.art{transform:scale(.90)}
+.activeSlot:focus-visible{outline:3px solid #fff9cc;outline-offset:3px}
+.graphicsPicker{width:100%;padding:.55rem .5rem;background:#19446b;border-radius:.75rem;border:1px solid #80d5f0;color:#fff4cd}
+.graphicsPicker>small{display:block;color:#d6f7ff;font-size:.72rem}
+.graphicsOptions{display:grid;grid-template-columns:repeat(4,1fr);gap:.22rem;margin:.45rem 0}
+.graphicsOptions .small{min-width:0;padding:.26rem .08rem;font-size:.72rem;min-height:1.9rem}
+.graphicsPicker p{font-size:.78rem;margin:.24rem 0}
+.graphics-progress{position:absolute;z-index:16;bottom:calc(var(--foot) + .4rem);left:50%;transform:translateX(-50%);width:min(17rem,80vw);pointer-events:none;background:#102f50e8;border:1px solid #c0e8f6;border-radius:.7rem;padding:.35rem .55rem;text-align:center;font-size:.72rem;color:#fff1b5;box-shadow:0 2px 8px #102e4e55}
+.graphics-progress i{height:.19rem;display:block;background:#9eeed8;margin-top:.2rem;border-radius:.3rem;transition:width .22s}

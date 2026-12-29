@@ -5,13 +5,15 @@ import { islands, makeIsland } from './islands.js';
 import { makeEnemy } from './creatures.js';
 import { weapons } from './combat.js';
 import { CAMERA_WIDTH, MAX_ENEMIES, MAX_SHOTS, MAX_DROPS } from './arena.js';
+import { GRAPHICS, GraphicsTransition } from './graphics.js';
+import { CombatFX } from './combat-fx.js';
 
 const tau = Math.PI * 2,
   sin = Math.sin,
   cos = Math.cos,
   lerp = T.MathUtils.lerp;
 const point = new T.Vector3(),
-  dummy = new T.Object3D();
+  dummy = new T.Object3D(), batchColor=new T.Color();
 const plane = new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
 function batch(root, geom, mat, count) {
   const obj = new T.InstancedMesh(geom, mat, count);
@@ -32,7 +34,7 @@ function batch(root, geom, mat, count) {
     dummy.scale.set(w, h, d);
     dummy.updateMatrix();
     obj.setMatrixAt(obj.count, dummy.matrix);
-    if (color) obj.setColorAt(obj.count, new T.Color(color));
+    if (color!==undefined) obj.setColorAt(obj.count,batchColor.set(color));
     obj.count++;
   };
 }
@@ -84,17 +86,24 @@ export class World {
       rim = new T.DirectionalLight(0xfff6d2, 0.82);
     key.position.set(-5, 8, 4);
     rim.position.set(3, 4, -5);
-    scene.add(key, rim, new T.HemisphereLight(0xfffaff, 0xffcfbc, 1.25));
+    const sky=new T.HemisphereLight(0xfffaff, 0xffcfbc, 1.25);
+    const fill=new T.DirectionalLight(0x8bd6ff,0);fill.position.set(7,3,6);
+    scene.add(key,rim,sky,fill);this.lightRig={key,rim,sky,fill};
     this.hero = await makeHero();
     scene.add(this.hero);
     this.ship = cutter();
     scene.add(this.ship);
     this.play = group(scene);
-    this.skillAura=new T.Mesh(new T.SphereGeometry(1,28,20),new T.MeshPhysicalMaterial({
-      color:0x54cbff,roughness:.13,metalness:0,transparent:true,opacity:.20,depthWrite:false,side:T.DoubleSide
+    this.skillAura=new T.Mesh(new T.SphereGeometry(1,36,28),new T.ShaderMaterial({
+      uniforms:{tint:{value:new T.Color(0x54cbff)},time:{value:0}},transparent:true,depthWrite:false,side:T.FrontSide,
+      vertexShader:'varying vec3 N; varying vec3 V; varying vec3 P;void main(){P=position;vec4 v=modelViewMatrix*vec4(position,1.);N=normalize(normalMatrix*normal);V=-v.xyz;gl_Position=projectionMatrix*v;}',
+      fragmentShader:'uniform vec3 tint;uniform float time;varying vec3 N;varying vec3 V;varying vec3 P;void main(){float edge=pow(1.-abs(dot(normalize(N),normalize(V))),2.2);float ripple=pow(.5+.5*sin(P.y*20.-time*5.),13.);float a=.09+.70*edge+.12*ripple;gl_FragColor=vec4(mix(tint,vec3(1.),.67*edge+.18*ripple),a);}'
     }));
     this.skillAura.visible=false;this.skillAura.renderOrder=5;this.play.add(this.skillAura);
     this.ghosted=false;
+    const ghostMaterial=new T.MeshBasicMaterial({color:0x86e2ff,transparent:true,opacity:.48,depthWrite:false});
+    const ghostCopy=o=>{const g=o.isMesh?new T.Mesh(o.geometry,ghostMaterial):new T.Group();g.position.copy(o.position);g.quaternion.copy(o.quaternion);g.scale.copy(o.scale);g.visible=o.visible;for(const c of o.children)g.add(ghostCopy(c));return g;};
+    this.decoyHero=ghostCopy(this.hero);this.decoyHero.visible=false;this.play.add(this.decoyHero);
     this.ordnance = ordnance(this.play);
     this.guns = this.hero.userData.grips.map(grip =>
       Array.from({ length: weapons.length }, (_, i) => {
@@ -115,18 +124,16 @@ export class World {
     this.actorBatches = new Map();
     this.mode = 'home';
     this.clock = 0;
-    this.shadow = batch(
-      scene,
-      plane,
-      new T.MeshBasicMaterial({
-        map: softShadow(),
-        color: 0x532139,
-        transparent: true,
-        opacity: 0.39,
-        depthWrite: false,
-      }),
-      MAX_ENEMIES + MAX_DROPS + 64,
-    );
+    const shadowBudget=MAX_ENEMIES + MAX_DROPS + 64,map=softShadow();
+    const material=(color,opacity)=>new T.MeshBasicMaterial({map,color,transparent:true,opacity,depthWrite:false});
+    this.shadowMaterials=[material(0x532139,.39),material(0x42405a,0),material(0x372c40,0)];
+    const shadowBatches=this.shadowMaterials.map(m=>batch(scene,plane,m,shadowBudget));
+    this.shadow=(x,y,z,w,d,h)=>{
+      if(x===undefined){shadowBatches.forEach(f=>f());return;}
+      shadowBatches[0](x,y,z,w,d,h);
+      if(this.shadowMaterials[1].opacity>.005)shadowBatches[1](x+w*.14,y-.003,z-d*.15,w*1.33,d*1.16,h,undefined,-.64);
+      if(this.shadowMaterials[2].opacity>.005)shadowBatches[2](x,y+.004,z,w*.70,d*.76,h);
+    };
     this.disc = batch(this.play, circle, basic(0xffffff, 0.32), 240);
     this.stripe = batch(this.play, plane, basic(0xffffff, 0.47), 140);
     this.ring = batch(this.play, flatRing, basic(0xffffff, 0.88), 600);
@@ -145,15 +152,25 @@ export class World {
     this.fxNode = document.querySelector('#numbers');
     this.time = 0;
     this.islandIndex = -1;
-    this.resize(1.65);
+    this.fx=new CombatFX(this.play);this.graphics=new GraphicsTransition((label,v,progress)=>this.applyGraphics(label,v,progress));
+    this.resize();
   }
-  resize(density) {
+  changeGraphics(level){this.graphics.change(level);}
+  updateGraphics(now){this.graphics?.tick(now);}
+  applyGraphics(label,v,progress){
+    if(label==='Gölge'){this.shadowMaterials[0].opacity=v.shadow;this.shadowMaterials[1].opacity=v.soft;this.shadowMaterials[2].opacity=v.contact;}
+    if(label==='Işık'){const q=v.light;this.lightRig.key.intensity=1.85+q*.30;this.lightRig.rim.intensity=.82+q*.36;this.lightRig.sky.intensity=1.25-q*.13;this.lightRig.fill.intensity=q*.28;this.land?.userData.qualityDetail?.(q);}
+    if(label==='Çözünürlük')this.resize();
+    if(label==='Efektler')this.fx.quality=v.fx;
+    const el=document.querySelector('#graphicsProgress');if(el){el.hidden=progress>=1;el.querySelector('span').textContent=GRAPHICS[this.graphics.target].name+' · '+label;el.querySelector('i').style.width=(progress*100)+'%';}
+  }
+  resize() {
     this.aspect = innerWidth / innerHeight;
-    this.r.setPixelRatio(
-      Math.min(devicePixelRatio, density || this.density, Math.sqrt(2900000 / (innerWidth * innerHeight))),
-    );
-    this.density = density || this.density;
-    this.r.setSize(innerWidth, innerHeight, false);
+    const q=this.graphics?.current||GRAPHICS[0];
+    const ratio=Math.min(q.density,devicePixelRatio*(q.density/GRAPHICS[0].density),Math.sqrt(q.pixels/Math.max(1,innerWidth*innerHeight)));
+    const changed=Math.abs(this.r.getPixelRatio()-ratio)>.015;
+    if(changed)this.r.setPixelRatio(ratio);
+    if(this.width!==innerWidth||this.height!==innerHeight){this.r.setSize(innerWidth,innerHeight,false);this.width=innerWidth;this.height=innerHeight;}
   }
   site(i, variation = 0, battle = false) {
     if (this.islandIndex === i && this.variation === variation && this.largeArena === battle) return;
@@ -169,6 +186,7 @@ export class World {
       mats.forEach((m) => m.dispose());
     }
     this.land = makeIsland(i, variation, battle);
+    this.land.userData.qualityDetail?.(this.graphics.current.light);
     this.islandIndex = i;
     this.scene.add(this.land);
     let hue = new T.Color(islands[i].sky);
@@ -188,6 +206,7 @@ export class World {
     this.mode = mode;
     if(this.ghosted){this.ghosted=false;this.hero.traverse(o=>{if(o.isMesh)for(const m of(Array.isArray(o.material)?o.material:[o.material]))if(m.userData.heroOpacity){[m.transparent,m.opacity,m.depthWrite]=m.userData.heroOpacity;delete m.userData.heroOpacity;m.needsUpdate=true;}});}
     if(this.skillAura)this.skillAura.visible=false;
+    if(this.decoyHero)this.decoyHero.visible=false;
     this.previewWeapon=null;
     this.arrive = 0.55;
     this.ship.visible = mode === 'map';
@@ -217,6 +236,7 @@ export class World {
     this.puffs = [];
     this.wakes = [];
     this.arcs = [];
+    this.fx.clear();
     this.fxNode.replaceChildren();
     this.texts = [];
     this.kick = 0;
@@ -227,48 +247,9 @@ export class World {
     return [(point.x + 1) * innerWidth * 0.5, (1 - point.y) * innerHeight * 0.5];
   }
   effect(type, x, z, v) {
-    if(type==='activeSkill'){
-      const tint={dash:0xffe06b,roll:0xcddaea,spinach:0x75ff49,sprint:0xffd347,stealth:0xb6d7ed,shield:0x53c9ff,invincible:0xffdd60,rage:0xff633c,wave:0x44c5ff,whirl:0x93bcdf,heal:0x72fa9e,freeze:0x90e9ff,lightning:0xffe45b,firetrail:0xff7025,poison:0x88e63c,decoy:0xaab8f8,mine:0xffb145,boulder:0xd1b08c,magnet:0x60e6d4,time:0xb489ff};
-      const col=tint[v.id]||0xffdd75;
-      if(this.wakes.length<110)this.wakes.push({x,z,c:col,t:0,r:2.2});
-      for(let i=0;i<8&&this.puffs.length<230;i++){const a=i*Math.PI/4;this.puffs.push({x,z,dx:Math.cos(a)*1.5,dz:Math.sin(a)*1.5,t:0,life:.35,c:col});}
-      return;
-    }
-    if(type==='enemyShoot'){
-      for(let i=0;i<6&&this.puffs.length<230;i++){
-        const a=i*Math.PI/3;
-        this.puffs.push({x,z,y:v.y,dx:Math.cos(a)*.7,dz:Math.sin(a)*.7,t:0,life:.23,c:v.spit?0xf0ff55:0xff7941});
-      }
-      return;
-    }
-    if (type === 'chain') { if (this.arcs.length < 80) this.arcs.push({x,z,toX:v.x,toZ:v.z,t:0}); return; }
-    const c =
-      type === 'electric' ? 0xffe14c : type === 'vortex' ? 0x996bff : type === 'splash' ? 0xff6b31 : type === 'slow'
-        ? 0x45dfff
-        : type === 'skill' || type === 'heal'
-          ? 0x68f748
-          : type === 'hurt'
-            ? 0xff3037
-            : 0xffbc16;
-    if (['kill', 'boom', 'crit', 'hurt', 'skill', 'slow', 'hit','electric','vortex','splash'].includes(type)) {
-      const n = type === 'hit' ? 3 : type === 'skill' ? 30 : type === 'kill' ? 12 : 7;
-      for (let i = 0; i < n && this.puffs.length < 230; i++) {
-        let a = Math.random() * tau,
-          v = 0.4 + Math.random() * 2;
-        this.puffs.push({
-          x,
-          z,
-          dx: sin(a) * v,
-          dz: cos(a) * v,
-          t: 0,
-          life: 0.22 + Math.random() * 0.28,
-          c: i % 3 ? c : 0xfffbe3,
-        });
-      }
-      if (['boom','slow','skill','electric','vortex','splash'].includes(type) && this.wakes.length < 110)
-        this.wakes.push({ x, z, c, t: 0, r: type === 'skill' ? 4.3 : v });
-      if (type === 'hurt') this.kick = 0.135;
-    }
+    this.fx.event(type,x,z,v);
+    if(type==='hurt')this.kick=.115;
+    if(type==='chain'){if(this.arcs.length<80)this.arcs.push({x,z,toX:v.x,toZ:v.z,t:0});}
     if (['hit', 'crit', 'hurt', 'heal'].includes(type) && this.texts.length < 16) {
       const e = document.createElement('b');
       e.className = type;
@@ -282,10 +263,10 @@ export class World {
       t = this.time;
     for (let f of [this.sphere, this.bits, this.ring, this.disc, this.stripe, this.spark]) f();
     const h = this.hero;
-    this.ordnance.reset();
+    this.ordnance.reset();this.fx.begin();
     const a=run.active,shield=a.buff('shield'),invincible=a.buff('invincible');
     this.skillAura.visible=!!(shield||invincible);
-    if(this.skillAura.visible){this.skillAura.position.set(p.x,.92,p.z);this.skillAura.scale.setScalar(1.12+.04*sin(t*5));this.skillAura.material.color.setHex(invincible?0xffd15c:0x55dfff);}
+    if(this.skillAura.visible){this.skillAura.position.set(p.x,.92,p.z);this.skillAura.scale.setScalar(1.12+.04*sin(t*5));this.skillAura.material.uniforms.tint.value.setHex(invincible?0xffd15c:0x55dfff);this.skillAura.material.uniforms.time.value=t;}
     if(this.ghosted!==a.invisible()){
       this.ghosted=a.invisible();
       h.traverse(o=>{if(!o.isMesh)return;for(const m of (Array.isArray(o.material)?o.material:[o.material])){
@@ -293,22 +274,16 @@ export class World {
         else if(m.userData.heroOpacity){[m.transparent,m.opacity,m.depthWrite]=m.userData.heroOpacity;delete m.userData.heroOpacity;}m.needsUpdate=true;
       }});
     }
-    if(a.buff('rage'))this.ring(p.x,.064,p.z,1.00,1.00,1,0xff702d);
-    if(a.buff('sprint'))this.ring(p.x,.075,p.z,.85,.85,1,0xffce48);
-    if(a.buff('time'))this.ring(p.x,.07,p.z,2.6,2.6,1,0xa995ff);
-    if(a.buff('whirl')){
-      for(let i=0;i<3;i++){const v=t*7+i*Math.PI*2/3;this.bits(p.x+Math.sin(v)*1.7,.36,p.z+Math.cos(v)*1.7,.20,.18,.28,0xafc3de,v);}
-    }
+    this.fx.abilities(a,p,t);
+    this.decoyHero.visible=!!a.decoy;
     if(a.decoy){
-      this.disc(a.decoy.x,.04,a.decoy.z,.7,.7,1,0x83d9e8);
-      this.sphere(a.decoy.x,.6,a.decoy.z,.29,.57,.29,0x74c4d5);this.sphere(a.decoy.x,1.20,a.decoy.z,.29,.29,.29,0xbbecf2);
-      this.sphere(a.decoy.x,1.45,a.decoy.z,.35,.095,.29,0xf5f4df);this.ring(a.decoy.x,.06,a.decoy.z,.74,.74,1,0x89e8ff);
+      this.decoyHero.position.set(a.decoy.x,.02,a.decoy.z);this.decoyHero.scale.setScalar(.56);
+      this.decoyHero.rotation.y=t*.18;this.decoyHero.rotation.z=.025*sin(t*4);
+      this.fx.ring(a.decoy.x,a.decoy.z,.76,0xa7edff);
     }
-    for(const q of a.zones){
-      const col=q.kind==='poison'?0x7cde36:q.kind==='mine'?0xf0be52:0xff7038;
-      this.disc(q.x,.035,q.z,q.r,q.r,1,col);this.ring(q.x,.06,q.z,q.r,q.r,1,col);
-      if(q.kind==='mine'){this.sphere(q.x,.19,q.z,.25,.17,.25,0x394552);this.bits(q.x,.32,q.z,.07,.10,.07,0xffcd4a);}
-      else for(let i=0;i<3;i++){const v=t*2+i*2.094;this.spark(q.x+Math.sin(v)*q.r*.57,.18+.20*Math.abs(Math.sin(t*4+i)),q.z+Math.cos(v)*q.r*.57,.11,.15,.11,col);}
+    for(const q of a.zones)if(q.kind==='mine'){
+      this.sphere(q.x,.19,q.z,.25,.15,.25,0x394552);
+      this.bits(q.x,.32,q.z,.09,.08,.09,0xffc74a);
     }
     this.guns.forEach((hand, i) => hand.forEach((g,j) => {
       g.visible = j===run.weapon && (i===1 || !!run.ranks.dual);
@@ -331,8 +306,7 @@ export class World {
       if (fire <= 0.075 || !hand[run.weapon].visible) return;
       const q = hand[run.weapon].userData.muzzle.getWorldPosition(new T.Vector3());
       const r=0.13+0.08*fire/0.16, color=run.ranks.firebrand?0xff6e24:run.ranks.frostbite?0x80eaff:run.ranks.venom?0xa3ed36:0xffdf69;
-      this.spark(q.x,q.y,q.z,r,r,r,color);
-      this.bits(q.x,q.y,q.z,r*0.75,r*2.2,r*0.6,0xfff6be,p.yaw);
+      this.fx.muzzle(q.x,q.y,q.z,r,color,p.yaw);
     });
     this.shadow(p.x, 0.032, p.z, 1.86, 1.34, 1);
     this.ring(p.x, 0.046, p.z, 0.713, 0.713, 1, p.power ? 0x91ff39 : p.invul ? 0xffffff : 0x09bd96);
@@ -380,14 +354,16 @@ export class World {
         b.setColorAt(b.count,new T.Color(tint));b.count++;
       });
       this.shadow(e.x, 0.028, e.z, k * 1.61, k * 1.25, 1);
-      if(e.armorTime>0)this.ring(e.x,.56,e.r*1.3,e.r*1.3,1,0xffdf59);
+      if(e.armorTime>0)this.ring(e.x,.56,e.z,e.r*1.3,e.r*1.3,1,0xffdf59);
       if (e.slow || e.fire || e.poison || e.elite || e.boss)
         this.ring(e.x, 0.048, e.z, 0.58 * k, 0.58 * k, 1, e.slow ? 0x2ceeff : e.fire ? 0xff6923 : e.poison ? 0x94db42 : 0xff335a);
+      this.fx.status(e,k,t);
       if (e.tell) this.spark(e.x, k * 1.49, e.z, 0.1, 0.1, 0.18, 0xff2632);
     }
     for(const b of this.actorBatches.values()) {b.instanceMatrix.needsUpdate=true;if(b.instanceColor)b.instanceColor.needsUpdate=true;}
     for (let a of warnings) {
       let { x, z, r, length: l, progress: b, yaw: y } = a;
+      this.fx.warning(a,t);
       if (l) {
         this.stripe(x + (sin(y) * l) / 2, 0.057, z + (cos(y) * l) / 2, r * 2, l, 1, 0xeb2145, y);
         this.stripe(x + (sin(y) * l * b) / 2, 0.064, z + (cos(y) * l * b) / 2, r * 0.35, l * b, 1, 0xffed9a, y);
@@ -399,44 +375,14 @@ export class World {
     }
     for (let a of shots) {
       if (!visible(a)) continue;
-      if (this.ordnance.draw(a, t)) {
-        // Alternating trail sparks emphasize all colors without extra draw calls.
-        if(a.elementMask && a.elements?.length){
-          const k=a.elements[Math.floor(a.age*26)%a.elements.length];
-          this.spark(a.x-sin(a.yaw)*a.size*1.5,a.y,a.z-cos(a.yaw)*a.size*1.5,a.size*.42,a.size*.42,a.size*.68,colors[k],a.yaw);
-        }
-        continue;
-      }
-      let { x, z, y, yaw: d, size: r, kind: k } = a,
-        col = a.enemy ? (k==='enemySpit'?0xff9d36:k==='enemyBolt'?0xff3957:0xff1b49) : colors[a.element] || colors[k] || 0xffd325;
-      const stretch = k === 'harpoon' ? 2.25 : k === 'fish' ? 1.6 : 1;
-      if (a.element === 'frostbite' || a.element === 'stormshot') this.bits(x,y,z,r,r*stretch*1.3,r*0.85,col,d);
-      else this.sphere(x, y, z, r, r * stretch, r, col, d);
-      this.spark(x - 0.28 * r, y + 0.78 * r, z + 0.39 * r, r * 0.32, r * 0.32, r * 0.32, 0xffffdb);
-      if (a.enemy) {
-        this.disc(x, 0.05, z, r * 1.6, r * 1.6, 1, col);
-        this.ring(x, 0.08, z, r * 1.64, r * 1.64, 1, 0xff2737);
-      }
-      if (k === 'anchor') {
-        for (let i of [-1, 1])
-          this.bits(x + i * cos(t * 9) * r, y, z + i * sin(t * 9) * r, r * 0.55, r * 0.58, r * 0.79, 0xffcf24);
-      } else
-        this.spark(
-          x - sin(d) * r * 1.22,
-          y,
-          z - cos(d) * r * 1.22,
-          r * 0.48,
-          r * 1.12,
-          r * 0.48,
-          a.enemy ? 0xff672b : colors[a.element] || 0xffe562,
-          d,
-        );
+      const rendered=this.ordnance.draw(a,t);
+      this.fx.projectile(a,rendered,t);
     }
     for (let a of drops) {
       if (!visible(a)) continue;
       let { x, z, kind: k } = a,
         y = 0.235 + 0.05 * sin(t * 4 + x);
-      this.shadow(x, 0.026, z, 0.62, 0.39, 1);
+      this.shadow(x, 0.026, z, 0.62, 0.39, 1);this.fx.loot(a,y,t);
       if (k === 'heart') {
         for (let i of [-1, 1]) this.sphere(x + i * 0.089, y, z, 0.131, 0.13, 0.15, 0xf72a44);
         this.bits(x, y - 0.083, z + 0.082, 0.18, 0.142, 0.18, 0xff314d);
@@ -457,26 +403,12 @@ export class World {
         const off=i===5?0:(i%2?1:-1)*0.15;
         const nx=q.x+dx*i/5+dz/d*off, nz=q.z+dz*i/5-dx/d*off;
         const length=Math.hypot(nx-lx,nz-lz), yaw=Math.atan2(nx-lx,nz-lz);
-        this.spark((nx+lx)/2,.44,(nz+lz)/2,.045,length/2+.03,.045,0xffee64,yaw);
+        this.fx.arc((nx+lx)/2,.44,(nz+lz)/2,length,yaw,q.t);
         lx=nx;lz=nz;
       }
       return true;
     });
-    this.puffs = this.puffs.filter((q) => {
-      q.t += dt;
-      let b = q.t / q.life,
-        r = 0.085 * (1 - b);
-      if (b >= 1) return false;
-      this.spark(q.x + q.dx * q.t, (q.y??0.46) + sin(b * Math.PI) * 0.52, q.z + q.dz * q.t, r, r, r, q.c);
-      return true;
-    });
-    this.wakes = this.wakes.filter((q) => {
-      q.t += dt;
-      let b = Math.min(1, q.t * 3.6),
-        r = q.r * (1 - (1 - b) ** 2);
-      this.ring(q.x, 0.12, q.z, r, r, 1, q.c);
-      return b < 1;
-    });
+    this.fx.step(dt);
     this.texts = this.texts.filter((q) => {
       q.t += dt;
       if (q.t > 0.54) {
