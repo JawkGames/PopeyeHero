@@ -1,6 +1,7 @@
 // Miniature clay bestiary. Figures are sculpted in local coordinates, facing +Z.
 // Parts of the same animation channel are baked into a single indexed mesh.
 import * as T from '../lib/three.module.js';
+import { BOSS_NAMES, cycleHues } from './bosses.js';
 
 const templates = [],
   base = new Map();
@@ -1108,6 +1109,127 @@ function sculpt(id) {
       star(sun, 0, 0.978, 0.363, 0.118);
       crown(1.269, 0.245);
       break;
+    case 60: // Iron claw leviathan — massive armored crab, distinct twin crushing claws.
+      orb(0x4b6178,.51,.69,.39,.52);
+      ball(0xd2a854,0,.80,0,.53,.11,.44);ring(0x9e7540,0,.69,0,.58,.056);
+      for(let i=0;i<6;i++)ball(gold,(i-2.5)*.17,.64,.45,.045);
+      limbs(side=>{
+        for(let i=0;i<4;i++){ball(0x526c80,side*(.44+.09*i),.19,.29-i*.19,.23,.11,.12,-side*.65);ball(0xcba35e,side*(.62+.065*i),.14,.29-i*.19,.12,.09,.1);}
+        ball(0x758b9e,side*.68,.54,.16,.24,.22,.22);
+        ball(0x496477,side*.88,.62,.36,.28,.28,.27);
+        for(let j=0;j<2;j++)ball(0xd1a451,side*(.89+.15*j),.66+.10*j,.57,.14,.24,.14,-side*(.40+j*.77));
+      });
+      face(.83,.40,.25,1,.12);mouth(.57,.49);star(gold,0,.97,.08,.15);
+      break;
+    case 61: // Angler lord — oversized luminous lantern suspended from the brow.
+      orb(0x194b75,.59,.50,.5,.58);tummy(0x589eb0,.39,.43,.38);
+      fins(0x376d99,ice,-.68,.65);flippers(0x29557d,.47,.47);
+      ball(0x132e4b,0,.51,.53,.33,.20,.13);
+      for(let i=0;i<5;i++)tip(milk,(i-2)*.11,.65,.62,.042,.07,Math.PI);
+      face(.83,.42,.22,1,.13);
+      extra(()=>{path(0x784d37,.047,0,1.02,.05,0,1.38,.05,0,1.52,.41,0,1.29,.73);ball(gold,0,1.27,.73,.145);ball(sun,0,1.27,.75,.10);ring(gold,0,1.27,.74,.16,.024);});
+      for(let s of [-1,1])for(let j=0;j<3;j++)ball(ice,s*.42,.53+j*.12,-.05,.035);
+      break;
+    case 62: // Coral queen — living reef throne, branching antlers and pearl crown.
+      feet(teal,.29,.16);orb(0xfa7275,.63,.48,.50,.40);tummy(0xffb99e,.28,.47,.35);
+      limbs(s=>{path(0xef566f,.13,s*.28,.65,0,s*.55,.75,0,s*.70,1.03,0);for(let j=0;j<3;j++){path(pink,.074,s*(.48+.10*j),.79+.08*j,0,s*(.53+.12*j),1.05+.09*j,.04);ball(0xffa5ab,s*(.53+.12*j),1.08+.09*j,.04,.088);}});
+      for(let j=0;j<5;j++){const x=(j-2)*.18;path(0xfa768b,.074,x,.91,-.07,x*1.35,1.26,-.08,x*1.52,1.48,-.06);ball(milk,x*1.52,1.49,-.06,.06);}
+      face(.81,.39,.18,1,.12);mouth(.57,.44);ring(gold,0,.45,0,.43,.054);ball(milk,0,.48,.44,.11);
+      break;
+    case 63: // Anchor golem — heavy stone body, actual giant anchor arms.
+      feet(0x374654,.30,.17);orb(0x617383,.65,.48,.54,.39);
+      ball(0x8297a5,0,.88,.10,.41,.28,.32);ball(0x2b3c52,0,.61,.40,.22,.29,.074);
+      face(1.02,.37,.18,1,.10);ring(gold,0,.56,.48,.13,.04,0);
+      limbs(s=>{
+        ball(0x435666,s*.48,.60,0,.18,.26,.17,s*.36);
+        path(0x44596d,.105,s*.53,.78,.13,s*.68,.51,.19,s*.82,.24,.20);
+        ring(gold,s*.55,.82,.15,.12,.04,0);
+        path(0x34485c,.09,s*.53,.27,.22,s*.79,.17,.22,s*1.03,.39,.22);
+        tip(0x34485c,s*1.04,.43,.22,.12,.19,-s*.28);
+      });
+      for(let i=0;i<4;i++)ball(0x91a4ac,(i-1.5)*.21,.45,.38,.045);
+      break;
+    case 64: // Vortex shell — giant nautilus shell with spiral and protruding sea creature.
+      orb(0xd68c4c,.69,.60,.57,.49);ring(0xffc67c,0,.72,.43,.49,.092,0);
+      const coords=[];for(let j=0;j<=28;j++){let a=j/28*2.65*TAU,r=.035+j*.015;coords.push(Math.sin(a)*r,.71+Math.cos(a)*r,.53-.10*r);}
+      path(0x99552c,.035,...coords);
+      ball(teal,0,.37,.54,.32,.21,.30);face(.43,.79,.14,1,.10);mouth(.25,.79);
+      limbs(s=>{for(let i=0;i<3;i++)path(0x297f91,.083,s*.20,.33,.58,s*(.44+.06*i),.17,.56-i*.10,s*(.62+.07*i),.10,.53-i*.12);});
+      for(let j=0;j<5;j++)ball(gold,Math.sin(j*1.2)*.50,.73+Math.cos(j*1.2)*.50,.30,.064);
+      break;
+    case 65: // Ice mammoth — dense fur, trunk and long ivory tusks.
+      feet(0x416888,.30,.19);orb(0x9bb8cb,.63,.55,.51,.45);
+      ball(0xc5e6ec,0,.94,.21,.45,.41,.36);
+      both(s=>{ball(0x6b96b6,s*.43,.97,.14,.26,.37,.11,s*.22);ball(0xd9f6ff,s*.40,.99,.24,.16,.25,.06,s*.22);path(milk,.080,s*.22,.63,.48,s*.35,.38,.72,s*.46,.56,.87,s*.49,.75,.88);});
+      face(.99,.52,.19,1,.12);path(0x84b6cb,.115,0,.75,.48,0,.49,.62,0,.31,.78,0,.42,.89);
+      ring(0x3e93b5,0,.70,.12,.36,.046);
+      for(let j=0;j<5;j++)tip(ice,(j-2)*.15,1.33-.04*Math.abs(j-2),-.05,.09,.15);
+      break;
+    case 66: // Emerald cobra — upright coiled body, hood spread and jewel fangs.
+      for(let j=0;j<3;j++)ring(j%2?0x3ba657:0x246d45,0,.16+j*.12,0,.43-j*.04,.13);
+      path(0x309656,.22,0,.35,0,0,.61,-.14,0,.94,-.04,0,1.17,.08);
+      both(s=>{ball(0x5ec96a,s*.31,.98,.03,.32,.37,.12,s*.20);ball(gold,s*.32,.97,.14,.19,.26,.035,s*.20);});
+      ball(0x278d51,0,1.11,.24,.29,.29,.24);face(1.14,.45,.15,1,.10);
+      ball(ink,0,.95,.48,.15,.075,.04);fang(.94,.51);
+      star(gold,0,1.40,.12,.12);
+      break;
+    case 67: // Sand scorpion — articulated stinger arch, pincers and plated carapace.
+      orb(0xad7442,.52,.48,.29,.53);ball(0xe1a756,0,.63,.05,.40,.17,.44);
+      limbs(s=>{for(let j=0;j<4;j++)ball(0x8c5936,s*.47,.18,.32-j*.20,.23,.09,.089,s*.48);ball(0xad713d,s*.60,.45,.33,.24,.20,.21);for(let v of [-1,1])ball(gold,s*.73+v*.11,.57,.49,.11,.22,.10,-v*.50);});
+      extra(()=>{path(0x9d5d34,.12,0,.42,-.45,0,.65,-.69,0,1.00,-.63,0,1.32,-.36,0,1.36,0);for(let i=0;i<4;i++)ball(0xe6a35e,0,.68+i*.18,-.65+.12*i,.145,.12,.13);tip(ink,0,1.32,.18,.09,.20,Math.PI);});
+      face(.68,.47,.15,1,.10);mouth(.48,.56);break;
+    case 68: // Lava crocodile — broad jaws, long armored tail.
+      feet(0x655044,.26,.13);orb(0x8c3b33,.50,.49,.34,.59);
+      ball(0xb95134,0,.58,.54,.37,.26,.39);ball(0x482c2c,0,.42,.72,.32,.08,.34);
+      for(let j=0;j<5;j++)for(let s of [-1,1])tip(milk,s*.22,.43,.51+j*.086,.042,.085,Math.PI);
+      face(.76,.62,.19,1,.105);
+      extra(()=>{path(0x9a3c30,.16,0,.38,-.44,.15,.23,-.73,.35,.16,-.99);for(let j=0;j<4;j++)tip(lava,0,.75+j*.04,-.14-j*.17,.10,.18);});
+      for(let j=0;j<5;j++)tip(gold,0,.89-.07*j,.25-j*.21,.10,.17);break;
+    case 69: // Clockwork pirate — bronze clock dial chest, hook and cog hammer.
+      feet(0x555b72,.24,.16);orb(0x47677b,.60,.45,.46,.36);
+      ball(gold,0,.60,.36,.35,.35,.095);ball(0xefe0b0,0,.60,.43,.29,.29,.07);ring(0x87512e,0,.60,.48,.29,.033,0);
+      circle(12,(x,y)=>ball(0xaa7544,x*.24,.60+y*.24,.49,.027));
+      path(ink,.026,0,.60,.515,0,.78,.515);path(ink,.023,0,.60,.515,.15,.57,.515);
+      ball(0x6f8290,0,1.02,.08,.31,.25,.28);face(1.07,.31,.14,1,.095);
+      ball(ink,0,1.30,.04,.47,.09,.27);ball(ink,0,1.37,.04,.27,.16,.21);
+      limbs(s=>{path(0x536273,.10,s*.34,.67,.03,s*.55,.49,.04,s*.64,.37,.17);if(s<0)ring(gold,s*.67,.30,.19,.14,.055,0);else{ball(0x785037,s*.66,.35,.21,.12,.25,.10);ring(gold,s*.67,.56,.22,.20,.08,0);circle(8,(x,y)=>ball(gold,s*.67+x*.23,.56+y*.23,.23,.048));}});
+      break;
+    case 70: // Moon bat — crescent wings, long ears and moon necklace.
+      orb(0x4b3a7f,.69,.36,.42,.31);
+      limbs(s=>{for(let j=0;j<4;j++)ball(j%2?0x7351a2:0x49356c,s*(.39+j*.13),.73+j*.07,-.10,.28,.17,.075,s*(.1+j*.17));path(0x9e83d2,.045,s*.28,.68,0,s*.73,1.01,.0,s*.94,.93,.0);});
+      ears(0x69468f,pink,.30,.13,.24,1.11);face(.85,.31,.14,1,.11);fang(.61,.35);
+      ring(gold,0,.48,.30,.13,.04,0);ball(gold,.04,.49,.33,.09,.11,.025);ball(0x55467e,.10,.52,.35,.07,.09,.02);
+      feet(0x4d3e76,.14,.10);break;
+    case 71: // Voltage octopus — conductive tentacle loops and glowing conductor core.
+      orb(0x284b83,.78,.43,.40,.42);
+      circle(8,(x,z,a,i)=>{part=(i%2)+1;path(0x3b81bd,.095,x*.29,.55,z*.29,x*.53,.24,z*.53,x*.73,.16,z*.73,x*.70,.30,z*.70);ball(sun,x*.71,.31,z*.71,.078);});
+      part=0;ring(gold,0,.93,0,.43,.05);face(.84,.40,.18,1,.12);mouth(.62,.44);
+      extra(()=>{stick(gold,0,1.23,0,.065,.22);for(let j=0;j<3;j++)ring(sun,0,1.1+j*.16,0,.13+.02*j,.035);ball(ice,0,1.53,0,.12);});
+      break;
+    case 72: // Ghost captain — flowing cloth tails, spectral skull lantern and tricorn.
+      orb(0x5ac9ba,.73,.39,.43,.33);ball(0x93e7d4,0,1.01,.08,.29,.26,.25);
+      for(let j=0;j<6;j++)ball(j%2?0x378c99:0x5fc4c4,(j-2.5)*.11,.26,-.03,.12,.31,.12,(j-2.5)*.14);
+      face(1.05,.30,.14,1,.1);mouth(.85,.34);
+      ball(0x28344b,0,1.25,0,.49,.10,.31);ball(0x28344b,0,1.35,0,.26,.16,.23);
+      ring(gold,0,1.25,0,.30,.026);
+      limbs(s=>{path(0x6bcdbf,.095,s*.28,.71,0,s*.54,.61,.05,s*.61,.39,.15);if(s>0){ball(gold,s*.62,.33,.17,.10,.14,.10);ball(0xb0fce1,s*.62,.32,.20,.075,.10,.075);}});
+      break;
+    case 73: // Obsidian knight — angular helmet, shield, armored segmented silhouette.
+      feet(0x303c4f,.26,.17);orb(0x38465b,.57,.47,.45,.35);
+      ring(0x927b60,0,.38,0,.43,.05);ball(0x616c7d,0,.94,.04,.34,.31,.27);
+      ball(ink,0,.97,.30,.27,.093,.045);for(let i=0;i<2;i++)ball(red,(i-.5)*.21,.97,.35,.062,.034,.025);
+      tip(gold,0,1.30,0,.10,.145);both(s=>tip(0x8e9baa,s*.33,.94,.02,.08,.14,-s*.65));
+      limbs(s=>{ball(0x596478,s*.49,.66,0,.20,.19,.22);ball(0x414c61,s*.59,.42,.06,.15,.24,.14);
+        if(s<0){ball(0x353e52,s*.66,.49,.29,.27,.40,.10);ring(gold,s*.66,.49,.36,.22,.045,0);star(gold,s*.66,.49,.40,.145);}
+        else{stick(0xafac9f,s*.67,.50,.20,.077,.33,.035);tip(0x9fbbc9,s*.67,.94,.2,.11,.20);ball(gold,s*.67,.30,.20,.12,.055,.08);}});
+      break;
+    case 74: // Star leviathan — celestial whale/dragon with star fins and orbital halos.
+      orb(0x372f72,.73,.56,.45,.61);tummy(0x4d9cd0,.39,.57,.45);
+      ball(0x5143a0,0,1.02,.31,.36,.29,.33);
+      face(1.05,.57,.21,1,.12);mouth(.84,.62);
+      limbs(s=>{for(let j=0;j<3;j++)ball(j%2?0x57b4da:0x8260c8,s*(.53+.12*j),.68+.16*j,-.02,.32,.12,.17,s*.32);star(gold,s*.78,1.03,.05,.17);});
+      extra(()=>{path(0x483e86,.18,0,.69,-.49,0,.89,-.78,0,1.18,-.94);for(let j=0;j<4;j++)star(gold,0,1.19+j*.10,-.41-j*.12,.09);ring(0x85e8ff,0,1.40,.01,.52,.05);circle(5,(x,z)=>ball(sun,x*.52,1.40,z*.52,.06));});
+      star(sun,0,.65,.57,.17);break;
   }
 
   // Tilt each face towards the elevated game camera. Recenter the ground
@@ -1202,6 +1324,7 @@ const names = [
   'Kâşif',
   'Uçan Tabak',
   'Güneş Han',
+  ...BOSS_NAMES,
 ];
 // Each set covers a mixture of ranged, pursuit and area denial behaviours.
 const roles = [
@@ -1219,12 +1342,33 @@ const rangedExtras=new Set([8,13,26,37,46,56]);
 const spitters=new Set([2,8,13,20,26,33,46,48,56]);
 export const creatures = names.map((name, index) => {
   const role=rangedExtras.has(index)&&index%6!==5?'shoot':roles[index];
-  return {name,role,boss:index%6===5,ranged:role==='shoot'?(spitters.has(index)?'spit':'burst'):null};
+  return {name,role:index>=60?'boss':role,boss:index>=60||index%6===5,ranged:role==='shoot'?(spitters.has(index)?'spit':'burst'):null};
 });
-const flyers = new Set([1, 2, 4, 7, 9, 12, 19, 25, 29, 32, 37, 43, 45, 48, 50, 52, 53, 55, 56, 58]);
-const flutter = new Set([4, 12, 19, 25, 28, 37, 43, 45, 47, 48]);
-export function makeEnemy(index) {
-  const data = (templates[index] ??= sculpt(index));
+const flyers = new Set([1, 2, 4, 7, 9, 12, 19, 25, 29, 32, 37, 43, 45, 48, 50, 52, 53, 55, 56, 58,61,70,72,74]);
+const flutter = new Set([4, 12, 19, 25, 28, 37, 43, 45, 47, 48,70,74]);
+const paletteTemplates=new Map();
+export function makeEnemy(index,cycle=0) {
+  const original=(templates[index]??=sculpt(index));
+  const hue=cycleHues[cycle%cycleHues.length]||0;
+  let data=original;
+  if(creatures[index].boss&&hue){
+    const key=index+':'+cycle;
+    if(!paletteTemplates.has(key)){
+      if(paletteTemplates.size>=12){
+        const old=paletteTemplates.keys().next().value;
+        for(const block of paletteTemplates.get(old))block?.g.dispose();
+        paletteTemplates.delete(old);
+      }
+      const col=new T.Color();
+      paletteTemplates.set(key,original.map(block=>{
+        if(!block)return null;
+        const g=block.g.clone(),a=g.attributes.color;
+        for(let i=0;i<a.count;i++){col.fromBufferAttribute(a,i).offsetHSL(hue,.04,.015);a.setXYZ(i,col.r,col.g,col.b);}
+        return {g,pivot:block.pivot};
+      }));
+    }
+    data=paletteTemplates.get(key);
+  }
   const root = new T.Group(),
     rig = new T.Group();
   root.name = creatures[index].name;

@@ -4,6 +4,10 @@
 
 Türkçe, dikey, tek oyunculu 3B aksiyon oyunu. Popeye ile 6 denizde 30 adayı keşfet. Her adada 5 bölüm var. Üç süreli dalgayı atlatıp kaptanı yenerek bir sonraki bölümü aç.
 
+## v1.3.0 — 25 Kaptan
+
+Her bölüm ayrı bir kaptanla sona erer. 25 farklı kaptan tamamlandıktan sonra döngü baştan başlar; altı dünyada her yeni döngüde çevre ve kaptan paleti değişir, canı/hızı ve saldırı temposu artar. 15 yeni 3B kaptanın ayrı modeli ve saldırı dizisi vardır (toplam 75 yaratık, 25 kaptan). Kaptan günlüğü tümünü gösterir. Önceki üç kat XP eşiği korunurken kristal başına XP 0,25'ten 0,50'ye yükseltildi (elit 1,50). O tuşu tarayıcı tam ekranını açar veya kapatır.
+
 ## v1.2.1 — El ve kol modeli
 
 Popeye’nin iki önkolu, avuç ve parmaklar birer kapalı ve tek parça, yüksek ayrıntılı 3B heykel olarak yeniden modellendi. Yüzey yönü ve ayna üçgen sıralaması düzeltildi, silah tutuşu ile kostümler korundu.
@@ -36,7 +40,7 @@ Savaş alanı önceki alanın tam 6 katıdır (yarıçap √6 kat). Kamera oyun 
 - Sağ alttaki ıspanak dolunca dokun. Çevrendekileri iterek kısa süreli hasar bağışıklığı ve atış desteği kazanırsın.
 - Zaferde kalan cana göre 1–3 yıldız alırsın. %40 ve %75 can eşiklerini geçerek ek yıldızları al. Bölüm başına en yüksek derece saklanır.
 - Tersanede altınla 8 özelliği 20’şer kez geliştir, 6 silahtan birini kuşan. Yıldızlar 8 klasik renk seçeneğini açar; yeni kostümler Kaptan Koleksiyonu'ndadır. Görev ödüllerini sandıktan topla.
-- Haritada adalar arasında kaydır, günlükte 60 canlıyı incele ve döndür. Bunların 10’u kaptan.
+- Haritada adalar arasında kaydır, günlükte 75 canlıyı incele ve döndür. Bunların 25’i kaptan.
 - Klavyede WASD veya oklar, boşluk, P ve kartlar için 1–3 kullanılabilir.
 
 ## Çalıştırma

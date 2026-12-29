@@ -1,0 +1,37 @@
+// One captain per stage, 25 unique encounters before the next region/cycle.
+// The first eight encounters mix legacy and new captains; nothing is removed.
+const row=(index,name,style,patterns,desc,tempo=1)=>({index,name,style,patterns,desc,tempo});
+export const BOSS_PROFILES=[
+ row(5,'Kaptan Sekiz','fan',['fan','rush','fan','wheel'],'Mürekkep yaylımı ve hızlı hücum.'),
+ row(60,'Demir Kıskaç','slam',['slam','fan','rush','slam'],'Ağır kıskaçlarını yere indirir; çizgisel sarsıntılardan kaç.',.94),
+ row(11,'Kral Mantar','rain',['rain','rush','fan','rain'],'Zemine işaretli spor yağmuru bırakır.'),
+ row(61,'Fener Lordu','beam',['beam','rain','fan','beam'],'Feneriyle üç yönlü enerji çizgileri saçar.',.98),
+ row(17,'Ulu Kütük','roar',['wheel','roar','fan','rush'],'Dalgalar halinde tohum saçar, yardımcı çağırır.'),
+ row(62,'Mercan Kraliçesi','garden',['garden','wheel','rain','garden'],'Kademeli genişleyen mercan halkaları oluşturur.'),
+ row(23,'Altın Sfenks','rush',['rush','rain','rush','wheel'],'İşaretli güzergâhta hızla hücum eder.'),
+ row(63,'Çapa Golemi','cross',['cross','rush','slam','cross'],'Dört ana yönde ağır enerji dalgası atar.',.92),
+ row(29,'Cin Paşa','summon',['roar','fan','wheel','rain'],'Yardımcı çağırır ve ateş topları yayar.'),
+ row(64,'Kasırga Kabuk','spiral',['spiral','wheel','cross','spiral'],'Dönen kabuğundan spiral mermi halkaları çıkar.'),
+ row(35,'Kar Devi','ice',['rain','wheel','fan','wheel'],'Buz yağmuru ve çevresel kar dalgaları kullanır.',.88),
+ row(65,'Buzul Mamut','stampede',['stampede','slam','rain','stampede'],'Çift aşamalı buz hücumu ve sarsıntı halkası.',.92),
+ row(41,'Kızıl Krater','volcano',['rush','roar','rain','rush'],'Ateş yağdırır ve yaklaşarak saldırır.'),
+ row(66,'Zümrüt Kobra','venom',['venom','fan','beam','venom'],'Zehirli bölgeler ve yelpaze halinde zehir tükürür.'),
+ row(47,'Köz Ejderi','dragon',['fan','wheel','rain','fan'],'Alev yelpazesi, çevresel fırtına ve gökten ateş.'),
+ row(67,'Kum Akrebi','tail',['tail','rush','cross','tail'],'Kuyruk vuruşunu takip eden hedefli üç patlama.'),
+ row(53,'Düş Ustası','dream',['rain','rush','wheel','roar'],'Rüya tuzakları, hızlanma ve halka atışları.'),
+ row(68,'Magma Timsahı','magma',['magma','fan','rush','magma'],'Lav çizgileri ve seri alev tükürür.'),
+ row(59,'Güneş Han','sun',['wheel','rush','rain','fan','roar'],'Güneş halkaları ve beş farklı saldırı.'),
+ row(69,'Saatçi Korsan','clock',['clock','cross','spiral','clock'],'Saat yönünde hareket eden işaretli patlama sırası.'),
+ row(70,'Ay Yarasa','eclipse',['eclipse','fan','beam','eclipse'],'Karanlık ay enerjisi ve karşılıklı yaylım.'),
+ row(71,'Voltaj Ahtapot','voltage',['voltage','wheel','beam','voltage'],'Elektrik halkaları ve merkezden çıkan enerji çizgileri.'),
+ row(72,'Hayalet Denizci','phantom',['phantom','roar','rush','phantom'],'Yanlara hızlı sıçrar, sahte saldırı izleri bırakır.'),
+ row(73,'Obsidyen Şövalye','armor',['armor','cross','slam','armor'],'Zırhını parlatıp geniş patlama zinciri başlatır.',.9),
+ row(74,'Yıldız Leviathan','cosmic',['cosmic','spiral','rain','beam','cosmic'],'Yıldız yağmuru, spiral atış ve çok yönlü ışın ile final dövüşü.',1.05),
+];
+export const BOSS_ORDER=BOSS_PROFILES.map(p=>p.index);
+export const BOSS_NAMES=Array.from({length:15},(_,i)=>BOSS_PROFILES.find(p=>p.index===60+i).name);
+export const bossProfile=index=>BOSS_PROFILES.find(p=>p.index===index)||BOSS_PROFILES[0];
+export const bossCycle=stage=>Math.floor((Math.max(1,stage)-1)/BOSS_ORDER.length);
+export const bossAt=stage=>BOSS_ORDER[(Math.max(1,stage)-1)%BOSS_ORDER.length];
+export const cycleHues=[0,.095,.23,.53,.79,.36];
+export const cycleName=stage=>['Turkuaz','Zümrüt','Altın','Buzul','Kızıl','Yıldız'][bossCycle(stage)%6];

@@ -313,7 +313,7 @@ export class World {
       if (!visible(e)) continue;
       let m = this.actors.get(e);
       if (!m) {
-        m = this.pool.get(e.index)?.pop() || makeEnemy(e.index);
+        m = this.pool.get(e.index)?.pop() || makeEnemy(e.index,e.cycle||0);
         this.actors.set(e, m);
       }
       const k = e.scale * Math.min(1, 0.35 + e.age * 5),
@@ -339,6 +339,7 @@ export class World {
         b.setColorAt(b.count,new T.Color(tint));b.count++;
       });
       this.shadow(e.x, 0.028, e.z, k * 1.61, k * 1.25, 1);
+      if(e.armorTime>0)this.ring(e.x,.56,e.r*1.3,e.r*1.3,1,0xffdf59);
       if (e.slow || e.fire || e.poison || e.elite || e.boss)
         this.ring(e.x, 0.048, e.z, 0.58 * k, 0.58 * k, 1, e.slow ? 0x2ceeff : e.fire ? 0xff6923 : e.poison ? 0x94db42 : 0xff335a);
       if (e.tell) this.spark(e.x, k * 1.49, e.z, 0.1, 0.1, 0.18, 0xff2632);

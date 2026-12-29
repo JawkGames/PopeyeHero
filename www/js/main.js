@@ -4,6 +4,7 @@ import { World } from './world.js';
 import { islands } from './islands.js';
 import { creatures } from './creatures.js';
 import { Run, weapons, upgrades, bossForStage } from './combat.js';
+import { bossProfile, bossCycle, cycleName } from './bosses.js';
 import * as audio from './audio.js';
 
 const $ = (s) => document.querySelector(s),
@@ -197,7 +198,7 @@ function goHome() {
       btn('shop', img('cannon') + 'Tersane') +
       btn('book', img('book') + 'Günlük') +
       btn('tasks', img('chest') + 'Görevler', goals().some((g) => g.ready) ? 'notice' : '') +
-      '</nav><small class="build-label">v1.2.1</small>',
+      '</nav><small class="build-label">v1.3.0</small>',
     'home',
   );
 }
@@ -301,7 +302,7 @@ function map(i = isle, n) {
       modes[(stage - 1) % 5] +
       '</h3><p>' +
       (creatures[boss].name.startsWith('Kaptan') ? '' : 'Kaptan ') +
-      creatures[boss].name +
+      creatures[boss].name + (bossCycle(stage)?' · '+cycleName(stage)+' '+(bossCycle(stage)+1):'') +
       '</p></div>' +
       btn('loadout', img(weapons[equippedWeapon()].icon), '', 'aria-label="Silah seç"') +
       '</div>' +
@@ -468,37 +469,24 @@ function purchase(cost, then) {
 function book(offset = 0) {
   display(
     'book',
-    header('Kaptanın günlüğü', 'home', pill('skull', Object.keys(save.kills).length + '/60')) +
+    header('Kaptanın günlüğü', 'home', pill('skull', Object.keys(save.kills).length + '/'+creatures.length)) +
       '<div class="scroll"><p class="intro">Bir modele dokun, çevir ve taktiğini öğren.</p>' +
-      chapters
-        .map(
-          (c, k) =>
-            '<h2>' +
-            c +
-            '</h2><div class="grid book">' +
-            creatures
-              .slice(10 * k, 10 * k + 10)
-              .map((e, j) => {
-                let i = 10 * k + j;
-                return btn(
-                  'mob:' + i,
-                  mob(i) + '<small>' + e.name + '</small>',
-                  'box ' + (e.boss ? 'yellow ' : '') + (save.kills[i] ? '' : 'unseen'),
-                );
-              })
-              .join('') +
-            '</div>',
-        )
+      [...chapters,'Yeni Kaptanlar','Efsanevi Kaptanlar']
+        .map((c,k)=>'<h2>'+c+'</h2><div class="grid book">'+creatures.slice(10*k,10*k+10)
+          .map((e,j)=>{const i=k*10+j;return btn('mob:'+i,mob(i)+'<small>'+e.name+'</small>',
+            'box '+(e.boss?'yellow ':'')+(save.kills[i]?'':'unseen'));}).join('')+'</div>')
         .join('') +
       '</div>',
   );
   $('.scroll').scrollTop = offset;
 }
 function specimen(i) {
-  spec = (i + 60) % 60;
-  playfield('mob', Math.floor(spec / 10) * 5, spec);
+  spec = (i + creatures.length) % creatures.length;
+  const bossWorld=[0,0,5,0,0,15,5,10,20,0,25,25,0,20,25];
+  const region=spec<60?Math.floor(spec/10)*5:bossWorld[spec-60];
+  playfield('mob',region,spec);
   let e = creatures[spec],
-    r = roles[e.boss ? 'boss' : e.role];
+    r = e.boss?['Kaptan',bossProfile(spec).desc]:roles[e.role];
   display(
     'mob',
     header(e.name, 'returnBook', pill('skull', save.kills[spec] || 0)) +
@@ -510,10 +498,10 @@ function specimen(i) {
       '</h1><p>' +
       r[1] +
       '</p><small>' +
-      chapters[Math.floor(spec / 10)] +
+      (spec<60?chapters[Math.floor(spec/10)]:'Kaptan Koleksiyonu') +
       ' · ' +
       (spec + 1) +
-      ' / 60</small></div>',
+      ' / '+creatures.length+'</small></div>',
     'shade',
   );
 }
@@ -521,7 +509,7 @@ function goals() {
   const specs = [
     ['skull', 'Düşman yen', save.elims, [10, 50, 150, 500, 1500, 3500, 7000, 12000]],
     ['star', 'Yıldız kazan', sumStars(), [3, 12, 30, 75, 150, 250, 375, 450]],
-    ['book', 'Farklı tür yen', Object.keys(save.kills).length, [3, 10, 20, 30, 40, 50, 60]],
+    ['book', 'Farklı tür yen', Object.keys(save.kills).length, [3, 10, 20, 30, 40, 50, 60, 75]],
     ['spinach', 'Ispanak kullan', save.skills, [1, 5, 15, 40, 100, 200, 400]],
     ['cannon', 'Farklı silahla kazan', save.used.length, [2, 3, 4, 5, 6]],
     ['trophy', 'Bölüm tamamla', save.cleared, [1, 5, 10, 25, 50, 75, 100, 125, 150]],
@@ -674,7 +662,7 @@ function updateHud() {
   if (run.boss) {
     $('#boss').style.display = 'block';
     $('#boss i').style.width = (100 * run.boss.hp) / run.boss.maxHp + '%';
-    txt('#boss b', creatures[run.boss.index].name);
+    txt('#boss b', creatures[run.boss.index].name+(run.bossCycle?' · '+cycleName(stage)+' '+(run.bossCycle+1):''));
   }
   $('#skill').style.setProperty('--charge', run.skillReady * 100 + '%');
   $('#skill').classList.toggle('ready', run.skillReady >= 1);
@@ -978,6 +966,16 @@ function bind() {
     });
   addEventListener('keydown', (e) => {
     if (e.repeat) return;
+    if(e.code==='KeyO'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!['INPUT','TEXTAREA','SELECT'].includes(e.target?.tagName)&&!e.target?.isContentEditable){
+      e.preventDefault();
+      const full=document.fullscreenElement||document.webkitFullscreenElement;
+      try{
+        const op=full?(document.exitFullscreen||document.webkitExitFullscreen)?.call(document):
+          (document.documentElement.requestFullscreen||document.documentElement.webkitRequestFullscreen)?.call(document.documentElement);
+        if(op?.catch)op.catch(()=>toast('Tam ekran bu tarayıcıda açılamadı.'));
+      }catch{toast('Tam ekran bu tarayıcıda açılamadı.');}
+      return;
+    }
     audio.unlock();
     held.add(e.code);
     if (e.code === 'Escape' || e.code === 'KeyP') back();

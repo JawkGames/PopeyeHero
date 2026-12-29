@@ -2,6 +2,7 @@
 // No rendering or timers escape a Run, so pausing also suspends every attack.
 import { creatures } from './creatures.js';
 import { classById } from './classes.js';
+import { bossAt, bossProfile, bossCycle } from './bosses.js';
 import { activeElements, elementMask } from './elements.js';
 import { ARENA_RADIUS, PLAYER_RADIUS, MAX_ENEMIES, MAX_SHOTS, MAX_DROPS, enemyLimit, muzzle } from './arena.js';
 
@@ -93,7 +94,7 @@ export const upgrades = [
 
 // Preserve the advancement curve while requiring three times as much XP.
 const XP_COST_MULTIPLIER = 3;
-export const GEM_XP_MULTIPLIER = 0.25;
+export const GEM_XP_MULTIPLIER = 0.5;
 const legendary = new Set(['dual','evolve','surge','blast','cross']);
 const rare = new Set(['gem','burstfire','stormshot','firebrand','frostbite','venom','nova','siphon','leech','rear','guard','fury','double','ember']);
 const uncommon = new Set(['ricochet','pierce','fan','focus','crit','heavy','range','seek','splash','precision','breaker','shatter','anchor','wave','mine','fish','watch','flame','regain','reserve']);
@@ -112,22 +113,15 @@ const roles = {
   split: [1.28, 0.88, 1],
   orbit: [0.9, 1.25, 0.92],
 };
-const groups = () => Array.from({ length: 6 }, () => []);
-const bosses = groups(),
-  pools = groups();
-creatures.forEach((c, i) => (c.boss ? bosses : pools)[Math.floor(i / 10)].push(i));
-
-export function bossForStage(stage) {
-  const captains = bosses[Math.floor((stage - 1) / 25)];
-  // The first captain in each biome guards the opening islands.
-  const island = Math.floor(((stage - 1) % 25) / 5);
-  return island === 4 ? captains[captains.length - 1] : captains[island % captains.length];
-}
+const pools = Array.from({length:6},()=>[]);
+creatures.forEach((c,i)=>{if(!c.boss&&i<60)pools[Math.floor(i/10)].push(i);});
+export function bossForStage(stage){return bossAt(Math.max(1,Math.floor(stage)));}
 
 export class Run {
   constructor(stage, stats = {}, weapon = 0, emit = () => {}, classId = 'sailor') {
     this.stage = clamp(Math.floor(stage), 1, 150);
     this.region = Math.floor((this.stage - 1) / 25);
+    this.bossCycle=bossCycle(this.stage);
     this.local = (this.stage - 1) % 5;
     this.emit = emit;
     this.character = classById(classId);
@@ -280,13 +274,14 @@ export class Run {
       boss,
       baby,
       elite,
-      scale: boss ? 1.92 : size * (baby ? 0.6 : elite ? 1.3 : 1),
+      cycle: boss ? this.bossCycle : 0,
+      scale: boss ? (1.92+this.bossCycle*.025) : size * (baby ? 0.6 : elite ? 1.3 : 1),
       maxHp,
       hp: maxHp,
       yaw: 0,
       aim: 0,
       tell: 0,
-      speed: (boss ? 0.85 : move * (baby ? 1.28 : 1)) * (1.12 + 0.6 * (this.scale - 1) + 0.11 * this.wave),
+      speed: (boss ? 0.85*bossProfile(index).tempo*(1+.035*this.bossCycle) : move * (baby ? 1.28 : 1)) * (1.12 + 0.6 * (this.scale - 1) + 0.11 * this.wave),
       flash: 0,
       slow: 0,
       fire: 0,
@@ -299,6 +294,7 @@ export class Run {
       charge: 0,
       pattern: 0,
       cd: boss ? 1.9 : 1.3 + rnd() * 1.6,
+      armorTime:0,
       side: rnd() < 0.5 ? -1 : 1,
       age: 0,
     };
@@ -539,7 +535,7 @@ export class Run {
     const r = this.ranks,
       proc = kind !== 'dot' && kind !== 'blast';
     const crit = proc && rnd() < 0.05 + 0.02 * this.stats.crit + 0.12 * r.crit;
-    const dmg = Math.max(1, Math.round(amount * (crit ? 2 + r.precision * 0.25 : 1) * (proc && (e.boss || e.role === 'tank') ? 1 + r.breaker * 0.35 : 1) * (proc && e.slow ? 1 + r.shatter * 0.16 : 1)));
+    const dmg = Math.max(1, Math.round(amount * (e.armorTime>0?.62:1) * (crit ? 2 + r.precision * 0.25 : 1) * (proc && (e.boss || e.role === 'tank') ? 1 + r.breaker * 0.35 : 1) * (proc && e.slow ? 1 + r.shatter * 0.16 : 1)));
     e.hp -= dmg;
     e.flash = 0.095;
     this.emit(crit ? 'crit' : 'hit', e.x, e.z, dmg);
@@ -774,13 +770,13 @@ export class Run {
     e.windTotal = duration;
     e.move = pattern;
     e.aim = e.yaw = bearing(e, this.player);
-    e.length = pattern === 'rush' ? Math.min(e.boss ? 7 : 5.6, distance(this.player, e) + 1.2) : e.role==='shoot'?9.2:6;
+    e.length = (pattern === 'rush'||pattern==='stampede') ? Math.min(e.boss ? 7 : 5.6, distance(this.player, e) + 1.2) : e.role==='shoot'?9.2:6;
   }
   release(e) {
     const p = this.player,
       boss = e.boss;
-    e.cd = boss ? 1.8 - this.region * 0.11 : e.role==='shoot'?2.7+rnd()*.85:3.25 + rnd() * 0.8;
-    const profile = Math.floor(e.index / 6);
+    e.cd = boss ? Math.max(.95,(1.8 - this.region * 0.11)/bossProfile(e.index).tempo) : e.role==='shoot'?2.7+rnd()*.85:3.25 + rnd() * 0.8;
+    const profile = e.index<60?Math.floor(e.index/6):(e.index-60)%10;
     const volley = (count, step, offset = 0, velocity = 3.7) => {
       for (let i = 0; i < count; i++) {
         const a = e.aim + (i - (count - 1) * 0.5) * step + offset;
@@ -790,7 +786,50 @@ export class Run {
         });
       }
     };
+    const zoneRing=(x,z,n,rad,delay=1.05,size=.9,spin=0)=>{
+      for(let i=0;i<n;i++){const a=spin+i*TAU/n;this.addZone(x+sin(a)*rad,z+cos(a)*rad,size,delay+i*.045);}
+    };
+    const ray=(a,n=5,offset=1.5,delay=.9,size=.65)=>{
+      for(let i=0;i<n;i++)this.addZone(e.x+sin(a)*(offset+i*1.05),e.z+cos(a)*(offset+i*1.05),size,delay+i*.085);
+    };
     switch (e.move) {
+      case 'slam':
+        ray(e.aim-.28,5,1.1,.95,.87);ray(e.aim+.28,5,1.1,1.12,.87);break;
+      case 'beam':
+        for(const offset of [-.42,0,.42])ray(e.aim+offset,6,1.4,.86,.57);
+        break;
+      case 'garden':
+        zoneRing(p.x,p.z,5,2.65,1.05,.78,e.aim);zoneRing(p.x,p.z,7,4.1,1.28,.82,e.aim+.3);break;
+      case 'cross':
+        volley(4,TAU/4,e.pattern*.19,4.5);for(let i=0;i<4;i++)ray(e.aim+i*TAU/4,4,1.4,1.1,.68);break;
+      case 'spiral':
+        volley(9,TAU/9,e.pattern*.55,4.4);volley(9,TAU/9,e.pattern*.55+.25,2.8);break;
+      case 'stampede':
+        e.charge=e.length;zoneRing(p.x,p.z,5,2.1,1.15,.85,e.aim);break;
+      case 'venom':
+        volley(5,.19,0,4.8);this.addZone(p.x,p.z,1.25,1);zoneRing(p.x,p.z,3,2.1,1.35,.85,e.aim);break;
+      case 'tail':
+        for(let j=0;j<4;j++)this.addZone(p.x+sin(e.aim+j*1.6)*j*.75,p.z+cos(e.aim+j*1.6)*j*.75,1.0,.95+.20*j);
+        break;
+      case 'magma':
+        ray(e.aim,6,1.2,.85,.80);volley(5,.24,0,4.8);break;
+      case 'clock':
+        for(let j=0;j<8;j++){const a=e.aim+j*TAU/8;this.addZone(p.x+sin(a)*2.60,p.z+cos(a)*2.60,.95,.8+j*.20);}break;
+      case 'eclipse':
+        volley(5,.19,0,5.0);volley(5,.19,Math.PI,3.8);zoneRing(e.x,e.z,6,3,1.12,.84,e.aim);break;
+      case 'voltage':
+        zoneRing(e.x,e.z,8,3.4,1.00,.8,e.aim);ray(e.aim,6,1.1,.82,.64);volley(6,TAU/6,.15,4);break;
+      case 'phantom': {
+        this.addZone(e.x,e.z,1.5,.95);
+        const a=e.aim + (e.pattern%2?Math.PI/2:-Math.PI/2);
+        const dest={x:p.x+sin(a)*4.6,z:p.z+cos(a)*4.6};inside(dest,ARENA_RADIUS-e.r);
+        e.x=dest.x;e.z=dest.z;e.aim=bearing(e,p);e.yaw=e.aim;
+        this.addZone(e.x,e.z,1.18,1.08);volley(3,.3,0,4.7);break;
+      }
+      case 'armor':
+        e.armorTime=2.2;zoneRing(e.x,e.z,8,2.5,.90,.82,e.aim);volley(4,TAU/4,.3,3.6);break;
+      case 'cosmic':
+        zoneRing(p.x,p.z,5,2.4,.95,.85,e.aim);zoneRing(p.x,p.z,5,3.9,1.32,.95,e.aim+Math.PI/5);volley(10,TAU/10,e.pattern*.2,3.9);break;
       case 'rush':
         e.charge = e.length;
         if (boss && profile >= 4) volley(4, 0.58, Math.PI);
@@ -844,7 +883,7 @@ export class Run {
     for (const e of this.enemies) {
       if (e.hp <= 0) continue;
       e.age += dt;
-      decay(e, ['flash', 'slow', 'fire', 'burnTick', 'poison', 'poisonTick', 'frozen', 'cd'], dt);
+      decay(e, ['flash', 'slow', 'fire', 'burnTick', 'poison', 'poisonTick', 'frozen', 'cd', 'armorTime'], dt);
       if (e.fire && !e.burnTick) {
         this.strike(e, Math.max(1, e.burnPower), 'dot');
         e.burnTick = 0.56;
@@ -863,13 +902,13 @@ export class Run {
         if (e.wind === 0) this.release(e);
         else {
           e.tell = clamp(1 - e.wind / e.windTotal, 0.01, 1);
-          const line = ['rush', 'fan', 'shot'].includes(e.move);
+          const line = ['rush','stampede','fan','shot','beam','slam','magma'].includes(e.move);
           this.warnings.push({
             x: e.x,
             z: e.z,
             yaw: e.aim,
             length: line ? e.length : 0,
-            r: e.move === 'rush' ? e.r : line ? 0.14 : e.r * 1.5,
+            r: ['rush','stampede'].includes(e.move) ? e.r : line ? 0.14 : e.r * 1.5,
             progress: e.tell,
           });
         }
@@ -882,20 +921,9 @@ export class Run {
         if (e.boss) {
           if (!e.cd && d < 7.5) {
             // Each captain has a unique sequence; below half health the cycle accelerates.
-            const book = [
-              ['fan', 'rush', 'fan', 'wheel'],
-              ['rain', 'rush', 'fan', 'rain'],
-              ['wheel', 'roar', 'fan', 'rush'],
-              ['rush', 'rain', 'rush', 'wheel'],
-              ['roar', 'fan', 'wheel', 'rain'],
-              ['rain', 'wheel', 'fan', 'wheel'],
-              ['rush', 'roar', 'rain', 'rush'],
-              ['fan', 'wheel', 'roar', 'fan'],
-              ['rain', 'rush', 'wheel', 'roar'],
-              ['wheel', 'rush', 'rain', 'fan', 'roar'],
-            ][Math.floor(e.index / 6)];
-            const pattern = book[e.pattern % book.length];
-            this.windUp(e, pattern, pattern === 'rush' ? 0.97 : 0.72);
+            const book=bossProfile(e.index).patterns;
+            const pattern=book[e.pattern%book.length];
+            this.windUp(e,pattern,['rush','stampede','slam'].includes(pattern)?.97:.76);
             speed = 0;
           } else if (e.hp < e.maxHp * 0.5) {
             e.cd = Math.max(0, e.cd - dt * 0.38);
