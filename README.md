@@ -2,7 +2,14 @@
 
 <img src="www/art/app.png" alt="Popeye Hero" width="160">
 
-Türkçe, dikey, tek oyunculu 3B aksiyon oyunu. Popeye ile 6 denizde 30 adayı keşfet. Her adada 5 bölüm var. Üç süreli dalgayı atlatıp kaptanı yenerek bir sonraki bölümü aç.
+Türkçe, dikey, tek oyunculu 3B aksiyon oyunu. Popeye ile sonsuz deniz seferinde 30 biyomu keşfet. Her biyomda dört normal ada ve bir kaptan adası var. Dalgalardan sağ çıkıp bir sonraki bölümü aç.
+
+## v1.8.0 — Tılsımlar, sandıklar ve kaptan koleksiyonu
+
+- Altı görünmez tılsım yuvası: baş, gövde, sağ/sol kol ve sağ/sol ayak. 8 farklı set × 6 parça = 48 eşya. 3 parçayla set etkisi, 6 parçayla 2,1 kat etki; iki ayrı 3+3 seti geçerlidir. Gerçek savaş istatistikleri, sınırlandırılmış hasar/iyileşme, karşılaştırma, kuşanma/çıkarma, koleksiyon ve beş rütbeli dövme. Önceki kalıcı eğitim yatırımları aynen saklanır.
+- Nadirlikler: beyaz %50, mavi %30, mor %12, sarı %6, turuncu %2. Her sandıkta üç farklı parça; birini ücretsiz seç. İsteğe bağlı bir normal ödüllü reklamla üçü, bir ödüllü geçişle yalnız bir kez karıştırma. 7 sandıkta mor+ gelmezse sıradaki sandığın ilk seçeneği garantili mor+. Günlük ücretsiz, ilk zafer/kaptan zaferi ve 900 altınlık sandık; üç ayrı isteğe bağlı tamamlanan normal ödüllü reklamla ek günlük sandık. Açılmış seçenekler ve reklam ilerlemesi saklanır. Gün UTC temelinde değişir. Ortak 90 sn reklam bekleme süresi, iptal/başarısızlıkta ödül yok.
+- 15 kaptan: altı yeni gerçek 3B kostüm ve farklı silah/özellikler — Öfkeli (can düştükçe hasar), Vampir (can çalma), Zırhlı (yüksek can/zırh, yavaşlık), Hazineci (ganimet, XP ve menzil), Akrobat (hız ve kaçış), Gelgit (düzenli su darbesi). 26 aktif yetenek: yeni kanca, kabarcık tuzağı, çapa depremi, top tareti, geri dönen saldırı ve hayalet müttefik. Her biri beş rütbeli ve ayrı oyun içi etkiye sahip.
+- AdMob Android uygulaması `ca-app-pub-7983529419004158~6500007192`: geçiş `/3488353556`, normal ödüllü `/6170357211`, ödüllü geçiş `/1165442543`. UMP izinleri ve tek seferlik ödül geri çağrısı; debug derlemeleri [Google demo ID](https://developers.google.com/admob/android/test-ads) kullanır. Sıradan geçiş reklamı ödül vermez. Tarayıcıda yalnız `?testads=1` açık simülasyon; gerçek reklam dolumu cihazda ayrıca doğrulanmalıdır.
 
 ## v1.7.0 — Sonsuz deniz seferleri
 

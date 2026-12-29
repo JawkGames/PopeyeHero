@@ -5,7 +5,7 @@ browser(async(p,u)=>{
  await p.goto(u+'/?testads=1');await p.waitForFunction(()=>window.test?.page==='home',null,{timeout:60000});await p.evaluate(()=>{test.save.cleared=20;const now=Date.now.bind(Date);window.adClock=0;Date.now=()=>now()+window.adClock;});
  const tap=n=>p.evaluate(n=>{const e=document.querySelector('[data-cmd="'+n+'"]');if(!e||e.disabled)throw Error(n);e.click();},n);
  await tap('start');await p.waitForSelector('.voyageScreen');await tap('start');await p.waitForSelector('.battle',{timeout:90000});assert.equal(await p.locator('.battleSkill').count(),0);assert.equal(await p.evaluate(()=>test.run.active.equipped('spinach')),false);
- await tap('pause');await tap('quit');await tap('home');await tap('shop');await tap('tab:1');assert.equal(await p.locator('.skillCard').count(),20);
+ await tap('pause');await tap('quit');await tap('home');await tap('shop');await tap('tab:1');assert.equal(await p.locator('.skillCard').count(),26);
  if(process.env.PREVIEW)await p.screenshot({path:'/tmp/hero-skills-shop.png',timeout:20000});
  // A cancelled simulated ad does not give progress; rank 1 needs one, rank 2 two.
  await tap('skillSelect:roll');await tap('skillAd:roll');await tap('adWatch');await tap('testAdCancel');await p.waitForFunction(()=>test.panel==='adOffer');await tap('adSkip');assert.equal(await p.evaluate(()=>test.save.activeLevels.roll),0);
@@ -52,5 +52,5 @@ browser(async(p,u)=>{
  await tap('skillUse:stealth');assert(await p.evaluate(()=>test.run.active.invisible()));
  await tap('skillUse:spinach');assert(await p.evaluate(()=>test.run.player.power>0));
  if(process.env.PREVIEW)await p.screenshot({path:'/tmp/hero-skills-fight.png',timeout:20000});
- assert.deepEqual(errors,[]);console.log('New game without spinach, 20-skill market, ad progression, 5-slot replacement, real drag/pair/unpair, simultaneous ability, aura and stealth passed.');
+ assert.deepEqual(errors,[]);console.log('New game without spinach, 26-skill market, ad progression, 5-slot replacement, real drag/pair/unpair, simultaneous ability, aura and stealth passed.');
 },Number(process.argv[2]||430),Number(process.argv[3]||890))

@@ -4,8 +4,8 @@ browser(async(p,u)=>{
   await p.route('**/js/main.js',async route=>{const r=await route.fetch();await route.fulfill({response:r,body:(await r.text())+'\nwindow.test={save,world,get run(){return run},get page(){return page},previewUnlock};'});});
   await p.goto(u);await p.waitForFunction(()=>window.test?.page==='home',null,{timeout:60000});
   const tap=n=>p.evaluate(n=>{const e=document.querySelector('[data-cmd="'+n+'"]');if(!e||e.disabled)throw Error(n);e.click();},n);
-  await tap('shop');await tap('wardrobe');assert.equal(await p.locator('.classTile span').count(),8);
-  await p.keyboard.press('KeyL');await p.keyboard.type('559254');assert.equal(await p.locator('.classTile span').count(),8);
+  await tap('shop');await tap('wardrobe');assert.equal(await p.locator('.classTile span').count(),14);
+  await p.keyboard.press('KeyL');await p.keyboard.type('559254');assert.equal(await p.locator('.classTile span').count(),14);
   await p.keyboard.press('KeyL');await p.keyboard.type('559255');await p.waitForFunction(()=>test.previewUnlock.active);
   assert.equal(await p.locator('.classTile span').count(),0);
   await tap('try:8');await tap('wear');assert.equal(await p.evaluate(()=>test.save.classId),'cosmic');
@@ -18,5 +18,5 @@ browser(async(p,u)=>{
   assert.equal(persisted.classId,'sailor');assert.equal(persisted.weapon,0);assert.deepEqual(persisted.classOwned,['sailor']);
   await tap('pause');await tap('quit');await p.reload({waitUntil:'domcontentloaded',timeout:60000});await p.waitForFunction(()=>window.test?.page==='home',null,{timeout:60000});
   assert(await p.evaluate(()=>test.previewUnlock.active));
-  assert.deepEqual(errors,[]);console.log('9 classes and six base weapons unlocked in preview, no ownership/coin modifications, session-only persistence passed.');
+  assert.deepEqual(errors,[]);console.log('15 classes and six base weapons unlocked in preview, no ownership/coin modifications, session-only persistence passed.');
 },430,890)

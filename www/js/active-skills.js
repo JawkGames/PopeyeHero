@@ -22,6 +22,13 @@ export const ACTIVE_SKILLS=[
  s('boulder','Kaya Atışı','İleri doğru düşmanları delen iri bir kaya yuvarla.',320,13,0,'saldırı'),
  s('magnet','Hazine Mıknatısı','Bir süre bütün kristal ve ganimetleri kendine çek.',270,22,4,'güç'),
  s('time','Zaman Çapası','Düşmanların ve düşman mermilerinin hızını düşür.',600,28,4,'savunma'),
+ s('grapple','Halat Kancası','En yakın düşmanları halatla çekip hasar verir; kaptan yalnız yavaşlar.',410,14,0,'saldırı'),
+ s('bubbletrap','Köpük Zindanı','Hedef bölgede köpük tuzağı kurar; düşmanları dondurup hasar verir.',530,21,5,'savunma'),
+ s('anchorquake','Çapa Sarsıntısı','Çapayı yere vur, geniş halkada hasar, itme ve kısa sersemletme yarat.',480,17,0,'saldırı'),
+ s('turret','Küçük Güverte Nöbetçisi','Sabit yardımcı top bir süre yakındaki düşmanlara ateş eder.',620,25,7,'saldırı'),
+ s('rebound','Bumerang Fırtınası','Üç bumerang hedefler arasında seker ve geri döner.',500,18,0,'saldırı'),
+ s('spectral','Hayalet Denizci','Yanında dolaşan hayalet yardımcı bir süre güdümlü atış yapar.',660,27,7,'saldırı'),
+
 ];
 export const SKILL_LIMIT=7,SKILL_MAX=5;
 export const SLOT_MILESTONES=[5,10,15,20,25];
@@ -140,13 +147,13 @@ export class ActiveSkills {
    const clean=hydrateActive({activeLevels:setup?.levels,activeSlots:setup?.slots},setup?.capacity??Math.min(7,setup?.slots?.length||1));
    this.slots=clean.activeSlots;this.levels=clean.activeLevels;
    this.cooldowns=Object.fromEntries(this.slots.map(s=>[s.id,0]));this.maxCooldown={};
-   this.effects={};this.zones=[];this.motion=null;this.decoy=null;this.clock={};
+   this.effects={};this.zones=[];this.motion=null;this.decoy=null;this.turret=null;this.spectral=null;this.clock={};
  }
  equipped(id){return this.slots.some(s=>s.id===id);}
  ready(id){return this.equipped(id)&&(this.cooldowns[id]||0)<=1e-4;}
  left(id){return this.cooldowns[id]||0;}
  fraction(id){return 1-clamp(this.left(id)/(this.maxCooldown[id]||1),0,1);}
- value(id){return skillValues(id,this.levels[id]||1,this.run.ranks['active_'+id]||0);}
+ value(id){const v=skillValues(id,this.levels[id]||1,this.run.ranks['active_'+id]||0);v.cooldown=Math.max(4,v.cooldown*(1-(this.run.gear?.cooldown||0)));return v;}
  buff(id){return this.effects[id]?.left>0?this.effects[id]:null;}
  rate(){return this.buff('rage')?1+.53*this.buff('rage').factor:1;}
  damage(){return this.buff('rage')?1+.20*this.buff('rage').factor:1;}
@@ -167,7 +174,7 @@ export class ActiveSkills {
    const o={kind,x,z,r,life,damage,tick:0};boundary(o,this.arenaRadius-.22);this.zones.push(o);
  }
  useGroup(id){
-   if(this.run.result||this.run.offers)return [];
+   if(this.run.result||this.run.offers||this.run.bossIntro||this.run.defeatDelay)return [];
    // Each ready member executes exactly once, the other can still be cooling.
    return skillGroup(this.slots,id).filter(k=>this.use(k));
  }
@@ -202,6 +209,22 @@ export class ActiveSkills {
     case 'mine':for(let i=0;i<3;i++){const a=p.yaw+(i-1)*.9;this.zone('mine',p.x+Math.sin(a)*1.8,p.z+Math.cos(a)*1.8,.55*f,v.duration,damage*3.3*f);}break;
     case 'boulder':r.shot({x:p.x+Math.sin(p.yaw)*.65,z:p.z+Math.cos(p.yaw)*.65,y:.35},'boulder',p.yaw,6.6,damage*2.4*f,.40*f,{pierce:Math.round(3*f),life:1.8*f});break;
     case 'magnet':for(const d of r.drops)d.pull=true;break;
+    case 'grapple':{
+      const near=r.enemies.filter(e=>e.hp>0&&dist(e,p)<7.5*f).sort((a,b)=>dist(a,p)-dist(b,p)).slice(0,Math.min(6,Math.ceil(2.4*f)));
+      for(const e of near){r.emit('grappleLink',p.x,p.z,{x:e.x,z:e.z});if(!e.boss){const a=angle(e,p),d=Math.min(dist(e,p)-e.r-1.2,3.2*f);if(d>0){e.x+=Math.sin(a)*d;e.z+=Math.cos(a)*d;}}e.slow=Math.max(e.slow,1.2);r.strike(e,damage*1.65*f,'blast');}
+      break;
+    }
+    case 'bubbletrap':{
+      const near=r.nearest(p),a=near?angle(p,near):p.yaw,d=near?Math.min(3.3,dist(p,near)):2.6;
+      this.zone('bubble',p.x+Math.sin(a)*d,p.z+Math.cos(a)*d,1.75*f,v.duration,damage*.46*f);break;}
+    case 'anchorquake':
+      r.explode(p.x,p.z,3.15*f,damage*2.15*f,true,'blast');
+      for(const e of r.enemies)if(e.hp>0&&dist(e,p)<3.4*f){e.slow=Math.max(e.slow,1.2);if(!e.boss)e.frozen=Math.max(e.frozen||0,.6);}
+      break;
+    case 'turret':this.turret={x:p.x+Math.sin(p.yaw)*1.25,z:p.z+Math.cos(p.yaw)*1.25,yaw:p.yaw};boundary(this.turret,this.playerRadius);break;
+    case 'rebound':for(let j=-1;j<=1;j++)r.shot({x:p.x,z:p.z,y:.72},'boomerang',p.yaw+j*.55,12,damage*.92*f,.24,{bounce:Math.round(2*f),pierce:0,life:2.6,range:9*f});break;
+    case 'spectral':this.spectral={x:p.x+.8,z:p.z-.8,yaw:p.yaw};break;
+
    }
    return true;
  }
@@ -219,6 +242,7 @@ export class ActiveSkills {
    }
    for(const [k,v] of Object.entries(this.effects)){v.left=Math.max(0,v.left-dt);if(!v.left)delete this.effects[k];}
    if(!this.buff('decoy'))this.decoy=null;
+   if(!this.buff('turret'))this.turret=null;if(!this.buff('spectral'))this.spectral=null;
    const m=this.motion;
    if(m){
      const speed=(m.distance/m.total)*(m.roll?1.1:1)*this.speed();
@@ -238,12 +262,19 @@ export class ActiveSkills {
      this.clock.firetrail=(this.clock.firetrail||0)-dt;
      if(this.clock.firetrail<=0){this.clock.firetrail=.38;const f=this.buff('firetrail').factor;this.zone('fire',p.x,p.z,.75*f,2.6,r.damage()*.84*f);}
    }
+   for(const id of ['turret','spectral']){
+     const q=this[id],v=this.buff(id);if(!q||!v)continue;
+     if(id==='spectral'){const a=r.time*2.6;q.x+=(p.x+Math.sin(a)*1.65-q.x)*Math.min(1,dt*6);q.z+=(p.z+Math.cos(a)*1.65-q.z)*Math.min(1,dt*6);}
+     this.clock[id]=(this.clock[id]||0)-dt;
+     const target=r.nearest(q);
+     if(target&&dist(q,target)<10){q.yaw=angle(q,target);if(this.clock[id]<=0){this.clock[id]=Math.max(.30,(id==='turret'?.60:.72)/Math.sqrt(v.factor));r.shot({x:q.x+Math.sin(q.yaw)*.4,z:q.z+Math.cos(q.yaw)*.4,y:.61},id==='turret'?'cannon':'fish',q.yaw,10,r.damage()*.73*v.factor,.16,{life:1.4,homing:id==='spectral'});r.emit('activeSkill',q.x,q.z,{id,rank:this.levels[id]});}}
+   }
    this.zones=this.zones.filter(z=>{
      z.life-=dt;z.tick-=dt;if(z.life<=0)return false;
      const targets=r.enemies.filter(e=>e.hp>0&&dist(e,z)<z.r+e.r);
      if(z.kind==='mine'&&targets.length){r.explode(z.x,z.z,1.65*z.r+.65,z.damage,true,'blast');return false;}
      if(z.kind!=='mine'&&z.tick<=0){
-       z.tick=.75;for(const e of targets){r.strike(e,z.damage,'blast');if(z.kind==='poison'){e.poison=1.7;e.poisonPower=Math.max(e.poisonPower,z.damage*.23);}else {e.fire=1.5;e.burnPower=Math.max(e.burnPower,z.damage*.25);}}
+       z.tick=.75;for(const e of targets){r.strike(e,z.damage,'blast');if(z.kind==='poison'){e.poison=1.7;e.poisonPower=Math.max(e.poisonPower,z.damage*.23);}else if(z.kind==='bubble'){e.slow=Math.max(e.slow,1.2);if(!e.boss)e.frozen=Math.max(e.frozen||0,.50);}else{e.fire=1.5;e.burnPower=Math.max(e.burnPower,z.damage*.25);}}
      }return true;
    });
    r.skillReady=this.equipped('spinach')?this.fraction('spinach'):0;

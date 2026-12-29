@@ -273,10 +273,10 @@ export async function makeHero() {
     const m=part(g,new T.OctahedronGeometry(r),col,x,y,z);
     m.scale.y=1.55;
   };
-  for(let id=1;id<=8;id++){
+  for(let id=1;id<=14;id++){
     const top=group(body),head=group(neck,0,-.14,0),aa=arms.map(a=>group(a)),ff=forearms.map(a=>group(a)),ll=legs.map(a=>group(a));
-    const col=[0,0x536a44,0xc27532,0x167d8c,0x8d2534,0x294c76,0x3047a4,0x76243a,0x432a79][id];
-    const trim=[0,0xe6b45b,0xffca36,0x52e2dc,0xf3bc50,0xbfe8ff,0xffd433,0xff9d2b,0x38d6ee][id];
+    const col=[0,0x536a44,0xc27532,0x167d8c,0x8d2534,0x294c76,0x3047a4,0x76243a,0x432a79,0x98532c,0x442438,0x374f67,0x23705d,0x654fa3,0x177d95][id];
+    const trim=[0,0xe6b45b,0xffca36,0x52e2dc,0xf3bc50,0xbfe8ff,0xffd433,0xff9d2b,0x38d6ee,0xe7b061,0xc44953,0xe6ba77,0xffcc65,0x85dcea,0xbfe9df][id];
     if(id===1){ // Reinforced harbor guard: vest, peaked field cap, cartridge belt, high boots.
       coat(top,col,-.18,.92);belt(top,leather,.03);
       for(let side of [-1,1]){
@@ -371,6 +371,61 @@ export async function makeHero() {
       for(let side of [-1,1])solid(head,0x7465bd,side*.69,1.01,-.04,.16,.37,.38);
       solid(top,0x302556,0,.52,-.41,.46,.43,.24);
       cord(head,trim,.049,[-.68,1.15,.20],[-.47,1.43,.56],[0,1.50,.62],[.47,1.43,.56],[.68,1.15,.20]);
+    }else if(id===9){ // Berserker sailor, bronze-and-fur mantle and riveted chest harness.
+      coat(top,col,-.20,.96,.64);belt(top,0x593924,.02);
+      for(let side of [-1,1]){
+        for(let j=0;j<5;j++)solid(top,0xe0bb84,side*(.35+j*.035),.89-.065*j,.1,.16,.11,.28);
+        solid(top,0x6d4233,side*.32,.55,.39,.19,.30,.11);
+        cord(top,trim,.051,[side*.44,.80,.18],[side*.21,.50,.45],[side*.08,.14,.46]);
+      }
+      solid(head,0x6b4634,0,1.47,-.08,.74,.27,.69);drum(head,metal,0,1.34,0,.70,.67,.13,36);
+      for(let s of [-1,1]){solid(head,ivory,s*.67,1.49,-.04,.20,.32,.16).rotation.z=-s*.55;solid(head,trim,s*.58,1.33,.36,.18,.09,.13);}
+      crystal(head,trim,0,1.50,.67,.13);
+      for(let j=0;j<3;j++)solid(top,gold,(j-1)*.13,.31,.51,.046,.07,.035);
+    }else if(id===10){ // Gothic sea-vampire: dramatic flowing cape, raised collar and gentleman hat.
+      coat(top,0x32293d,-.30,.98,.62);belt(top,0x48212f,.04);lapels(top,0xb62a45);
+      for(let s of [-1,1]){solid(top,0x7e2038,s*.33,.82,.02,.19,.25,.26).rotation.z=-s*.25;cord(top,trim,.041,[s*.31,.91,.22],[s*.22,.72,.42],[s*.12,.34,.48]);}
+      const cape=part(top,new T.SphereGeometry(1,32,20,0,pi*2,0,pi*.89),0x621d38,0,.26,-.44);cape.scale.set(.73,.93,.23);
+      for(let s of [-1,1])cord(top,0xe45a65,.026,[s*.42,.86,-.24],[s*.68,.39,-.47],[s*.62,-.24,-.48]);
+      drum(head,0x2b2637,0,1.47,-.07,.61,.58,.45,36);solid(head,0x2b2637,0,1.20,.02,.78,.08,.71);
+      drum(head,0x8f2b43,0,1.30,-.06,.63,.60,.10,36);
+      solid(top,gold,0,.57,.50,.13,.12,.045);crystal(top,0xba2e47,0,.57,.55,.075);
+      for(let j=0;j<3;j++)solid(top,trim,0,.10+j*.12,.47,.035,.035,.03);
+    }else if(id===11){ // Ironclad: broad articulated steel/brass pauldrons, open dome, rivets.
+      coat(top,col,-.16,.98,.70);belt(top,metal,-.01);
+      solid(top,0x718397,0,.55,.40,.48,.33,.16);ring(top,trim,0,.52,.53,.24,.035);
+      for(let s of [-1,1]){
+        solid(top,0x445f77,s*.53,.81,.06,.33,.23,.34);solid(top,trim,s*.54,.91,.07,.29,.10,.30);
+        for(let j=0;j<3;j++)solid(top,gold,s*(.32+j*.12),.65,.55,.046,.046,.025);
+      }
+      solid(head,0x60758a,0,1.48,-.12,.81,.34,.72);
+      for(let s of [-1,1]){solid(head,0x7f8b91,s*.70,.99,-.04,.20,.38,.36);ring(head,trim,s*.71,1.04,.19,.21,.034);}
+      drum(head,metal,0,1.29,-.07,.72,.70,.10,36);crystal(head,trim,0,1.45,.67,.13);
+      for(let k=0;k<2;k++){solid(ff[k],0x657b8e,0,-.30,0,.33,.35,.32);ring(ff[k],trim,0,-.49,.02,.27,.034).rotation.x=pi/2;}
+    }else if(id===12){ // Treasure hunter, compass badge, genuine rolled map and bulging satchel.
+      coat(top,col,-.23,.94,.62);belt(top,0x75472b,.01);
+      for(let s of [-1,1])cord(top,0xc4965a,.073,[s*.45,.88,.13],[s*.30,.60,.36],[s*.14,.21,.47]);
+      solid(top,0x805331,.42,.17,.36,.21,.25,.16);solid(top,trim,.42,.24,.50,.09,.055,.03);
+      drum(top,ivory,-.34,.48,.47,.115,.10,.33,18).rotation.z=-.40;
+      ring(top,gold,0,.65,.51,.17,.036);solid(top,0x23678c,0,.65,.54,.13,.13,.025);
+      crystal(top,trim,0,.65,.57,.067);cap(head,0x245b55,0x6c4b31);
+      solid(head,gold,.59,1.34,.28,.13,.13,.06);ring(head,trim,.59,1.34,.33,.093,.026);
+      for(let j=0;j<3;j++)solid(top,gold,-.39,.14+j*.08,.46,.062,.06,.025);
+    }else if(id===13){ // Sporty acrobat, compact striped bodysuit, bandana and light agile cuffs.
+      coat(top,0x4e3b85,-.13,.89,.57);belt(top,0x24334e,.03,.48);
+      for(let s of [-1,1]){cord(top,trim,.047,[s*.36,.86,.23],[s*.07,.55,.49],[s*.32,.24,.43]);solid(top,0x6b54ac,s*.36,.69,.37,.17,.16,.08);}
+      solid(head,col,0,1.34,-.035,.71,.15,.68);
+      cord(head,trim,.054,[-.65,1.34,0],[-.36,1.39,.49],[0,1.38,.66],[.36,1.37,.51],[.65,1.34,0]);
+      for(let s of [-1,1])solid(head,col,s*.59,1.29,-.48,.12,.20,.36).rotation.z=s*.45;
+      for(let k=0;k<2;k++){ring(ff[k],trim,0,-.63,0,.22,.045).rotation.x=pi/2;cord(ll[k],trim,.034,[-.20,-.43,.09],[0,-.65,.24],[.20,-.43,.09]);}
+    }else if(id===14){ // Tide keeper with shell clasp, long folded sea-coat and wave-crest cap.
+      coat(top,col,-.29,.99,.64);belt(top,0x22516b,-.03);
+      for(let s of [-1,1]){solid(top,trim,s*.47,.81,.02,.24,.15,.30);cord(top,0x88ded8,.050,[s*.35,.86,.14],[s*.20,.56,.48],[s*.33,.28,.40]);}
+      for(let j=0;j<5;j++)solid(top,ivory,(j-2)*.11,.59-.06*Math.abs(j-2),.50,.074,.097,.035);
+      solid(top,gold,0,.48,.52,.13,.085,.035);
+      solid(head,col,0,1.48,-.06,.75,.26,.69);drum(head,0x125a78,0,1.34,-.04,.71,.67,.13,36);
+      for(let j=0;j<5;j++)solid(head,trim,(j-2)*.13,1.58+.055*Math.cos(j),.40,.10,.14+j*.012,.11).rotation.z=(j-2)*.16;
+      for(let s of [-1,1])cord(top,trim,.035,[s*.39,.82,-.24],[s*.61,.32,-.41],[s*.62,-.15,-.40]);
     }
     for(let k=0;k<2;k++){
       paddedArm(aa[k],id===2?0x4e535b:col,trim);
@@ -387,7 +442,7 @@ export async function makeHero() {
     wardrobes.push([top,head,...aa,...ff,...ll]);
   }
   root.userData.costume=(style,dyeId=0)=>{
-    const palette=[0,2,3,1,5,4,7,5,6][style]||0;
+    const palette=[0,2,3,1,5,4,7,5,6,5,7,1,3,6,1][style]||0;
     root.userData.uniform(style?palette:dyeId);
     hat.visible=style===0;
     wardrobes.forEach((gs,i)=>gs.forEach(g=>g.visible=i===style-1));

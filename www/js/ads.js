@@ -6,6 +6,7 @@ export const AD_CONFIG = {
   appId: 'ca-app-pub-7983529419004158~6500007192',
   interstitial: 'ca-app-pub-7983529419004158/3488353556',
   rewardedInterstitial: 'ca-app-pub-7983529419004158/1165442543',
+  regularRewarded: 'ca-app-pub-7983529419004158/6170357211',
   interstitialFreeStages: 3, // ilk 3 bölümde geçiş reklamı yok
   interstitialGapMs: 60000, // iki geçiş reklamı arası en az 60 sn
   afterRewardGapMs: 45000, // ödüllü reklamdan hemen sonra geçiş reklamı yok
@@ -18,7 +19,7 @@ const gate=new RewardGate(adStorage);
 export const rewardWait=()=>gate.seconds();
 const bridge = () => (window.HeroAds && typeof window.HeroAds.show === 'function' ? window.HeroAds : null);
 export const adsNative = () => !!bridge();
-export const rewardSupported=()=>adsNative()||testMode;
+export const rewardSupported=(kind='rewarded')=>testMode||(adsNative()&&(kind!=='regular'||!!AD_CONFIG.regularRewarded));
 const pending = new Map();
 let seq = 0,
   lastInterstitial = 0,
@@ -47,29 +48,29 @@ function show(type) {
 
 export function initAds() {
   const b = bridge();
-  if (b && typeof b.init === 'function') b.init(AD_CONFIG.interstitial, AD_CONFIG.rewardedInterstitial);
+  if (b && typeof b.init === 'function') b.init(AD_CONFIG.interstitial,AD_CONFIG.rewardedInterstitial,AD_CONFIG.regularRewarded);
   // Eski ödül akışları (kostüm, yetenek) aynı ortak sistemi kullanır.
   if (b) window.HeroRewardBridge = { request: () => rewardAd().then((rewarded) => ({ rewarded })) };
 }
 
 // Ödüllü teklif gösterilebilir mi (uygulamada reklam yüklü olmalı)
-export function rewardReady() {
+export function rewardReady(kind='rewarded') {
   const b = bridge();
   if(gate.seconds()>0||gate.active!==null)return false;
   if (!b) return testMode;
   try {
-    return !!b.ready('rewarded');
+    return rewardSupported(kind)&&!!b.ready(kind==='regular'?'regular':'rewarded');
   } catch (e) {
     return false;
   }
 }
 
 // Every voluntary request uses the same cooldown, and only exact reward completion counts.
-export async function rewardAd() {
-  if(!rewardReady())return false;
+export async function rewardAd(kind='rewarded') {
+  if(!rewardReady(kind))return false;
   const token=gate.begin();if(token===null)return false;
   let r={shown:false,rewarded:false};
-  try{if(bridge())r=await show('rewarded');else if(testMode&&typeof window.HeroTestRewardPrompt==='function')r=await window.HeroTestRewardPrompt();}catch{}
+  try{if(bridge())r=await show(kind==='regular'?'regular':'rewarded');else if(testMode&&typeof window.HeroTestRewardPrompt==='function')r=await window.HeroTestRewardPrompt(kind);}catch{}
   if(r.shown)lastReward=Date.now();
   return gate.finish(token,r);
 }

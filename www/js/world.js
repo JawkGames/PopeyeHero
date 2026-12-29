@@ -104,8 +104,11 @@ export class World {
     this.skillAura.visible=false;this.skillAura.renderOrder=5;this.play.add(this.skillAura);
     this.ghosted=false;
     const ghostMaterial=new T.MeshBasicMaterial({color:0x86e2ff,transparent:true,opacity:.48,depthWrite:false});
-    const ghostCopy=o=>{const g=o.isMesh?new T.Mesh(o.geometry,ghostMaterial):new T.Group();g.position.copy(o.position);g.quaternion.copy(o.quaternion);g.scale.copy(o.scale);g.visible=o.visible;for(const c of o.children)g.add(ghostCopy(c));return g;};
+    const ghostCopy=(o,mat=ghostMaterial)=>{const g=o.isMesh?new T.Mesh(o.geometry,mat):new T.Group();g.position.copy(o.position);g.quaternion.copy(o.quaternion);g.scale.copy(o.scale);g.visible=o.visible;for(const c of o.children)g.add(ghostCopy(c,mat));return g;};
     this.decoyHero=ghostCopy(this.hero);this.decoyHero.visible=false;this.play.add(this.decoyHero);
+    this.spectralHero=ghostCopy(this.hero,new T.MeshBasicMaterial({color:0xb4a0ff,transparent:true,opacity:.70,depthWrite:false}));this.spectralHero.visible=false;this.play.add(this.spectralHero);
+    this.turretModel=group(this.play);ball(this.turretModel,0x275a72,0,.10,0,.47,.13,.47);ball(this.turretModel,0xe1b550,0,.21,0,.35,.11,.35);
+    const turretGun=launcher(0);turretGun.scale.setScalar(.66);turretGun.position.set(0,.23,-.12);this.turretModel.add(turretGun);this.turretModel.visible=false;
     this.ordnance = ordnance(this.play);
     this.guns = this.hero.userData.grips.map(grip =>
       Array.from({ length: weapons.length }, (_, i) => {
@@ -204,6 +207,7 @@ export class World {
     if(this.ghosted){this.ghosted=false;this.hero.traverse(o=>{if(o.isMesh)for(const m of(Array.isArray(o.material)?o.material:[o.material]))if(m.userData.heroOpacity){[m.transparent,m.opacity,m.depthWrite]=m.userData.heroOpacity;delete m.userData.heroOpacity;m.needsUpdate=true;}});}
     if(this.skillAura)this.skillAura.visible=false;
     if(this.decoyHero)this.decoyHero.visible=false;
+    if(this.spectralHero)this.spectralHero.visible=false;if(this.turretModel)this.turretModel.visible=false;
     this.previewWeapon=null;
     this.arrive = 0.55;
     this.ship.visible = mode === 'map';
@@ -247,7 +251,7 @@ export class World {
   effect(type, x, z, v) {
     if(type==='bossDefeat'){this.fx.event('boom',x,z,3.2);this.fx.event('win',x,z,v);this.kick=.12;}else this.fx.event(type,x,z,v);
     if(type==='hurt')this.kick=.115;
-    if(type==='chain'){if(this.arcs.length<80)this.arcs.push({x,z,toX:v.x,toZ:v.z,t:0});}
+    if(type==='chain'||type==='grappleLink'){if(this.arcs.length<80)this.arcs.push({x,z,toX:v.x,toZ:v.z,t:0,rope:type==='grappleLink'});}
     if (['hit', 'crit', 'hurt', 'heal'].includes(type) && this.texts.length < 16) {
       const e = document.createElement('b');
       e.className = type;
@@ -286,6 +290,10 @@ export class World {
       this.decoyHero.rotation.y=t*.18;this.decoyHero.rotation.z=.025*sin(t*4);
       this.fx.ring(a.decoy.x,a.decoy.z,.76,0xa7edff);
     }
+    this.spectralHero.visible=!!a.spectral;
+    if(a.spectral){this.spectralHero.position.set(a.spectral.x,.02,a.spectral.z);this.spectralHero.scale.setScalar(.49+.025*sin(t*6));this.spectralHero.rotation.y=a.spectral.yaw;this.fx.ring(a.spectral.x,a.spectral.z,.58,0xb5a0ff);}
+    this.turretModel.visible=!!a.turret;
+    if(a.turret){this.turretModel.position.set(a.turret.x,.02,a.turret.z);this.turretModel.rotation.y=a.turret.yaw;this.fx.ring(a.turret.x,a.turret.z,.6,0x7fe8e7);}
     for(const q of a.zones)if(q.kind==='mine'){
       this.sphere(q.x,.19,q.z,.25,.15,.25,0x394552);
       this.bits(q.x,.32,q.z,.09,.08,.09,0xffc74a);
@@ -405,10 +413,10 @@ export class World {
       const dx=q.toX-q.x, dz=q.toZ-q.z, d=Math.hypot(dx,dz)||1;
       let lx=q.x,lz=q.z;
       for(let i=1;i<=5;i++) {
-        const off=i===5?0:(i%2?1:-1)*0.15;
+        const off=q.rope?Math.sin(i/5*Math.PI)*.08:i===5?0:(i%2?1:-1)*.15;
         const nx=q.x+dx*i/5+dz/d*off, nz=q.z+dz*i/5-dx/d*off;
         const length=Math.hypot(nx-lx,nz-lz), yaw=Math.atan2(nx-lx,nz-lz);
-        this.fx.arc((nx+lx)/2,.44,(nz+lz)/2,length,yaw,q.t);
+        this.fx.arc((nx+lx)/2,.44,(nz+lz)/2,length,yaw,q.t,q.rope);
         lx=nx;lz=nz;
       }
       return true;

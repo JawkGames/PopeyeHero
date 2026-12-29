@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {Run,upgrades} from '../www/js/combat.js';
 import {ACTIVE_SKILLS,hydrateActive,buySkillRank,rewardSkillRank,equipSkill,unequipSkill,moveSkillSlot,resizeSkillSlot,skillGroup,skillGold,skillAdCount,skillValues,activeSetup} from '../www/js/active-skills.js';
-const ids=ACTIVE_SKILLS.map(s=>s.id);assert.equal(new Set(ids).size,20);assert.equal(upgrades.length,68);
+const ids=ACTIVE_SKILLS.map(s=>s.id);assert.equal(new Set(ids).size,26);assert.equal(upgrades.length,74);
 const save=hydrateActive({coins:100000,cleared:20});
 assert.equal(save.activeSlots.length,0);assert.equal(save.activeLevels.spinach,0);
 for(let i=0;i<5;i++){
@@ -56,4 +56,4 @@ for(const id of ids){const [r,e]=sim([id],5);r.player.hp=40;
  const [f]=sim(['boulder'],5);f.ranks.active_boulder=2;f.active.use('boulder');assert(f.shots[0].life>r.shots[0].life&&f.shots[0].size>r.shots[0].size);
 }
 assert(skillValues('dash',5,2).factor>skillValues('dash',1,0).factor);
-console.log('20 skills × 5 ranks, gold/ad escalation, five slots, magnetic pairs, stealth, armor, roll+sprint, boulder scaling, no default spinach passed.');
+console.log('26 skills × 5 ranks, gold/ad escalation, five slots, magnetic pairs, stealth, armor, roll+sprint, boulder scaling, no default spinach passed.');

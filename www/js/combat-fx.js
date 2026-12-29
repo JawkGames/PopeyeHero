@@ -36,7 +36,8 @@ export const SKILL_FX=Object.freeze({
  whirl:style(0x7ac4f0,0xf7fcff,'spiral',2.1,16),heal:style(0x50f5a8,0xfaffb7,'rise',1.35),freeze:style(0x59cfff,0xe7fdff,'ice',3.8,24),
  lightning:style(0xffd64a,0xfffaf1,'bolt',2.0,18),firetrail:style(0xff581c,0xffd45c,'flame',1.0),poison:style(0x7ee242,0xd9ff7c,'mist',2.3),
  decoy:style(0x82b8ff,0xd3f3ff,'rise',1.2),mine:style(0xffac33,0xffe7ae,'blast',1.2),boulder:style(0xbc875b,0xffddad,'debris',1.35),
- magnet:style(0x32d6c6,0xdbffcf,'inward',2.6),time:style(0x9d77ff,0xddccff,'clock',2.6)
+ magnet:style(0x32d6c6,0xdbffcf,'inward',2.6),time:style(0x9d77ff,0xddccff,'clock',2.6),
+ grapple:style(0xd3ac65,0xffdf9a,'inward',1.4),bubbletrap:style(0x57dfff,0xcafffa,'mist',2.0),anchorquake:style(0xb6844f,0xffd58a,'debris',3.15,24),turret:style(0x41c4b9,0xffe18c,'blast',.85,7),rebound:style(0xffb64a,0xfff3c0,'spiral',2.4,15),spectral:style(0x9272e5,0xe5f3ff,'rise',1.4,9)
 });
 const EVENTS={
  hit:style(0xffb844,0xfff4b2,'blast',.42,4),crit:style(0xffbc23,0xfff6b0,'blast',.8,9),hurt:style(0xff3451,0xffbc98,'blast',.75,11),
@@ -62,7 +63,7 @@ export class CombatFX {
  clear(){this.events.length=0;this.begin();for(const b of this.batches)b.flush();}
  glow(x,z,r,c,y=.075){this.halo.draw(x,y,z,r,1,r,c);}
  ring(x,z,r,c,y=.083){this.ripple.draw(x,y,z,r,1,r,c);}
- arc(x,y,z,len,yaw,t){this.streak.draw(x,y,z,.065*(1-t*3),.055,len*.66,0xffdc42,yaw);this.core.draw(x,y,z,.028,.031,len*.58,0xfffde2,yaw);}
+ arc(x,y,z,len,yaw,t,rope=false){this.streak.draw(x,y,z,.065*(1-t*3),.055,len*.66,rope?0xc19353:0xffdc42,yaw);this.core.draw(x,y,z,.028,.031,len*.58,rope?0xffd896:0xfffde2,yaw);}
  muzzle(x,y,z,r,c,yaw){this.core.draw(x,y,z,r*.68,r*.68,r*.68,0xfff8cb);this.streak.draw(x,y,z,r*.80,r*.8,r*2.0,c,yaw);this.glow(x,z,r*3.4,c);if(this.quality>0)this.ring(x,z,r*2.8,c);}
  event(type,x,z,v){
    if(type==='enemyShoot'){const p=style(v.spit?0xff9b32:0xff3459,v.spit?0xffe795:0xffe8aa,'blast',.55,5);this.enqueue(p,x,z,v.y);return;}
@@ -147,13 +148,14 @@ export class CombatFX {
      }
    }
    for(const q of a.zones){
-     const def=q.kind==='poison'?SKILL_FX.poison:q.kind==='mine'?SKILL_FX.mine:SKILL_FX.firetrail;
+     const def=q.kind==='poison'?SKILL_FX.poison:q.kind==='mine'?SKILL_FX.mine:q.kind==='bubble'?SKILL_FX.bubbletrap:SKILL_FX.firetrail;
      this.glow(q.x,q.z,q.r*1.18,def.c,.045);this.ring(q.x,q.z,q.r,def.c,.064);
      if(q.kind==='mine'){this.core.draw(q.x,.29,q.z,.07,.07,.07,abs(sin(t*6))>.55?0xff6142:0xffdd5c);continue;}
      const n=3+this.quality*2;
      for(let i=0;i<n;i++){
        const ang=t*.75+i*TAU/n,phase=(t*.9+i/n)%1,px=q.x+sin(ang)*q.r*.56,pz=q.z+cos(ang)*q.r*.56;
        if(q.kind==='fire')this.streak.draw(px,.18+phase*.33,pz,.08*(1-phase*.6),.16*(1-phase*.6),.08,phase>.5?0xff872f:0xffe66b,ang,.5);
+       else if(q.kind==='bubble'){this.ring(px,pz,.24*(1-phase*.35),0x85edff,.14+phase*.40);this.core.draw(px,.18+phase*.39,pz,.040,.055,.040,0xcaffff);}
        else this.shell.draw(px,.18+phase*.40,pz,.14*(1-phase*.6),.12,.12,phase>.5?0x5eaa34:0xa2e65d);
      }
    }

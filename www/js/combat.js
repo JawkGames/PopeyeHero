@@ -2,6 +2,7 @@
 // No rendering or timers escape a Run, so pausing also suspends every attack.
 import { creatures } from './creatures.js';
 import { classById } from './classes.js';
+import { neutralGear } from './equipment.js';
 import { bossAt, bossProfile, bossCycle } from './bosses.js';
 import { safeStage,biomeFor,stopFor,isBossStage,stageRoster,stageDifficulty,stageSpeed } from './voyage.js';
 import { activeElements, elementMask } from './elements.js';
@@ -59,7 +60,7 @@ export const upgrades = [
   ['flame', 'fire', 'Köz', 'Vuruşların 3 saniye boyunca yakar.', 3, 1],
   ['wave', 'wave', 'Gelgit', 'Çevrende itici bir dalga yaratır. Her rütbede güçlenir.', 3, 1],
   ['watch', 'clock', 'Hızlı Saat', 'Ispanak gücü %35 hızlı dolar.', 3, 1],
-  ['regain', 'spinach', 'Taze Ispanak', 'Her 8 düşmanda 4 can yenilersin.', 3, 1],
+  ['regain', 'regen-spinach', 'Taze Ispanak', 'Her 8 düşmanda 4 can yenilersin.', 3, 1],
   ['ricochet', 'boomerang', 'Sekme', 'Her rütbede bir ek hedefe seker; delme son sekmeden sonra başlar.', 3, 1],
   ['mine', 'bomb', 'Derinlik Mayını', 'Kalabalığa otomatik bomba atarsın. Her rütbede hızlanır.', 3, 1],
   ['fish', 'fish', 'Uçan Balık', 'Ek bir güdümlü balık düzenli olarak hedef arar.', 3, 1],
@@ -67,8 +68,8 @@ export const upgrades = [
   ['double', 'parallel', 'Yan Yana Atış', 'Her rütbe yan yana bir ek atış açar.', 2, 1],
   ['gem', 'gem', 'Kristal Ustası', 'Deneyim kazancın %50 artar. Tüm kristalleri çekersin.', 1, 2],
   ['blast', 'skull', 'Zincir Tepkisi', 'Düşen her düşman etrafına patlama hasarı verir.', 2, 2],
-  ['fury', 'spinach', 'Demir İrade', 'Ispanak gücün 2 saniye daha uzun sürer.', 2, 2],
-  ['surge', 'bolt', 'Fırtına', 'Her altıncı atışta çevrene 12 mermi fırlatırsın.', 1, 2],
+  ['fury', 'iron-will', 'Demir İrade', 'Ispanak gücün 2 saniye daha uzun sürer.', 2, 2],
+  ['surge', 'burst-nova', 'Fırtına', 'Her altıncı atışta çevrene 12 mermi fırlatırsın.', 1, 2],
   ['dual', 'dual', 'Çift Silah', 'İkinci eline silah alır, iki elden ateş edersin.', 1, 1],
   ['burstfire', 'burstfire', 'Ardışık Yaylım', 'Her rütbe arka arkaya bir ek atış ekler.', 2, 1],
   ['fan', 'fan', 'Yelpaze Atışı', 'Her rütbe sağa ve sola bir açılı mermi ekler.', 2, 1],
@@ -109,7 +110,7 @@ export function rollTier(random,luck=0) {
 }
 // Attack coverage is semantic, not rarity: purely defensive/economy cards do
 // not satisfy the guaranteed offensive slot.
-const OFFENSE=new Set('punch haste crit pierce freeze focus anchor flame wave ricochet mine fish double blast surge dual burstfire fan rear cross firebrand frostbite stormshot venom splash seek heavy range breaker evolve nova ember siphon shatter precision active_wave active_whirl active_lightning active_firetrail active_poison active_mine active_boulder active_rage active_spinach active_roll'.split(' '));
+const OFFENSE=new Set('punch haste crit pierce freeze focus anchor flame wave ricochet mine fish double blast surge dual burstfire fan rear cross firebrand frostbite stormshot venom splash seek heavy range breaker evolve nova ember siphon shatter precision active_wave active_whirl active_lightning active_firetrail active_poison active_mine active_boulder active_rage active_spinach active_roll active_grapple active_bubbletrap active_anchorquake active_turret active_rebound active_spectral'.split(' '));
 export const offensiveCard=id=>OFFENSE.has(id);
 export const pityWeight=miss=>Math.min(8,(10+(miss>0?2**Math.min(6,miss-1):0))/10);
 function weightedCard(pool,pity,luck){
@@ -136,7 +137,7 @@ const roles = {
 export function bossForStage(stage){return bossAt(Math.max(1,Math.floor(stage)));}
 
 export class Run {
-  constructor(stage, stats = {}, weapon = 0, emit = () => {}, classId = 'sailor', activeSetup = {}) {
+  constructor(stage, stats = {}, weapon = 0, emit = () => {}, classId = 'sailor', activeSetup = {}, gear = null) {
     this.stage=safeStage(stage);
     this.biome=biomeFor(this.stage);this.region=Math.floor(this.biome/5);this.local=stopFor(this.stage);
     this.bossStage=isBossStage(this.stage);this.bossCycle=bossCycle(this.stage);
@@ -145,11 +146,13 @@ export class Run {
     this.bossIntro=0;this.clearing=0;this.defeatDelay=0;this.defeatedBoss=null;
     this.emit = emit;
     this.character = classById(classId);
+    this.gear={...neutralGear(),...(gear||{})};
+    this.gearClock={ward:0,evade:0,tempest:0,tide:0,leechWindow:-1,leechUsed:0};
     this.weapon = this.character.weapon ?? (weapons[weapon] && weapon < 6 ? weapon : 0);
     this.stats = {};
     for (const key of ['damage', 'hp', 'speed', 'rate', 'magnet', 'armor', 'crit', 'luck'])
       this.stats[key] = clamp(Number(stats[key]) || 0, 0, 20);
-    const hp = Math.round((100 + this.stats.hp * 8) * (this.character.hp || 1));
+    const hp = Math.round((100+this.stats.hp*8+this.gear.hp)*(this.character.hp||1));
     this.player = {
       x: 0,
       z: 0,
@@ -215,7 +218,7 @@ export class Run {
   damage() {
     const r = this.ranks;
     return (
-      (1 + this.stats.damage * 0.08) * (1 + r.punch * 0.25 + r.focus * 0.15) * (this.player.power > 0 ? 1.45 : 1) * this.active.damage() * (this.adBuff.dmg > 0 ? 2 : 1) * 16
+      (1+this.stats.damage*.08)*(1+this.gear.damage)*(1+Math.min(1.05,this.gear.rage+(this.character.rage||0))*(1-this.player.hp/this.player.maxHp))*(1+r.punch*.25+r.focus*.15) * (this.player.power > 0 ? 1.45 : 1) * this.active.damage() * (this.adBuff.dmg > 0 ? 2 : 1) * 16
     );
   }
 
@@ -408,7 +411,7 @@ export class Run {
     if(this.result||this.player.hp<=0)return;
     for(const d of this.drops)if(d.kind==='coin')this.gold+=d.value;
     this.drops.length=0;this.clearThreats();this.boss=null;
-    this.gold+=Math.round((this.bossStage?45:22)+this.stage*(this.bossStage?1.15:.72));
+    this.gold+=Math.round(((this.bossStage?45:22)+this.stage*(this.bossStage?1.15:.72))*(1+Math.min(.60,this.gear.gold+(this.character.gold||0))));
     this.finish('win');
   }
   director(dt) {
@@ -533,7 +536,7 @@ export class Run {
       this.fireVolley(target);
       for (let i = 1; i <= r.burstfire; i++) this.pendingVolleys.push(this.time + i * 0.105);
       this.pendingVolleys.sort((a,b) => a-b);
-      this.attack = Math.max(this.weapon===7?.065:.12, w.period / (1 + this.stats.rate * 0.04) / (1 + r.haste * 0.22 + r.evolve * 0.16) / (p.power > 0 ? 1.55 : 1) / this.active.rate() / (this.adBuff.rate > 0 ? 2 : 1));
+      this.attack = Math.max(this.weapon===7?.065:.12, w.period / (1 + this.stats.rate * 0.04) / (1 + r.haste * 0.22 + r.evolve * 0.16) / (p.power > 0 ? 1.55 : 1) / this.active.rate() / (1+this.gear.rate) / (this.adBuff.rate > 0 ? 2 : 1));
     }
     if (r.nova && !this.clock.nova) {
       this.clock.nova = 6.4 - r.nova * 0.75;
@@ -566,6 +569,8 @@ export class Run {
       this.clock.fish = 2;
       for (let i = 0; i < r.fish; i++) this.shot(p, 'fish', a + (i - 1) * 0.8, 8, dmg * 25, 0.24, { homing: true });
     }
+    const tideStrength=Math.min(2.65,this.gear.tide+(this.character.tide||0));
+    if(tideStrength>0&&this.time>=this.gearClock.tide&&distance(p,target)<4.3){this.gearClock.tide=this.time+Math.max(3.8,9/Math.max(.85,tideStrength));this.explode(p.x,p.z,2.35+tideStrength*.40,this.damage()*.72*tideStrength,true,'blast');}
     if (r.wave && !this.clock.wave) {
       this.clock.wave = 6 - r.wave * 0.6;
       this.explode(p.x, p.z, 2.5 + r.wave * 0.4, dmg * 22 * r.wave, true);
@@ -578,9 +583,17 @@ export class Run {
     p.hp += n;
     this.emit('heal', p.x, p.z, n);
   }
+  gearHeal(amount){
+    const window=Math.floor(this.time);
+    if(this.gearClock.leechWindow!==window){this.gearClock.leechWindow=window;this.gearClock.leechUsed=0;}
+    const p=this.player,allowed=Math.min(Math.max(0,amount),Math.max(0,p.maxHp*.065-this.gearClock.leechUsed),Math.max(0,p.maxHp-p.hp));
+    if(allowed>0){this.heal(allowed);this.gearClock.leechUsed+=allowed;}
+  }
   hurt(base) {
     const p = this.player;
     if (p.invul > 0 || p.hp <= 0 || this.adBuff.guard > 0 || this.active.protected()) return;
+    if(this.character.evade&&p.moving&&this.time>=this.gearClock.evade){this.gearClock.evade=this.time+this.character.evade;p.invul=.45;this.emit('activeSkill',p.x,p.z,{id:'roll',rank:1});return;}
+    if(this.gear.ward>0&&this.time>=this.gearClock.ward){this.gearClock.ward=this.time+Math.max(6,14/this.gear.ward);p.invul=.55;this.emit('activeSkill',p.x,p.z,{id:'shield',rank:1});return;}
     if (p.guard) {
       p.guard = false;
       p.invul = 0.85;
@@ -593,7 +606,7 @@ export class Run {
       Math.round(
         base *
           (1 + 0.017 * (this.stage - 1)) *
-          (1 - Math.min(0.65, this.stats.armor * 0.025 + this.ranks.shell * 0.15)) * (1-this.active.shield()),
+          (1-Math.min((this.gear.armor>0||this.character.armor) ? .73 : .65,this.stats.armor*.025+this.ranks.shell*.15+this.gear.armor+(this.character.armor||0))) * (1-this.active.shield()),
       ),
     );
     p.hp = Math.max(0, p.hp - dmg);
@@ -604,10 +617,19 @@ export class Run {
   strike(e, amount, kind = '') {
     if (e.hp <= 0) return;
     const r = this.ranks,
-      proc = kind !== 'dot' && kind !== 'blast';
-    const crit = proc && rnd() < 0.05 + 0.02 * this.stats.crit + 0.12 * r.crit;
+      proc = kind !== 'dot' && kind !== 'blast' && kind !== 'gear';
+    const crit=proc&&rnd()<Math.min(.95,.05+.02*this.stats.crit+.12*r.crit+this.gear.crit);
     const dmg = Math.max(1, Math.round(amount * (e.armorTime>0?.62:1) * (crit ? 2 + r.precision * 0.25 : 1) * (proc && (e.boss || e.role === 'tank') ? 1 + r.breaker * 0.35 : 1) * (proc && e.slow ? 1 + r.shatter * 0.16 : 1)));
+    const inflicted=Math.min(e.hp,dmg);
     e.hp -= dmg;
+    if(proc){
+      this.gearHeal(inflicted*Math.min(.11,this.gear.lifesteal+(this.character.lifesteal||0)));
+      if(this.gear.tempest>0&&this.time>=this.gearClock.tempest){
+        this.gearClock.tempest=this.time+Math.max(1.4,4.5/this.gear.tempest);
+        const other=this.enemies.filter(x=>x!==e&&x.hp>0&&distance(e,x)<4.4).sort((a,b)=>distance(e,a)-distance(e,b))[0];
+        if(other){this.emit('chain',e.x,e.z,{x:other.x,z:other.z});this.strike(other,this.damage()*.55*this.gear.tempest,'gear');this.emit('electric',other.x,other.z,other.r);}
+      }
+    }
     e.flash = 0.095;
     this.emit(crit ? 'crit' : 'hit', e.x, e.z, dmg);
     if (!proc || e.hp <= 0) return;
@@ -1080,6 +1102,7 @@ export class Run {
         this.kills++;
         this.emit('kill', e.x, e.z, e.index);
         if (this.ranks.regain && this.kills % 8 === 0) this.heal(4 * this.ranks.regain);
+        if(this.gear.killHeal>0&&!e.baby&&!e.exploded)this.gearHeal(this.gear.killHeal);
         if (e.boss) {
           defeated = true;
           continue;
@@ -1088,12 +1111,12 @@ export class Run {
         if (e.role === 'split' && !e.baby && this.enemies.length < MAX_ENEMIES - 2) {
           for (const dir of [-1, 1]) this.spawnEnemy(e.index, e.x + dir * 0.5, e.z, false, true);
         }
-        const luck = 1 + this.stats.luck * 0.02 + this.ranks.luck * 0.35;
+        const luck=1+this.stats.luck*.02+this.ranks.luck*.35+this.gear.luck;
         if (!e.baby || rnd() < 0.55) this.drop(e, 'gem', e.elite ? 3 : 1);
         const chance = rnd() / luck;
         if (chance < 0.024 && this.active.equipped('spinach')) this.drop(e, 'spinach', 0.35);
         else if (chance < 0.052) this.drop(e, 'heart', 13);
-        else if (chance < 0.235) this.drop(e, 'coin', 2 + this.ranks.gold + Math.floor(this.stage / 28));
+        else if (chance < 0.235) this.drop(e,'coin',Math.round((2+this.ranks.gold+Math.floor(this.stage/28))*(1+Math.min(.60,this.gear.gold+(this.character.gold||0)))));
         if (this.ranks.ember && e.fire && !e.baby) {
           this.emit('splash', e.x, e.z, 1.65);
           for (const f of this.enemies) if (f.hp > 0 && distance(e,f) < 1.65) {
@@ -1111,7 +1134,7 @@ export class Run {
   }
   collect(dt) {
     const p = this.player;
-    const radius = (1.8 + this.stats.magnet * 0.15 + this.ranks.pull * 1.4) * (this.character.magnet||1);
+    const radius=(1.8+this.stats.magnet*.15+this.ranks.pull*1.4+this.gear.magnet)*(this.character.magnet||1);
     this.drops = this.drops.filter((d) => {
       d.age += dt;
       const r = distance(d, p);
@@ -1126,7 +1149,7 @@ export class Run {
       if (d.kind === 'heart') this.heal(d.value);
       if (d.kind === 'spinach') this.active.spinachPickup(d.value);
       if (d.kind === 'coin') this.gold += d.value;
-      if (d.kind === 'gem') this.xp = Math.round((this.xp + d.value * GEM_XP_MULTIPLIER * (1 + 0.5 * this.ranks.gem) * (this.adBuff.xp > 0 ? 2 : 1))*1000)/1000;
+      if (d.kind === 'gem') this.xp = Math.round((this.xp + d.value * GEM_XP_MULTIPLIER*(1+Math.min(.30,this.gear.xp+(this.character.xp||0)))*(1+.5*this.ranks.gem) * (this.adBuff.xp > 0 ? 2 : 1))*1000)/1000;
       this.emit('pickup', d.x, d.z, d.kind);
       return false;
     });
@@ -1141,7 +1164,7 @@ export class Run {
     if (this.result || this.offers || !Number.isFinite(dt) || dt <= 0) return;
     const p = this.player,
       r = this.ranks;
-    const speed = 4.1 * (1 + 0.02 * this.stats.speed) * (1 + 0.15 * r.speed) * (this.character.speed||1) * this.active.speed();
+    const speed = 4.1 * (1 + 0.02 * this.stats.speed) * (1 + 0.15 * r.speed) *(this.character.speed||1)*(1+this.gear.speed)*this.active.speed();
     const len = hypot(dx, dz);
     p.moving = len > 0.03;
     // Prevent tunnelling even if the display falls below 30 frames per second.

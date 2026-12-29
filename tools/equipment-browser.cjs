@@ -1,0 +1,33 @@
+const browser=require('./browser.cjs'),assert=require('node:assert/strict');
+browser(async(p,u)=>{
+ const errors=[];p.on('pageerror',e=>errors.push(e.message));p.on('response',r=>{if(r.status()>=400)errors.push(r.url());});
+ await p.addInitScript(()=>{if(!localStorage.getItem('popeye-hero-v1'))localStorage.setItem('popeye-hero-v1',JSON.stringify({coins:100000,cleared:25,stats:{life:3,punch:2},activeLevels:{grapple:1,bubbletrap:1,anchorquake:1,turret:1,rebound:1,spectral:1},activeSlots:['grapple','bubbletrap','anchorquake','turret','rebound','spectral'].map((id,i)=>({id,x:.22+(i%3)*.32,y:.22+Math.floor(i/3)*.46})),tutorial:false}));const now=Date.now.bind(Date);window.adClock=0;Date.now=()=>now()+window.adClock;});
+ await p.route('**/js/main.js',async route=>{const r=await route.fetch();await route.fulfill({response:r,body:(await r.text())+'\nwindow.test={world,save,get run(){return run},get page(){return page},get panel(){return panel},gearBonuses,store};let testLast=0;const testRender=world.r.render.bind(world.r);world.r.render=(...a)=>{if(performance.now()-testLast>180){testLast=performance.now();testRender(...a)}};'});});
+ await p.goto(u+'/?testads=1');await p.waitForFunction(()=>window.test?.page==='home',null,{timeout:90000});
+ const tap=async n=>{const l=p.locator('[data-cmd="'+n+'"]').first();await l.waitFor({timeout:20000});await l.click({timeout:20000});};
+ const state=()=>p.evaluate(()=>JSON.parse(JSON.stringify(test.save.equipment)));
+ const panel=async n=>p.waitForFunction(n=>test.panel===n,n,{timeout:20000});
+ const advance=async()=>{await p.evaluate(()=>window.adClock+=91000);await p.waitForFunction(()=>!document.querySelector('[data-cmd="adWatch"]')?.disabled);};
+ const watch=async(kind,complete=true)=>{await tap('adWatch');await panel('testAd');assert((await p.locator('.adPanel,.modal').allTextContents()).join(' ').includes(kind)||await p.getByText(kind,{exact:false}).count()>0);if(complete){await p.waitForFunction(()=>document.querySelector('[data-cmd="testAdComplete"]')&&!document.querySelector('[data-cmd="testAdComplete"]').disabled);await tap('testAdComplete');}else await tap('testAdCancel');};
+ await tap('shop');console.log('inventory loaded');assert.equal(await p.locator('.gearSlot').count(),6);assert.equal(await p.getByText('Eğitim',{exact:true}).count(),0);
+ await tap('tab:2');assert.equal(await p.locator('.chestOdds span').count(),5);
+ await tap('chestOpen:dailyFree');await panel('loot');assert.equal(await p.locator('.lootChoices .gearItem').count(),3);const first=(await state()).pending;
+ await tap('closeLoot');await tap('chestResume');assert.deepEqual((await state()).pending,first);
+ await tap('chestChoose:0');await panel('lootResult');assert.equal((await state()).inventory.length,1);
+ await tap('lootInventory');const firstUid=(await state()).inventory[0].uid;await tap('gearSelect:'+firstUid);await tap('gearEquip:'+firstUid);
+ assert.equal(Object.keys((await state()).equipped).length,1);assert(await p.evaluate(()=>Object.values(test.gearBonuses(test.save)).some(v=>typeof v==='number'&&v>0)));
+ await tap('tab:2');await tap('chestOpen:token');await panel('loot');const before=(await state()).pending;
+ await tap('chestReroll');await panel('adOffer');await watch('Ödüllü geçiş',false);await panel('adOffer');await tap('adSkip');await panel('loot');assert.deepEqual((await state()).pending,before);
+ await tap('chestReroll');await panel('adOffer');assert(await p.locator('[data-cmd=adWatch]').isDisabled());await advance();await watch('Ödüllü geçiş');await panel('loot');assert.equal((await state()).pending.rerolls,1);assert(await p.locator('[data-cmd=chestReroll]').isDisabled());
+ await tap('chestAll');await panel('adOffer');await advance();await watch('Ödüllü reklam');await panel('lootResult');assert.equal((await state()).inventory.length,4);assert.equal((await state()).pending,null);
+ await tap('closeLoot');await tap('dailyAd');await panel('adOffer');await advance();await watch('Ödüllü reklam');await panel('adOffer');assert.equal((await state()).daily.ads,1);
+ await advance();await watch('Ödüllü reklam',false);await panel('adOffer');assert.equal((await state()).daily.ads,1);await tap('adSkip');
+ await tap('dailyAd');await panel('adOffer');await advance();await watch('Ödüllü reklam');await panel('adOffer');assert.equal((await state()).daily.ads,2);await advance();await watch('Ödüllü reklam');await p.waitForFunction(()=>test.save.equipment.rewardTokens===1);assert.equal((await state()).daily.ads,3);assert.equal(await p.locator('[data-cmd=dailyAd]').count(),0);
+ await tap('chestOpen:dailyReward');await panel('loot');await tap('chestChoose:2');await panel('lootResult');await tap('lootInventory');assert.equal((await state()).inventory.length,5);
+ console.log('chest and ad checks complete');await tap('wardrobe');assert.equal(await p.locator('.classTile').count(),15);await tap('try:9');await tap('buySuit');assert.equal(await p.evaluate(()=>test.save.classOwned.includes('berserker')),true);assert(await p.locator('[data-cmd=wear]').isDisabled());
+ await p.evaluate(()=>test.store());await p.reload({waitUntil:'domcontentloaded',timeout:90000});await p.waitForFunction(()=>window.test?.page==='home',null,{timeout:90000});assert.equal((await state()).inventory.length,5);assert.equal((await state()).daily.ads,3);assert.equal(Object.keys((await state()).equipped).length,1);assert.equal(await p.evaluate(()=>test.save.stats.life),3);assert.equal(await p.evaluate(()=>test.save.classId),'berserker');
+ console.log('save/reload and class checks complete');await tap('start');await p.waitForSelector('.voyageScreen');await tap('start');await p.waitForSelector('.battle',{timeout:90000});
+ assert.equal(await p.evaluate(()=>test.run.character.id),'berserker');assert(await p.evaluate(()=>test.run.gear.damage>0||test.run.gear.hp>0||test.run.gear.armor>0||test.run.gear.crit>0||test.run.gear.speed>0||test.run.gear.magnet>0));assert.equal(await p.locator('.battleSkill').count(),6);
+ for(const id of ['grapple','bubbletrap','anchorquake','turret','rebound','spectral']){const l=p.locator('[data-cmd="skillUse:'+id+'"]');await l.click({timeout:15000});assert(await p.evaluate(id=>test.run.active.left(id)>0,id));}
+ assert.deepEqual(errors,[]);console.log('Actual '+p.viewportSize().width+'px browser: six-slot inventory, pending chest, cancellation, RI one reroll, regular claim-all, 3 separate daily rewards, save reload, new class, six real skill clicks, actual gear stats passed.');
+},Number(process.argv[2]||430),Number(process.argv[3]||890)).catch(e=>{console.error(e);process.exitCode=1});
