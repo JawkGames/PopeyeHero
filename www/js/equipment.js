@@ -28,6 +28,15 @@ export const SETS=Object.freeze([
  set('guardian','Muhafız',{hp:3,armor:.008},{ward:1,hp:12},'Belirli aralıkta bir darbeyi tamamen durdurur',['Muhafız tacı','Kalkan mührü','Korumalı halka','Muhafız çekirdeği','Kaya tabanı','Kalkan adımı']),
  set('berserker','Öfke',{damage:.020,rage:.008},{damage:.045,rage:.30},'Can azaldıkça gerçek vuruş hasarı artar',['Öfke tacı','Kanatlı yumruk','Alev mührü','Öfke kalbi','Köz adımı','Öfke pençesi']),
  set('tide','Gelgit',{cooldown:.009,magnet:.052},{tide:1,cooldown:.045},'Yakın düşmanlara periyodik gelgit darbesi',['Gelgit tacı','Dalga mührü','Mercan bağı','Okyanus kalbi','Köpük izleri','Deniz akıntısı']),
+ set('frost','Buzul',{armor:.010,crit:.006},{armor:.040,crit:.055},'Soğukkanlı savunma ve kritik isabet',['Buzul tacı','Kristal mühür','Don halkası','Buz çekirdeği','Kırağı kanadı','Buz tabanı']),
+ set('volcano','Volkan',{damage:.017,rate:.010},{damage:.073,rate:.047},'Kesintisiz güçlü ve seri ateş',['Lav tacı','Volkan mührü','Obsidyen halka','Magma kalbi','Köz kanadı','Lav tabanı']),
+ set('verdant','Zümrüt',{hp:3,killHeal:.07},{hp:18,killHeal:.85,lifesteal:.012},'Yenilen düşmanlarla ayakta kalma',['Yeşim tacı','Filiz mührü','Sarmaşık halkası','Orman kalbi','Yaprak kanadı','Yeşim tabanı']),
+ set('sun','Güneş',{xp:.009,damage:.012},{xp:.048,damage:.050},'Daha hızlı deneyim ve güçlü saldırı',['Güneş tacı','Şafak mührü','Gün ışığı halkası','Güneş çekirdeği','Şafak kanadı','Altın ışık']),
+ set('moon','Ay Işığı',{cooldown:.012,crit:.006},{cooldown:.060,crit:.047},'Daha sık aktif yetenek ve kritik vuruş',['Ay tacı','Hilal mührü','Ay taşı halkası','Ay kalbi','Gece kanadı','Ay izi']),
+ set('engineer','Mühendis',{rate:.012,cooldown:.006},{rate:.071,cooldown:.040},'Seri atış ve daha kısa yetenek bekleme süresi',['Dişli tacı','Piston mührü','Pirinç halka','Makine çekirdeği','Türbin kanadı','Dişli taban']),
+ set('coral','Mercan',{magnet:.085,gold:.012},{magnet:.46,gold:.065,armor:.018},'Geniş toplama alanı, altın ve hafif koruma',['Mercan tacı','İnci mührü','Kabuk halkası','Mercan kalbi','İnci kanadı','Deniz kabuğu']),
+ set('specter','Hayalet',{speed:.010,rage:.012},{speed:.048,rage:.24,lifesteal:.012},'Hızlı hareket ve azalan canla güçlenme',['Oniks tacı','Ruh mührü','Sis halkası','Hayalet çekirdeği','Gölge kanadı','Gece izi']),
+
 ]);
 const mapSet=new Map(SETS.map(s=>[s.id,s])),mapSlot=new Map(SLOTS.map(s=>[s.id,s]));
 export const itemIcon=(set,slot)=>'equip-'+set+'-'+slot;
@@ -107,7 +116,7 @@ export function candidates(pity,random=Math.random){
  for(let i=0;i<3;i++){
   let x;for(let retry=0;retry<30;retry++){
    const tier=i===0&&pity>=CHEST_PITY?Math.max(2,rollRarity(random)):rollRarity(random);
-   x={set:SETS[Math.min(7,Math.floor(random()*SETS.length))].id,slot:SLOTS[Math.min(5,Math.floor(random()*SLOTS.length))].id,tier};
+   x={set:SETS[Math.min(SETS.length-1,Math.floor(random()*SETS.length))].id,slot:SLOTS[Math.min(5,Math.floor(random()*SLOTS.length))].id,tier};
    if(!seen.has(x.set+':'+x.slot+':'+x.tier))break;
   }
   if(seen.has(x.set+':'+x.slot+':'+x.tier)){const start=SLOTS.findIndex(s=>s.id===x.slot);for(let j=1;j<=6;j++){const slot=SLOTS[(start+j)%6].id;if(!seen.has(x.set+':'+slot+':'+x.tier)){x={...x,slot};break;}}}

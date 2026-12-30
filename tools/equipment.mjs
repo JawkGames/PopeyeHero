@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {SETS,SLOTS,RARITIES,rollRarity,hydrateEquipment,gearBonuses,itemStats,awardMilestone,openChest,resolveChest,rerollChest,refreshDaily,dailyAdReward,equipItem,unequipItem,compareItem,findDuplicate,forgeItem,salvageItem,forgeCost,CHEST_PRICE,CHEST_PITY} from '../www/js/equipment.js';
 import {Run} from '../www/js/combat.js';
-assert.equal(SETS.length,8);assert.equal(SLOTS.length,6);assert.deepEqual(RARITIES.map(r=>r.weight),[25,15,6,3,1]);
+assert.equal(SETS.length,16);assert.equal(SLOTS.length,6);assert.deepEqual(RARITIES.map(r=>r.weight),[25,15,6,3,1]);
 const bins=[0,0,0,0,0];for(let i=0;i<10000;i++)bins[rollRarity(()=>((i+.5)/10000))]++;assert.deepEqual(bins,[5000,3000,1200,600,200]);
 const day='2026-12-30',save=hydrateEquipment({coins:10000,cleared:20,stats:{damage:7,hp:4}},day);assert.deepEqual(save.stats,{damage:7,hp:4});
 const tokens=save.equipment.tokens;assert(tokens>=6);assert.equal(awardMilestone(save,20),0);assert.equal(awardMilestone(save,25),1);assert.equal(awardMilestone(save,25),0);
@@ -33,4 +33,4 @@ assert.deepEqual(gearBonuses(mixed).setBonuses,{vampire:3,guardian:3});
 mixed.equipment.inventory.push({uid:'dup',set:'vampire',slot:SLOTS[0].id,tier:1,rank:1});assert(findDuplicate(mixed,'e0'));assert(forgeItem(mixed,'e0',true));assert.equal(mixed.equipment.inventory.find(i=>i.uid==='e0').rank,2);assert(!findDuplicate(mixed,'e0'));
 mixed.equipment.essence=100;assert(forgeItem(mixed,'e0',false));assert.equal(mixed.equipment.inventory.find(i=>i.uid==='e0').rank,3);
 const saved=hydrateEquipment(JSON.parse(JSON.stringify(mixed)),day);assert.deepEqual(saved.equipment.equipped,mixed.equipment.equipped);assert.deepEqual(gearBonuses(saved),gearBonuses(mixed));
-console.log('48 talismans, 8 real 3/6 bonuses, mixed 3+3, exact rarity rates, daily/milestone, chest atomicity/reroll/claim-all, forge and lossless saves passed.');
+console.log('96 talismans, 16 real 3/6 bonuses, mixed 3+3, exact rarity rates, daily/milestone, chest atomicity/reroll/claim-all, forge and lossless saves passed.');

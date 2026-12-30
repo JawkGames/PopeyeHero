@@ -328,7 +328,7 @@ export class World {
     h.position.set(p.x, 0.012, p.z);
     h.scale.setScalar((p.power ? 0.66 : 0.56) * (p.flash ? 0.93 : 1));
     const aim=a.motion?.yaw??p.yaw;h.rotation.y += Math.atan2(sin(aim - h.rotation.y), cos(aim - h.rotation.y)) * Math.min(1, 21 * dt);
-    h.userData.pose(t, dt, p.moving, p.firing, !!p.power, false, true, !!run.ranks.dual, p.firingLeft, p.firingRight,a.motion?.roll?Math.PI*2*Math.max(0,Math.min(1,1-a.motion.remaining/a.motion.distance)):0);
+    h.userData.pose(t, dt, p.moving, p.firing, !!p.power, false, true, !!run.ranks.dual, p.firingLeft, p.firingRight,a.motion?.roll?Math.PI*2*Math.max(0,Math.min(1,1-a.motion.remaining/a.motion.distance)):0, (a.motion?.yaw??p.moveYaw??p.yaw)-h.rotation.y);
     // Each flashed weapon uses its real rig muzzle, not the character origin.
     h.updateMatrixWorld(true);
     this.guns.forEach((hand, i) => {

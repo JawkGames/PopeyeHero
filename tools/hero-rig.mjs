@@ -47,6 +47,13 @@ for(const c of classes){
   }
   grips[1].remove(weapon);
 }
+// Identical gait phase, different movement vector in facing-space.
+const legs=hero.getObjectsByProperty('name','TrouserBoot').map(m=>m.parent);
+pose(1,.117,true,0,false,false,true,false,0,0,0,0);
+const angles=angle=>{pose(1,0,true,0,false,false,true,false,0,0,0,angle);return legs.map(l=>[l.rotation.x,l.rotation.y,l.rotation.z]);};
+const forward=angles(0),backward=angles(Math.PI),right=angles(Math.PI/2),left=angles(-Math.PI/2),diagonal=angles(Math.PI/4);
+for(let i=0;i<2;i++){assert(Math.abs(forward[i][0])>.1);assert(Math.abs(forward[i][0]+backward[i][0])<1e-6);assert(Math.abs(right[i][0])<1e-6);assert(Math.abs(left[i][0])<1e-6);assert(Math.abs(right[i][2]-left[i][2])>.1);assert(Math.abs(diagonal[i][0])>.07);}
+console.log('Directional gait: forward, backward, right, left and diagonal body-relative poses passed.');
 for(let i=0;i<outfits.length;i++)costume(0,i);
 assert.equal(hero.userData.costumeStyle,0);
 assert.ok(maxFaces<100000);

@@ -1,4 +1,6 @@
 import { outfits } from './hero.js';
+import { hydrateEnergy,recoverEnergy,nextEnergySeconds,spendEnergy,grantEnergy,refillEnergy,MAX_ENERGY } from './energy.js';
+import { captureRun,restoreRun,validCheckpoint } from './checkpoint.js';
 import { classes, classById, hydrateClasses, unlockClass, finishReward } from './classes.js';
 import { createPreviewUnlock } from './preview-unlock.js';
 import { ACTIVE_SKILLS, skillDef, hydrateActive, skillLevel, skillGold, skillAdCount,
@@ -12,7 +14,7 @@ import { Run, weapons, upgrades, bossForStage, waveProgress, enemyProgress } fro
 import { bossProfile, bossCycle, cycleName } from './bosses.js';
 import { BIOMES,groupFor,biomeFor,cycleFor,stopFor,stageRoster,voyageBoss,isBossStage,groupStage,nextStage,stopName } from './voyage.js';
 import * as audio from './audio.js';
-import { initAds, adsNative, rewardReady, rewardSupported, rewardWait, rewardAd, interstitialAd, pickFieldOffer, FIELD, DRAFT_OFFERS, RESULT_OFFERS, REVIVE_OFFER } from './ads.js';
+import { initAds, adsNative, rewardReady, rewardSupported, rewardWait, rewardAd, interstitialAd, pickFieldOffer, FIELD, FIELD_OFFERS, DRAFT_OFFERS, RESULT_OFFERS, REVIVE_OFFER } from './ads.js';
 
 const $ = (s) => document.querySelector(s),
   ui = $('#ui'),
@@ -58,7 +60,8 @@ const save = {
 };
 save.graphicsTier=graphicsLevel(save.graphicsTier);
 hydrateClasses(save);
-migrateSkillLayout(save);hydrateActive(save);hydrateEquipment(save);
+migrateSkillLayout(save);hydrateActive(save);hydrateEquipment(save);hydrateEnergy(save);
+if(!validCheckpoint(save.runCheckpoint))delete save.runCheckpoint;
 const previewUnlock=createPreviewUnlock({hostname:location.hostname,native:!!window.Capacitor?.isNativePlatform?.(),storage:sessionStorage});
 const hasClass=id=>previewUnlock.active||save.classOwned.includes(id);
 const hasWeapon=i=>previewUnlock.active||save.owned.includes(i);
@@ -74,6 +77,7 @@ function read() {
 }
 function store() {
   try {
+    if(page==='play'&&run&&!res&&!previewUnlock.active)save.runCheckpoint=captureRun(run,run.savedOutfit??save.outfit,saveField(),false);
     // Test choices do not become owned products or leak into a real save.
     const persisted=previewUnlock.active?{...save,
       classId:save.classOwned.includes(save.classId)?save.classId:'sailor',
@@ -81,10 +85,13 @@ function store() {
       outfit:outfits[save.outfit]?.[1]<=sumStars()?save.outfit:0,
       activeSlots:save.activeSlots.filter(s=>save.activeLevels[s.id]>0),pendingActiveSlots:save.pendingActiveSlots.filter(s=>save.activeLevels[s.id]>0)}:save;
     localStorage.setItem(key, JSON.stringify(persisted));
+    return true;
   } catch {
     toast('Cihazda kayıt alanı açılamadı.');
+    return false;
   }
 }
+const energyPill=()=>btn('energy',img('bolt')+' <span data-energy-value>'+save.energy.value+'/'+MAX_ENERGY+'</span>','pill energyPill','aria-label="Enerji"');
 const sumStars = () => Object.values(save.stars).reduce((n, x) => n + x, 0),
   next = () => nextStage(save.cleared);
 const idx = biomeFor,chapter = s=>Math.floor(biomeFor(s)/5);
@@ -120,7 +127,7 @@ let page = '',
   toastTimer,
   last = 0,
   gameTime = 0,
-  pausedApp = false;
+  pausedApp = false, lastCheckpoint=0, lastEnergyCheck=0;
 const actions = {},
   held = new Set();
 let stick,
@@ -167,6 +174,8 @@ function playfield(mode, i, s) {
   last = performance.now();
 }
 function goHome() {
+  if(page==='play'&&run&&!res){store();if(save.runCheckpoint&&!previewUnlock.active)save.runCheckpoint=JSON.parse(JSON.stringify(save.runCheckpoint));}
+  if(recoverEnergy(save))store();
   setHero();
   run = null;
   stage = next();
@@ -198,20 +207,20 @@ function goHome() {
     'home',
     '<div class="top">' +
       pill('coin', save.coins) +
-      pill('star', sumStars()) +
+      pill('star', sumStars()) + energyPill() +
       '<div class="spacer"></div>' +
       btn('settings', img('wheel'), 'circle yellow', 'aria-label="Ayarlar"') +
       '</div>' +
       logo +
       '<div class="col homeFoot">' +
       btn('map', img('map') + islands[isle].name + ' · Bölüm ' + stage + ' ›', 'place') +
-      btn('start', img('ui-play','uiGlyph')+(save.cleared ? 'DEVAM ET' : 'OYNA'), 'action go') +
+      (save.runCheckpoint?btn('resumeRun',img('ui-play','uiGlyph')+' Bölüm '+save.runCheckpoint.stage+' · Devam et','action go'):btn('start', img('ui-play','uiGlyph')+(save.cleared ? 'DEVAM ET' : 'OYNA'), 'action go')) +
       '</div><nav class="dock">' +
       btn('regions', img('compass') + 'Harita') +
       btn('shop', img('harbor-market') + 'Tersane') +
       btn('book', img('book') + 'Günlük') +
       btn('tasks', img('chest') + 'Görevler', goals().some((g) => g.ready) ? 'notice' : '') +
-      '</nav><small class="build-label">v1.8.4</small>',
+      '</nav><small class="build-label">v1.8.5</small>',
     'home',
   );
 }
@@ -243,7 +252,7 @@ function map(g=voyageGroup,n){
       'voyageTarget '+(disabled?'lockedVoyage':won?'doneVoyage':'openVoyage')+(k===stage?' selectedVoyage':'')+(j===4?' captainVoyage':''),
       'data-stop="'+j+'" aria-label="Bölüm '+k+' '+stopName(k)+(disabled?' kilitli':'')+'"');
   }).join('');
-  display('map',header(b.title,'regions',btn('home','Ana ekran','small'))+
+  display('map',header(b.title,'regions','<div class="row energyMap">'+energyPill()+btn('home','Ana ekran','small')+'</div>')+
     '<div class="voyageHeading"><small>'+chapters[Math.floor(isle/5)]+' · Sefer '+(voyagePage+1)+'</small><div class="row">'+
        btn('isle:-1','‹','circle yellow',g===0?'disabled':'')+'<h2>'+b.title+'</h2>'+btn('isle:1','›','circle yellow',g>=(cycleFor(next())+1)*30-1?'disabled':'')+
     '</div><small>4 kıyı adası · 1 kaptan kalesi</small></div>'+
@@ -251,7 +260,7 @@ function map(g=voyageGroup,n){
     '<div class="voyageFoot"><div class="voyageCard"><div class="voyageStage"><div><h3>Bölüm '+stage+' · '+stopName(stage)+'</h3><small>'+(bossIsland?'Kaptan adası · '+roster.length+' destek türü':'Hayatta kal · '+roster.length+' düşman türü')+'</small></div>'+btn('loadout',img('harbor-market'),'circle','aria-label="Yetenek seç"')+'</div>'+
       (bossIsland?'<div class="captainCard">'+mob(boss)+'<div><b>'+creatures[boss].name+'</b><small>XP 1,5× hızlı · özel savaş senaryosu</small></div></div>':'')+
       '<div class="voyageEnemies">'+roster.map(i=>'<span title="'+creatures[i].name+'">'+mob(i)+'<small>'+creatures[i].name+'</small></span>').join('')+'</div></div>'+
-      (locked?btn('latest',img('lock')+' Açık bölüme dön','action yellow'):btn('start',world.voyage?.arrived?'ADAYA ÇIK':'YELKEN AÇ','action go','id="sailAction"'))+
+      (locked?btn('latest',img('lock')+' Açık bölüme dön','action yellow'):btn('start',save.runCheckpoint?.stage===stage?'KALDIĞIN YERDEN DEVAM ET':world.voyage?.arrived?'ADAYA ÇIK · 1 ENERJİ':'YELKEN AÇ','action go','id="sailAction"'))+
       '<div class="sailStatus" id="sailStatus">'+(locked?'Bu ada henüz kilitli':world.voyage?.arrived?'Gemi limanda':'Gemi ada yolunda…')+'</div></div>','voyageScreen');
 }
 let shoppingFromMap = false;
@@ -378,7 +387,7 @@ function gearSetSummary(b){
 }
 function equipmentShopMarkup(){
  const e=save.equipment,bonuses=gearBonuses(save);
- if(gearCollection)return '<div class="gearShop scroll"><div class="row">'+btn('gearCollection','Envanter','small')+'<h3>Koleksiyon · '+Object.keys(e.discovered).length+'/48</h3></div>'+
+ if(gearCollection)return '<div class="gearShop scroll"><div class="row">'+btn('gearCollection','Envanter','small')+'<h3>Koleksiyon · '+Object.keys(e.discovered).length+'/'+(SETS.length*SLOTS.length)+'</h3></div>'+
    SETS.map(s=>'<div class="collectionSet"><div><h3>'+s.name+'</h3><small>'+s.desc+' · 3 ve 6 parça bonusu</small><div class="gearStatGrid">'+gearLines(s.bonus)+'</div></div><div class="collectionPieces">'+SLOTS.map(sl=>'<span class="'+(e.discovered[s.id+':'+sl.id]?'':'unfound')+'" title="'+sl.name+'">'+img(itemIcon(s.id,sl.id))+'</span>').join('')+'</div></div>').join('')+'</div>';
  const selected=e.inventory.find(i=>i.uid===gearSelected),equipped=selected&&e.equipped[selected.slot]===selected.uid;
  const entries=e.inventory.filter(i=>!gearFilter||i.slot===gearFilter).sort((a,b)=>b.tier-a.tier||b.rank-a.rank||itemName(a).localeCompare(itemName(b)));
@@ -394,7 +403,7 @@ function equipmentShopMarkup(){
  return '<div class="gearShop scroll"><div class="gearTop"><div class="gearBody">'+SLOTS.map(sl=>{const item=e.inventory.find(i=>i.uid===e.equipped[sl.id]);return btn('gearSlot:'+sl.id,item?img(itemIcon(item.set,item.slot))+'<small>'+sl.name+'</small><b>R'+item.rank+'</b>':img('equipment','emptyGearIcon')+'<small>'+sl.name+'</small>','gearSlot '+(item?'rarity'+item.tier:'vacantGear')+' slot-'+sl.id+(gearFilter===sl.id?' chosenGear':''),item?'style="--rare:'+RARITIES[item.tier].color+'"':'');}).join('')+'</div>'+
    '<div class="gearOverview"><b>Takılı tılsım · '+Object.keys(e.equipped).length+'/6</b><div class="gearSets">'+gearSetSummary(bonuses)+'</div><div class="gearStatGrid">'+(gearLines(bonuses)||'<small>Henüz etkin tılsım yok</small>')+'</div>'+
    (Object.values(save.stats).some(n=>n>0)?'<small>Önceki kalıcı eğitimlerin de eksiksiz korunuyor.</small>':'')+'</div></div>'+
-   '<div class="gearTools row">'+btn('gearAll','Tümü · '+e.inventory.length,'small '+(!gearFilter?'yellow':''))+btn('gearCollection','Koleksiyon '+Object.keys(e.discovered).length+'/48','small')+pill('forge',e.essence)+'</div>'+
+   '<div class="gearTools row">'+btn('gearAll','Tümü · '+e.inventory.length,'small '+(!gearFilter?'yellow':''))+btn('gearCollection','Koleksiyon '+Object.keys(e.discovered).length+'/'+(SETS.length*SLOTS.length)+'','small')+pill('forge',e.essence)+'</div>'+
    '<div class="gearLower"><div class="gearInventory">'+(pageItems.length?pageItems.map(i=>gearItem(i,(i.uid===gearSelected?'chosenGear ':'')+(Object.values(e.equipped).includes(i.uid)?'equippedGear':''))).join(''):'<p class="emptyGearMessage">Bu yuvada tılsım yok. Sandık açarak toplamaya başla.</p>')+
    (entries.length>36?'<div class="gearPaging">'+btn('gearPage:-1','‹','small',gearPage===0?'disabled':'')+' '+(gearPage+1)+' / '+Math.ceil(entries.length/36)+' '+btn('gearPage:1','›','small',gearPage>=Math.ceil(entries.length/36)-1?'disabled':'')+'</div>':'')+'</div>'+detail+'</div></div>';
 }
@@ -557,7 +566,7 @@ function renderSettings(){
       (!adsNative()&&location.hostname!=='appassets.androidplatform.net'&&location.protocol!=='file:'?btn('fullscreen',img('ui-fullscreen','uiGlyph')+' Tam ekran · O','option'):'')+
       btn('help', 'Nasıl oynanır?', 'option yellow') +
       btn('applySettings', img('ui-check','uiGlyph')+' Tamam', 'action go') +
-      btn('cancelSettings',img('ui-back','uiGlyph')+' Geri','option')+'<small>Jawk · Popeye Hero 1.8.4</small>',
+      btn('cancelSettings',img('ui-back','uiGlyph')+' Geri','option')+'<small>Jawk · Popeye Hero 1.8.5</small>',
   );
 }
 function help() {
@@ -580,12 +589,45 @@ function waveProgressMarkup(run){
  const w=waveProgress(run),portrait=run.bossStage&&Number.isInteger(run.bossIndex)?'<span class="waveEndpoint" role="img" aria-label="Kaptan: '+creatures[run.bossIndex].name+'" data-boss-index="'+run.bossIndex+'">'+mob(run.bossIndex)+'</span>':'';
  return '<div class="waveProgress" id="waveProgress" data-phase="'+w.phase+'"><div class="waveLine"><small id="waveProgressLabel"></small><div class="waveTrack" role="progressbar" aria-label="Düşmanları temizleme ilerlemesi" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="waveProgressFill"></i></div></div>'+portrait+'</div>';
 }
-function launch() {
+function saveField(){
+ if(!field)return null;
+ const {offer,...rest}=field;return {...rest,offerId:offer?.id||null};
+}
+function energyPanel(){
+ if(recoverEnergy(save))store();
+ const n=save.energy.value,seconds=nextEnergySeconds(save);
+ const available=kind=>rewardSupported(kind)&&n<MAX_ENERGY;
+ modal('energy','<h1>Enerji</h1>'+img('bolt','giant')+
+  '<div class="energyCells" aria-label="Enerji '+n+'/'+MAX_ENERGY+'">'+Array.from({length:MAX_ENERGY},(_,i)=>'<i class="'+(i<n?'filled':'')+'"></i>').join('')+'</div>'+
+  '<h2 data-energy-value>'+n+'/'+MAX_ENERGY+'</h2><p>Yeni bölüme giriş: 1 enerji. Kaldığın bölüme dönmek ücretsiz. Kaptanı yenince enerjin tamamen dolar.</p>'+
+  '<small id="energyTimer">'+(seconds?'Ücretsiz +1 enerji: '+countdown(seconds):'Enerjin dolu!')+'</small>'+
+  (n<MAX_ENERGY?btn('energyAd:1',img('ui-video')+' +1 enerji · Ödüllü geçiş','action yellow',available('rewarded')?'':'disabled')+btn('energyAd:5',img('ui-video')+' 5/5 enerji · Ödüllü reklam','action go',available('regular')?'':'disabled'):'')+
+  (n<MAX_ENERGY&&!rewardSupported('rewarded')?'<small>Reklam kullanılamıyor; enerji zamanla ücretsiz yenilenir.</small>':'')+
+  btn('close','Geri','option'),'energyPanel');
+}
+function requestLaunch(){
+ if(save.runCheckpoint){
+  if(save.runCheckpoint.stage===stage){launch(true);return;}
+  modal('replaceRun','<h2>Yarım kalan bölüm var</h2><p>Bölüm '+save.runCheckpoint.stage+' kaydedildi. Yeni bölüme başlarsan o deneme silinir ve 1 enerji harcanır.</p>'+btn('resumeRun','Kaldığın yerden devam et','action go')+btn('replaceRunConfirm','Yeni bölüm başlat','option red')+btn('close','Vazgeç','option'));return;
+ }
+ launch();
+}
+function launch(resuming=false,replace=false) {
+  const snapshot=resuming?save.runCheckpoint:null;
+  if(resuming&&!validCheckpoint(snapshot)){delete save.runCheckpoint;store();goHome();return;}
+  if(snapshot)stage=snapshot.stage;
   const s = stage;
+  if(!snapshot&&save.runCheckpoint&&!replace){requestLaunch();return;}
+  const previousEnergy={...save.energy},previousCheckpoint=save.runCheckpoint;
+  if(!snapshot&&!previewUnlock.active&&!spendEnergy(save)){
+   if(page==='play')map(groupFor(s),s);
+   energyPanel();return;
+  }
+
   isle = idx(s);voyageGroup=groupFor(s);launchSailing=false;
   audio.music(true, chapter(s));
   setHero();
-  run = new Run(s, save.stats, save.weapon, (type, x, z, v) => {
+  const emit=(type, x, z, v) => {
     if(type==='bossDefeat')audio.fx('boom');
     else if(type!=='boss')audio.fx(type==='enemyShoot'?'shoot':type==='activeSkill'?(v.id==='spinach'?'click':'skill'):type);
     world.effect(type, x, z, v);
@@ -598,12 +640,16 @@ function launch() {
       save.elims++;
     }
     if (type === 'skill') save.skills++;
-  },save.classId,activeSetup(save,previewUnlock.active),gearBonuses(save));
-  run.adUses = {};
+  };
+  run=snapshot?restoreRun(snapshot,emit):new Run(s,save.stats,save.weapon,emit,save.classId,activeSetup(save,previewUnlock.active),gearBonuses(save));
+  run.savedOutfit=snapshot?.outfit??save.outfit;
+  if(snapshot)world.hero.userData.costume(run.character.style,run.savedOutfit);
+  run.adUses??={};
   res = null;
   adFlow = null;
   field = { offer: null, left: 0, next: FIELD.firstDelay, side: 0, recent: {}, shown: -1e9, pct: -1 };
-  if (save.tutorial) {
+  if(snapshot?.field){const {offerId,...rest}=snapshot.field;Object.assign(field,rest);field.offer=FIELD_OFFERS.find(o=>o.id===offerId)||null;}
+  if (save.tutorial && !snapshot) {
     for (let i = 0; i < 3; i++) {
       let a = [-0.73, 1.19, 3.29][i];
       let e = run.spawnEnemy(run.roster[i === 1 ? 1 : 0], Math.sin(a) * 4.8, Math.cos(a) * 4.8,false,false,0);
@@ -635,6 +681,20 @@ function launch() {
   $('#combo').innerHTML=initial.map(u=>'<span title="'+u.name+'">'+img(u.icon)+'<b>'+run.ranks[u.id]+'</b></span>').join('');
   updateHud();
   release();
+  if(!store()){
+    save.energy=previousEnergy;
+    if(previousCheckpoint)save.runCheckpoint=previousCheckpoint;else delete save.runCheckpoint;
+    run=null;goHome();toast('Kayıt yapılamadı. Enerjin harcanmadı.');return;
+  }
+  lastCheckpoint=performance.now();
+  if(snapshot){
+    if(run.boss||run.bossIntro)audio.bossMusic();
+    if(run.bossIntro)introCaptain(run.bossIndex);
+    if(field.offer)showFieldBubble();
+    world.tick(.016,run);
+    if(run.result)finish();else if(run.offers)offers();else pause();
+    return;
+  }
   if (!save.tutorial) {
     ui.querySelector('.battle').insertAdjacentHTML(
       'beforeend',
@@ -692,6 +752,7 @@ function updateHud() {
   }
 }
 function offers() {
+  store();
   modal(
     'draft',
     '<h1>Güç seç</h1><h3>Seviye ' +
@@ -730,6 +791,7 @@ function offers() {
   );
 }
 function pause() {
+  if(run&&!res)store();
   if (run && !panel)
     modal(
       'pause',
@@ -815,11 +877,14 @@ function fieldTick(dt) {
   const o = pickFieldOffer(run, f.recent);
   if (!o) { f.next = run.time + 8; return; }
   f.offer = o; f.left = FIELD.life; f.recent[o.id] = f.shown = run.time; f.side ^= 1; f.pct = -1;
-  ui.querySelector('.battle')?.insertAdjacentHTML(
-    'beforeend',
-    '<button id="adBubble" class="adBubble ' + (f.side ? 'right' : 'left') + '" data-cmd="fieldOffer">' + img(o.icon) +
-      '<span><small>' + (adsNative() ? '' : 'TEST · ') + 'Reklam izle</small>' + o.name + '</span></button>',
-  );
+  showFieldBubble();
+}
+function showFieldBubble(){
+ const f=field,o=f?.offer;if(!o)return;
+ $('#adBubble')?.remove();
+ ui.querySelector('.battle')?.insertAdjacentHTML('beforeend',
+ '<button id="adBubble" class="adBubble '+(f.side?'right':'left')+'" data-cmd="fieldOffer">'+img(o.icon)+
+ '<span><small>'+(adsNative()?'':'TEST · ')+'Reklam izle</small>'+o.name+'</span></button>');
 }
 function finish(skipRevive) {
   if (!res && run.result === 'lose' && !run.revived && !skipRevive && rewardReady()) {
@@ -847,6 +912,8 @@ function commitResult() {
     if (!save.used.includes(run.weapon)) save.used.push(run.weapon);
   }
   save.coins += run.gold;
+  if(win&&isBossStage(stage)&&!run.energyRefilled&&!previewUnlock.active){refillEnergy(save);run.energyRefilled=true;}
+  if(!previewUnlock.active)delete save.runCheckpoint;
   store();
   audio.music(false);
 }
@@ -866,7 +933,7 @@ function showResult() {
       pill('skull', run.kills) +
       pill('coin', '+' + res.gold * res.mult) +
       '</div>' +
-      (win&&isBossStage(stage)?'<div class="bossLootSummary"><b>Kaptan ganimeti</b><small>Seviye '+run.level+' · '+run.kills+' düşman · '+res.gold+' altın</small></div>':'')+
+      (win&&isBossStage(stage)?'<div class="bossLootSummary"><b>Kaptan ganimeti · Enerji 5/5!</b><small>Seviye '+run.level+' · '+run.kills+' düşman · '+res.gold+' altın</small></div>':'')+
       (res.chestReward?'<div class="slotReward">'+img('loot-chest')+'<div><b>'+res.chestReward+' kaptan sandığı kazandın</b><small>Tersane Sandıklar sekmesine eklendi.</small></div></div>':'')+
       (res.slotReward?'<div class="slotReward">'+img('star')+'<div><b>Yeni yetenek tuşu açıldı!</b><small>Kalıcı '+slotCapacity(save)+'/7 tuş · Tersanede seç</small></div></div>':'')+
       '<p>' +
@@ -954,9 +1021,18 @@ Object.assign(actions, {
   stage:k=>map(groupFor(k),k),
   start:()=>{
     if(stage>next())return;
+    if(save.runCheckpoint?.stage===stage){launch(true);return;}
     if(page==='home'){map(groupFor(stage),stage);return;}
     if(page==='map'&&!world.voyage?.arrived){launchSailing=true;$('#sailStatus').textContent='Gemi limana yaklaşınca bölüm başlayacak.';return;}
-    launch();
+    requestLaunch();
+  },
+  resumeRun:()=>{if(save.runCheckpoint)launch(true);},
+  replaceRunConfirm:()=>{close();launch(false,true);},
+  energy:energyPanel,
+  energyAd:n=>{
+    if(panel!=='energy'||save.energy.value>=MAX_ENERGY)return;
+    const full=n===5,kind=full?'regular':'rewarded';if(!rewardSupported(kind))return;
+    adOffer({id:full?'energyFull':'energyOne',kind,name:full?'Enerjiyi tamamen doldur':'1 enerji kazan',icon:'bolt',ads:1,desc:()=>full?'Bir tamamlanan ödüllü reklam ile enerjin 5/5 olur.':'Bir tamamlanan ödüllü geçiş reklamı ile +1 enerji. Reklamın süresi ağ tarafından belirlenir.'},{give:()=>{grantEnergy(save,full?5:1);store();energyPanel();},cancel:energyPanel});
   },
   next:()=>{stage++;map(groupFor(stage),stage);},
   wardrobe: () => wardrobe(),
@@ -1081,10 +1157,12 @@ Object.assign(actions, {
   quit: () =>
     modal(
       'quit',
-      '<h1>Limana dön?</h1><p>Bu denemede topladığın altınları ve geçici güçlerini kaybedeceksin.</p>' +
+      '<h1>Limana dön?</h1><p>Kaydedip daha sonra ücretsiz devam edebilir veya denemeyi tamamen silebilirsin. Harcanan enerji geri verilmez.</p>' +
         btn('close', 'Oyuna dön', 'action go') +
-        btn('home', 'Bölümden çık', 'option red'),
+        btn('saveAndHome','Kaydet ve limana dön','action go')+btn('discardRun', 'Denemeyi sil ve çık', 'option red'),
     ),
+  saveAndHome:()=>{if(panel!=='quit')return;store();goHome();},
+  discardRun:()=>{if(panel!=='quit')return;if(!previewUnlock.active)delete save.runCheckpoint;run=null;store();goHome();},
   sound: () => {
     save.sound = (save.sound + 1) % 3;
     audio.mute(save.sound);
@@ -1103,10 +1181,10 @@ Object.assign(actions, {
       close();
       const active=upgrades.filter(u=>run.ranks[u.id]);
       $('#combo').innerHTML = active.slice(-9).map(u=>'<span title="'+u.name+'">'+img(u.icon)+'<b>'+run.ranks[u.id]+'</b></span>').join('')+(active.length>9?'<small>+'+(active.length-9)+'</small>':'');
-      updateHud();
+      updateHud();store();
     }
   },
-  skillUse:id=>{if(page==='play'&&!panel&&run&&!run.bossIntro&&!run.defeatDelay){const used=run.useActive(id);if(!used.length)toast('Yetenek doluyor.',650);else{save.tutorial=false;$('.tutorial')?.remove();updateHud();}}},
+  skillUse:id=>{if(page==='play'&&!panel&&run&&!run.bossIntro&&!run.defeatDelay){const used=run.useActive(id);if(!used.length)toast('Yetenek doluyor.',650);else{save.tutorial=false;$('.tutorial')?.remove();updateHud();store();}}},
   skill:()=>{if(run&&!panel){const id=run.active.equipped('spinach')?'spinach':run.active.slots[0]?.id;if(id)actions.skillUse(id);}},
 
 });
@@ -1115,6 +1193,7 @@ function back() {
   if (panel === 'adOffer') { actions.adSkip(); return; }
   if (panel === 'adWait') return;
 
+  if(panel==='energy'||panel==='replaceRun'){close();return;}
   if(panel==='settings'){actions.cancelSettings();return;}
   if(panel==='loot'||panel==='lootResult'){actions.closeLoot();return;}
   if(panel==='salvage'){actions.salvageCancel();return;}
@@ -1270,6 +1349,7 @@ function bind() {
     if (page === 'play') pause();
   });
   document.addEventListener('visibilitychange', () => background(document.hidden));
+  addEventListener('pagehide',()=>{if(page==='play'&&run&&!res)store();});
   addEventListener('androidpause', () => background(true));
   addEventListener('androidresume', () => background(false));
   document.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -1278,6 +1358,12 @@ function frame(now) {
   requestAnimationFrame(frame);
   if (pausedApp) return;
   world.updateGraphics(now);updateAdWait();
+  if(now-lastEnergyCheck>1000){
+    lastEnergyCheck=now;
+    if(recoverEnergy(save)){store();if(panel==='energy')energyPanel();}
+    for(const el of document.querySelectorAll('[data-energy-value]'))el.textContent=save.energy.value+'/'+MAX_ENERGY;
+    const timer=$('#energyTimer');if(timer)timer.textContent=save.energy.value<MAX_ENERGY?'Ücretsiz +1 enerji: '+countdown(nextEnergySeconds(save)):'Enerjin dolu!';
+  }
   if (panel || !['home', 'map', 'play', 'mob', 'wardrobe','layout'].includes(page)) return;
   const elapsed = (now - last) * 0.001;
   if (elapsed < (page === 'play' ? 0.006 : 0.031)) return;
@@ -1295,15 +1381,20 @@ function frame(now) {
     }
     if (!run.result && !run.offers) fieldTick(dt);
     world.tick(dt, run);
+    if(run.bossDefeated&&!run.energyRefilled&&!previewUnlock.active){
+      refillEnergy(save);run.energyRefilled=true;store();toast('Kaptan yenildi! Enerji 5/5!');
+    }
+    if(!res&&!previewUnlock.active&&now-lastCheckpoint>=1000){lastCheckpoint=now;store();}
     if (run.result) finish();
     else if (run.offers) offers();
   }else{
     world.tick(dt);
     if(page==='map'&&world.voyage){
-      if(world.voyage.arrived&&launchSailing){launchSailing=false;launch();return;}
+      if(world.voyage.arrived&&launchSailing){launchSailing=false;requestLaunch();return;}
       if(world.voyage.arrived&&stage<=next()){
         const label=$('#sailAction'),status=$('#sailStatus');
-        if(label&&label.textContent!=='ADAYA ÇIK')label.textContent='ADAYA ÇIK';
+        const caption=save.runCheckpoint?.stage===stage?'KALDIĞIN YERDEN DEVAM ET':'ADAYA ÇIK · 1 ENERJİ';
+        if(label&&label.textContent!==caption)label.textContent=caption;
         if(status&&status.textContent!=='Gemi limanda')status.textContent='Gemi limanda';
       }
     }

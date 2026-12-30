@@ -4,6 +4,14 @@
 
 Türkçe, dikey, tek oyunculu 3B aksiyon oyunu. Popeye ile sonsuz deniz seferinde 30 biyomu keşfet. Her biyomda dört normal ada ve bir kaptan adası var. Dalgalardan sağ çıkıp bir sonraki bölümü aç.
 
+## v1.8.5 — Yönlü yürüyüş, 96 tılsım, enerji ve sefer kaydı
+
+- Karakterin nişanı ve hareket vektörü ayrıdır: ileri, geri, yan ve çapraz yürüyüşü kalça/ayak animasyonunda ayırır; onaylanmış 15 kostüm ve şapkaları değişmez.
+- 8 yeni altı parçalı set (Buzul, Volkan, Zümrüt, Güneş, Ay Işığı, Mühendis, Mercan, Hayalet), 48 yeni alpha WebP ikon, toplam 96 benzersiz eşya ve 16 set. 5 nadirlik, mevcut 3/6 parça bonusları, kayıtlar, fiyatlar ve sandık hakları korunur. Yeni parçalar mevcut havuzun tamamından çekilir.
+- 5 enerji, yeni denemeye girişte 1; gerçek kaptan ölümü 5/5. 20 dakikada ücretsiz +1 (reklam/no-fill çevrimdışı engel oluşturmaz). İsteğe bağlı tamamlanan ödüllü geçiş +1, normal ödüllü reklam 5/5, aynı mevcut frekans kapısı. Reklam süresi garanti edilmez.
+- Profil ve sefer aynı yerel kayıt işleminde saklanır: her saniye, kart/aktif yetenek/ödül seçimi, duraklatma ve uygulama arka planı. HP, XP, kartlar, altın, dalga, tüm düşmanlar, mermiler ve hedef kimlikleri, aktif yetenek/soğuma, bekleyen dalgalar, teklif sayacı muhafaza edilir. Ani süreç sonlanmasında son başarılı kayıt (en çok yaklaşık 1 saniye aktif simülasyon gerisi); devam ederken enerji harcanmaz. Oyuncu kaydedip limana dönebilir veya denemeyi açıkça silebilir. Zafer/yenilgi işlemi sefer kaydını tek profil yazımında kaldırır. Tarayıcı depolama temizlenirse yerel kayıt da silinir.
+- Testler: `node tools/energy-checkpoint.mjs`, `node tools/hero-rig.mjs`, `CHROME=... node tools/energy-browser.cjs`.
+
 ## v1.8.4 — Kostüm şapkalarının oturuşu
 
 - Yeni 15 karakterin mevcut GLB kafası, vücutları, silahları, kostümleri ve animasyonları korunur. Açık şapkalar sınıfa göre daha doğal boyutta, arkaya açılı ve alın çizgisinden yukarı oturur; iç kenar kapalıdır. Kışlık şapkanın ön kürkü kaşları örtmez. Tam yüz kasklarının oturuşu ve tasarımı değişmez.

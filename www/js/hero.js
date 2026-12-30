@@ -174,18 +174,21 @@ export function rigHero(face){
   root.userData.grips=grips;root.userData.forearms=forearms;
   const basis=new T.Matrix4(),down=V(0,-1,0),x=V(),y=V(),z=V(),inv=new T.Quaternion();
   let phase=0;
-  root.userData.pose=(time,dt,moving=false,firing=0,power=false,home=false,armed=false,dual=false,left=0,right=firing,roll=0)=>{
+  root.userData.pose=(time,dt,moving=false,firing=0,power=false,home=false,armed=false,dual=false,left=0,right=firing,roll=0,travelAngle=0)=>{
     phase+=dt*(moving?12:4);
     const pace=moving?Math.sin(phase):0,breath=Math.sin(time*2.3);
+    // Movement relative to body aim: sagittal steps forward/back, lateral
+    // abduction for strafing. Do not rotate torso or weapon away from aim.
+    const forward=Math.cos(travelAngle),sideways=Math.sin(travelAngle);
     body.position.y=1.49+(moving ? .105*Math.abs(pace):.011*breath);
-    body.rotation.z=moving ? .043*pace:.012*breath;
-    body.rotation.x=(moving ? .06:0)-firing*.25+roll;
+    body.rotation.z=moving ? .043*pace-.065*sideways:.012*breath;
+    body.rotation.x=(moving ? .06*forward:0)-firing*.25+roll;
     if(roll)body.position.y+=.15*Math.sin(Math.min(pi,roll*.5));
     neck.rotation.y=home ? .525+.097*Math.sin(time*1.9):.05*Math.sin(time*1.9);
     neck.rotation.x=home?-.038+.016*Math.cos(time*2):-.12;
     for(let i=0;i<2;i++){
       const s=sides[i],a=arms[i],fore=forearms[i],recoil=i?right:left;
-      legs[i].rotation.set(roll?-.97:s*pace*.64,0,s*(home ? .105:.065));
+      legs[i].rotation.set(roll?-.97:s*pace*.64*forward,roll||!moving?0:sideways*.20,s*(home ? .105:.065)+(roll?0:s*pace*.30*sideways));
       grips[i].rotation.set(pi/2,0,0);
       if(roll){
         a.rotation.set(-1.10,0,s*.17);fore.rotation.set(-.8,0,0);
@@ -202,7 +205,7 @@ export function rigHero(face){
         x.set(.18,0,s);z.crossVectors(x,y).normalize();x.crossVectors(y,z);
         fore.quaternion.setFromRotationMatrix(basis.makeBasis(x,y,z)).premultiply(inv.copy(a.quaternion).invert());
       }else{
-        a.rotation.set(-.27-s*pace*.46,0,s*(power ? .78:.29));
+        a.rotation.set(-.27-s*pace*.46*forward,0,s*(power ? .78:.29)+s*pace*.15*sideways);
         fore.rotation.set(-.76+.12*pace*s,0,-s*.085);
       }
       fore.userData.skinMesh.geometry.userData.bend(fore);
