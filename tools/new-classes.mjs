@@ -9,7 +9,7 @@ const t=make('ironclad');assert(t.player.maxHp===135);const a=make('sailor');a.h
 const v=make('vampire'),e=v.spawnEnemy(v.roster[0],0,5);e.hp=5000;v.player.hp=30;v.strike(e,100,'cannon');assert(v.player.hp>30);for(let i=0;i<100;i++)v.strike(e,10,'cannon');assert(v.player.hp<=30+v.player.maxHp*.065+.01);
 const ac=make('acrobat');ac.player.moving=true;const h=ac.player.hp;ac.hurt(20);assert.equal(ac.player.hp,h);ac.player.invul=0;ac.hurt(20);assert(ac.player.hp<h);
 const treasure=make('treasurer');treasure.drops.push({kind:'gem',x:0,z:0,value:1,age:0});treasure.collect(.016);assert(treasure.xp>.5);
-const tide=make('tidekeeper'),te=tide.spawnEnemy(tide.roster[0],0,2);const hp=te.hp;tide.attackPlayer();assert(te.hp<hp);
+const tide=make('tidekeeper'),te=tide.spawnEnemy(tide.roster[0],0,2);const hp=te.hp;tide.attackPlayer();assert.equal(te.hp,hp);for(let i=0;i<60;i++)tide.moveShots(1/60);assert(te.hp<hp);
 const shield=make('sailor',{ward:1});const before=shield.player.hp;shield.hurt(20);assert.equal(shield.player.hp,before);shield.player.invul=0;shield.hurt(20);assert(shield.player.hp<before);
 const z=make('sailor',{tempest:1});const za=z.spawnEnemy(z.roster[0],0,3),zb=z.spawnEnemy(z.roster[0],.8,3);let old=zb.hp;z.strike(za,10,'cannon');assert(zb.hp<old);
 for(const id of ['grapple','bubbletrap','anchorquake','turret','rebound','spectral']){

@@ -1419,7 +1419,8 @@ export const creatures = names.map((name, index) => {
   const boss=index>=80||(index>=60&&index<75)||index<60&&index%6===5;
   const bombType=new Set([16,27,36,42,49,54,78]);
   const role=boss?'boss':newRoles[index]||(bombType.has(index)?'bomb':rangedExtras.has(index)?'shoot':roles[index]);
-  return {name,role,boss,ranged:role==='shoot'?(spitters.has(index)||index===79?'spit':'burst'):null,surprise:role==='dash'&&[4,12,21,38,44,75,77].includes(index)};
+  const special=boss||role==='bomb'||role==='dash'?null:role==='tank'?(index%2?'brace':'rollrush'):role==='shoot'?'sidestep':role==='orbit'?(index%3===0?'blinkdash':'rollrush'):role==='split'?'pounce':index%4===2?'blinkdash':index%3===0?'pounce':'rollrush';
+  return {name,role,boss,special,ranged:role==='shoot'?(spitters.has(index)||index===79?'spit':'burst'):null,surprise:role==='dash'&&[4,12,21,38,44,75,77].includes(index)};
 
 });
 const flyers = new Set([1, 2, 4, 7, 9, 12, 19, 25, 29, 32, 37, 43, 45, 48, 50, 52, 53, 55, 56, 58,61,70,72,74,79,87]);

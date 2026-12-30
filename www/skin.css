@@ -1459,3 +1459,44 @@ h2 {
 .energyCells .filled{background:linear-gradient(#fff17a,#ffc039);box-shadow:inset 0 1px #fff,0 0 .4rem #ffdf72}
 .energyPanel #energyTimer{color:#24486a;font-weight:700}
 @media(max-width:430px){.home .top .pill{min-width:0;padding:.18rem .4rem;font-size:.85rem;gap:.12rem}.home .top .pill .art{width:1.35rem;height:1.35rem;margin:0}.energyMap .small{font-size:.65rem;padding:.22rem .4rem}.energyMap .energyPill{font-size:.78rem;min-width:2.8rem}}
+
+/* Five readable draft cards. No off-screen controls at short/tall viewports. */
+.panel.choices{width:min(95vw,49rem);max-height:94dvh;overflow:auto;overscroll-behavior:contain;gap:.45rem;padding:.65rem .7rem .8rem;}
+.choices h1{margin:0 auto .1rem;font-size:1.45rem;padding:.24rem .8rem .34rem;}
+.choices>h3{font-size:1rem;margin:0;}
+.choices .draftGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.48rem;width:100%;}
+.choices .card{width:100%;min-width:0;min-height:0;padding:.45rem .4rem;gap:.4rem;text-align:left;align-items:center;}
+.choices .card .art{width:2.7rem;height:2.7rem;flex:none;}
+.choices .card>div{min-width:0;}
+.choices .card h3{font-size:.95rem;line-height:1.08;margin:.12rem 0;}
+.choices .card p{font-size:.76rem;line-height:1.18;white-space:normal;overflow-wrap:anywhere;}
+.choices .card small{font-size:.68rem;line-height:1.1;}
+.choices .adRow{gap:.3rem;flex-wrap:wrap;width:100%;}
+.choices .adRow .small{font-size:.78rem;padding:.25rem .43rem;min-height:2.2rem;}
+.choices>small{font-size:.73rem;}
+@media(max-width:600px) and (orientation:portrait){
+ .panel.choices{width:94vw;max-height:94dvh;}
+ .choices .draftGrid{grid-template-columns:1fr;gap:.26rem;}
+ .choices .card{padding:.24rem .4rem;}
+ .choices .card .art{width:2.45rem;height:2.45rem;}
+ .choices .card p{font-size:.76rem;}
+ .choices .card h3{margin:0;font-size:.91rem;}
+}
+@media(orientation:landscape) and (max-height:500px){
+ .panel.choices{width:min(95vw,58rem);max-height:96dvh;padding:.3rem .55rem;gap:.25rem;}
+ .choices .draftGrid{grid-template-columns:repeat(3,minmax(0,1fr));gap:.28rem;}
+ .choices .card{padding:.22rem .32rem;}
+ .choices .card .art{width:2.1rem;height:2.1rem;}
+ .choices h1{font-size:1.15rem;}
+ .choices .card p{font-size:.68rem;}
+}
+
+.panel.pausePanel{max-height:94dvh;overflow:auto;gap:.55rem;padding:.65rem .75rem;}
+.pausePanel h1{margin:0 auto;}
+.build-list .pauseSkillCard{min-width:0;padding:.25rem .1rem;position:relative;display:flex;flex-direction:column;align-items:center;gap:.12rem;}
+.build-list .pauseSkillCard small{font-size:.64rem;line-height:1.1;}
+.pauseSkillDetail{display:flex;align-items:center;text-align:left;gap:.5rem;width:100%;padding:.5rem;border:2px solid #24799c;border-radius:.6rem;background:#e4f8ff;color:#163653;}
+.pauseSkillDetail[hidden]{display:none;}
+.pauseSkillDetail .art{width:3rem;height:3rem;flex:none;}
+.pauseSkillDetail h3{font-size:1rem;margin:0;}
+.pauseSkillDetail p{font-size:.82rem;margin:.25rem 0 0;}

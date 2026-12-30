@@ -4,6 +4,17 @@
 
 Türkçe, dikey, tek oyunculu 3B aksiyon oyunu. Popeye ile sonsuz deniz seferinde 30 biyomu keşfet. Her biyomda dört normal ada ve bir kaptan adası var. Dalgalardan sağ çıkıp bir sonraki bölümü aç.
 
+## v1.8.6 — Hareket, savaş ve kart dengesi
+
+- Her düşmanın kendi yaşına göre her 30 saniyede +1 yüzde puan hız, tür/model hız farkı, patlayıcıların yaklaşık 3 kat koşu hızı, hücumcuların 2 kat tetikleme menzili. Ağır muhafızların canı artırıldı; normal türlere göre sıçrama, yuvarlanma, kısa kaybolma, zırh ve yana kaçış.
+- 33 kaptanın önceki canı tam 2 kat, atış/alan/temas hasarı yaklaşık %20 yüksek. 25 saldırı çeşidi ve farklı saldırı dizileri; hareketli menzil değişimi, sıçrama, yuvarlanma, kaybolma, meteor ve çember saldırıları. Gökten iniş ve hedef göstergeleri gerçek sahnede çizilir.
+- 30 yeni üretilmiş saydam mermi konsepti, tek instanced atlas ile yönlü kartoon 3B görünüm; elementlerin 15 birleşiminden artı üçlü özgün heykeller ve fiziksel bomba/çapa/balık korunur. Kocaman huni izleri kaldırıldı. Mevcut çarpışma yarıçapları korunur.
+- Beş seçim kartı; ücretsiz 1, gönüllü tamamlanan ödüllü geçişle 2 ayrı seçim, normal ödüllü reklamla tüm gösterilenler (mevcut bölüm başına bir limit); iptal mevcut kartları korur. Efsanevi kartlar Çift Silah, Amiral Silahı, Zincir Tepkisi; bağımsız 1,2–33,2% pity korunur. Arka atış klasik, Fırtına/yan atış ender; yelpaze 3–11, paralel 2–5, artan arka/yan/ardışık, yeni çapraz ve hilal. Sekme 9 rütbe/10 hedef, her merminin ayrı geçmişi ve delme son sekmeden sonra. Toplanan XP tam 2 kat, eşik ve boss 1,5× oranı aynı.
+- Pasif Gelgit ve Gelgit tılsım/sınıfı yalnız gerçek mermi isabetinde hedef merkezinde tetiklenir; önceki hasar/yarıçap/bekleme süreleri korunur. Duraklatmada kart simgesine dokunup rütbe ve detayları aç/kapat.
+- Normal dalga sonu / 21 sn otomatik çekim kaldırıldı. Aynı bölgede 12 sn bekleyen kristaller 2 saniyede bir komşularla birleşebilir; tam XP korunur, 5/10/50 değerlerinde boyut/renk ayrılır. Boss geçişleri ve etkin mıknatıs korunur.
+- Haritaya dönüşte gemi son tamamlanmış adanın iskelesinden ilerler. 8 yönlü yürüyüş gerçek hareket vektörü ve adım temposuyla, GPU diz/bilek hareketleriyle. Tılsımlar, enerji, kayıt, O tam ekranı ve mevcut kostümler korunur. Önceki tarayıcı sürümleri ile ortak yerel kayıt kullanıldığından eski sekmeler kapatılmalıdır.
+- Kabul: `node tools/combat-refresh.mjs`, `node tools/combat-refresh-browser.cjs`. Canlı native reklam ve gerçek cihaz FPS ayrıca test gerektirir.
+
 ## v1.8.5 — Yönlü yürüyüş, 96 tılsım, enerji ve sefer kaydı
 
 - Karakterin nişanı ve hareket vektörü ayrıdır: ileri, geri, yan ve çapraz yürüyüşü kalça/ayak animasyonunda ayırır; onaylanmış 15 kostüm ve şapkaları değişmez.

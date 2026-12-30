@@ -1,4 +1,4 @@
-import { Run } from './combat.js';
+import { Run,upgrades } from './combat.js';
 import { classById } from './classes.js';
 import { MAX_ENEMIES,MAX_SHOTS,MAX_DROPS } from './arena.js';
 
@@ -42,6 +42,9 @@ export function restoreRun(c,emit=()=>{}){
  const {state:s,active:a}=JSON.parse(JSON.stringify(c));
  const r=new Run(c.stage,s.stats,s.weapon,emit,c.classId,{activeSlots:a.slots,activeLevels:a.levels},s.gear);
  for(const [k,v] of Object.entries(s))if(!skip.has(k)&&safeKey(k)&&typeof r[k]!=='function')r[k]=v;
+ // New card ranks are merged into existing checkpoints without losing previous picks.
+ r.ranks={...Object.fromEntries(upgrades.map(u=>[u.id,0])),...r.ranks};
+ r.draftPicks=Math.max(1,Math.min(r.offers?.length||1,r.draftPicks||1));
  const ref=i=>Number.isInteger(i)?r.enemies[i]||null:null;
  r.boss=ref(s.boss);
  r.shots=s.shots.map(q=>({...q,life:q.life==='infinity'?Infinity:q.life,hits:new Set(q.hits.map(ref).filter(Boolean)),homingTarget:ref(q.homingTarget),bounceTarget:q.bounceTarget===-1?{hp:0}:ref(q.bounceTarget)}));

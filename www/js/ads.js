@@ -118,8 +118,9 @@ export const FIELD_OFFERS = [
 
 // Güç seçimi ekranındaki teklifler (bölüm başına sınırlı)
 export const DRAFT_OFFERS = [
-  { id: 'reroll', icon: 'wheel', name: 'Kartları yenile', desc: () => 'Yeni 3 güç kartı gelir.', ads: 1, limit: 3, give: (r) => r.reroll() },
-  { id: 'all', icon: 'chest', name: 'Üçünü de al', desc: () => 'Gösterilen 3 gücün hepsini birden alırsın.', ads: 1, limit: 1, give: (r) => r.chooseAll() },
+  { id: 'reroll', icon: 'wheel', name: 'Kartları yenile', desc: () => 'Beş yeni güç kartı gelir (uygun kart sayısı kadar).', ads: 1, limit: 3, give: (r) => r.reroll() },
+  { id: 'two', kind:'rewarded', icon: 'parallel', name: 'İki güç seç', desc: () => 'Bir tamamlanan ödüllü geçiş reklamıyla iki farklı kartı seçebilirsin.', ads: 1, limit: 99, give: (r) => r.chooseTwo() },
+  { id: 'all', kind:'regular', icon: 'chest', name: 'Hepsini al', desc: (r) => 'Bir tamamlanan ödüllü reklamla gösterilen '+r.offers.length+' gücün tamamını alırsın.', ads: 1, limit: 1, give: (r) => r.chooseAll() },
 ];
 
 // Bölüm sonu teklifleri. mult: kazanılan altının toplam katı

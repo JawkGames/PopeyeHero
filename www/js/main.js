@@ -169,8 +169,8 @@ function close() {
   $('aside')?.remove();
   last = performance.now();
 }
-function playfield(mode, i, s) {
-  world.show(mode, i, s, mode === 'play' ? (stage - 1) % 5 : 0);
+function playfield(mode, i, s, dockStop) {
+  world.show(mode, i, s, mode === 'play' ? (stage - 1) % 5 : 0,dockStop);
   last = performance.now();
 }
 function goHome() {
@@ -220,7 +220,7 @@ function goHome() {
       btn('shop', img('harbor-market') + 'Tersane') +
       btn('book', img('book') + 'Günlük') +
       btn('tasks', img('chest') + 'Görevler', goals().some((g) => g.ready) ? 'notice' : '') +
-      '</nav><small class="build-label">v1.8.5</small>',
+      '</nav><small class="build-label">v1.8.6</small>',
     'home',
   );
 }
@@ -243,7 +243,7 @@ function map(g=voyageGroup,n){
   stage=n||Math.max(groupStage(g),Math.min(next(),groupStage(g,4)));
   if(groupFor(stage)!==g)stage=groupStage(g);
   launchSailing=false;run=null;audio.music(false);
-  if(change)playfield('map',isle,g);
+  if(change)playfield('map',isle,g,save.cleared>0&&groupFor(save.cleared)===g?stopFor(save.cleared):undefined);
   const locked=stage>next(),stop=stopFor(stage),boss=voyageBoss(stage),b=BIOMES[isle],roster=stageRoster(stage),bossIsland=stop===4;
   if(!locked)world.selectVoyage(stop);
   const route=Array.from({length:5},(_,j)=>{
@@ -566,7 +566,7 @@ function renderSettings(){
       (!adsNative()&&location.hostname!=='appassets.androidplatform.net'&&location.protocol!=='file:'?btn('fullscreen',img('ui-fullscreen','uiGlyph')+' Tam ekran · O','option'):'')+
       btn('help', 'Nasıl oynanır?', 'option yellow') +
       btn('applySettings', img('ui-check','uiGlyph')+' Tamam', 'action go') +
-      btn('cancelSettings',img('ui-back','uiGlyph')+' Geri','option')+'<small>Jawk · Popeye Hero 1.8.5</small>',
+      btn('cancelSettings',img('ui-back','uiGlyph')+' Geri','option')+'<small>Jawk · Popeye Hero 1.8.6</small>',
   );
 }
 function help() {
@@ -755,10 +755,10 @@ function offers() {
   store();
   modal(
     'draft',
-    '<h1>Güç seç</h1><h3>Seviye ' +
+    '<h1>'+(run.draftBonus?'Kalan '+run.draftPicks+' gücü seç':'Güç seç')+'</h1><h3>Seviye ' +
       run.level +
       '</h3>' +
-      run.offers
+      '<div class="draftGrid">'+run.offers
         .map((u, i) =>
           btn(
             'choose:' + i,
@@ -777,11 +777,12 @@ function offers() {
             'card rare' + u.rarity,
           ),
         )
-        .join('') +
+        .join('') + '</div>' +
+      (run.draftBonus?'<small>Kalan seçim hakkın: '+run.draftPicks+'</small>':'')+
       (rewardSupported()
         ? '<div class="row adRow">' +
           DRAFT_OFFERS.map((o, i) =>
-            (run.adUses[o.id] || 0) < o.limit ? btn('draftAd:' + i, img(o.icon) + (adsNative() ? '' : 'TEST · ') + o.name, 'small yellow') : '',
+            (run.adUses[o.id] || 0) < o.limit && rewardSupported(o.kind) && !run.draftBonus && (o.id!=='two'||run.offers.length>1) ? btn('draftAd:' + i, img(o.icon) + (adsNative() ? '' : 'TEST · ') + o.name, 'small yellow') : '',
           ).join('') +
           '</div>'
         : '') +
@@ -804,11 +805,14 @@ function pause() {
         ' · Dalga ' +
         run.wave +
         ' / 3</p>' +
-        (upgrades.some(u=>run.ranks[u.id]) ? '<div class="build-list" aria-label="Etkin güçler">'+upgrades.filter(u=>run.ranks[u.id]).map(u=>'<span title="'+u.name+'">'+img(u.icon)+'<b>'+run.ranks[u.id]+'</b><small>'+u.name+'</small></span>').join('')+'</div>':'') +
+        (upgrades.some(u=>run.ranks[u.id]) ? '<div class="build-list" aria-label="Etkin güçler">'+upgrades.filter(u=>run.ranks[u.id]).map(u=>btn('pauseSkill:'+u.id,img(u.icon)+'<b>'+run.ranks[u.id]+'</b><small>'+u.name+'</small>','pauseSkillCard','aria-label="'+u.name+' açıklaması"')).join('')+'</div>':'') +
+        (run.active.slots.length?'<small>Takılı aktif yetenekler</small><div class="build-list">'+run.active.slots.map(s=>{const d=skillDef(s.id);return btn('pauseActive:'+s.id,img(d.icon)+'<b>'+run.active.levels[s.id]+'</b><small>'+d.name+'</small>','pauseSkillCard');}).join('')+'</div>':'')+
+        '<div id="pauseSkillDetail" class="pauseSkillDetail" hidden></div>'+
         btn('close', 'Devam et', 'action go') +
         btn('sound', img(['ui-music','ui-effects','ui-mute'][save.sound],'uiGlyph')+' '+['Müzik ve efekt', 'Yalnız efekt', 'Ses kapalı'][save.sound], 'option') +
         btn('settings','Ayarlar','option') +
         btn('quit', 'Limana dön', 'option red'),
+      'pausePanel'
     );
 }
 // ---- Reklam teklifleri: tek ortak akış (ads.js tabloları) ----
@@ -963,8 +967,8 @@ Object.assign(actions, {
   },
   draftAd: (i) => {
     const o = DRAFT_OFFERS[i];
-    if (!o || panel !== 'draft' || !run.offers || (run.adUses[o.id] || 0) >= o.limit) return;
-    adOffer(o, { give: () => { run.adUses[o.id] = (run.adUses[o.id] || 0) + 1; o.give(run); audio.fx('level'); } });
+    if (!o || panel !== 'draft' || !run.offers || (run.adUses[o.id] || 0) >= o.limit || run.draftBonus || (o.id==='two'&&run.offers.length<2)) return;
+    adOffer(o, { give: () => { run.adUses[o.id] = (run.adUses[o.id] || 0) + 1; o.give(run); audio.fx('level'); if(run.offers)offers(); },cancel:offers });
   },
   resultAd: (i) => {
     const o = RESULT_OFFERS[i];
@@ -1154,6 +1158,22 @@ Object.assign(actions, {
   help,
   close,
   pause,
+  pauseSkill:id=>{
+    if(panel!=='pause'||!run)return;
+    const u=upgrades.find(q=>q.id===id),detail=$('#pauseSkillDetail');if(!u||!run.ranks[id]||!detail)return;
+    if(!detail.hidden&&detail.dataset.id===id){detail.hidden=true;return;}
+    detail.dataset.id=id;detail.hidden=false;
+    detail.innerHTML=img(u.icon)+'<div><h3>'+u.name+'</h3><small>'+['Klasik','Ender','Nadir','Efsane'][u.rarity]+' · Rütbe '+run.ranks[id]+'/'+u.cap+'</small><p>'+u.desc+'</p></div>';
+    detail.scrollIntoView({block:'nearest',behavior:'smooth'});
+  },
+  pauseActive:id=>{
+    if(panel!=='pause'||!run)return;
+    const d=skillDef(id),detail=$('#pauseSkillDetail'),rank=run.active.levels[id];if(!d||!rank||!detail)return;
+    if(!detail.hidden&&detail.dataset.id==='active:'+id){detail.hidden=true;return;}
+    detail.dataset.id='active:'+id;detail.hidden=false;
+    detail.innerHTML=img(d.icon)+'<div><h3>'+d.name+'</h3><small>Aktif · Rütbe '+rank+'/5</small><p>'+d.desc+'</p></div>';
+    detail.scrollIntoView({block:'nearest',behavior:'smooth'});
+  },
   quit: () =>
     modal(
       'quit',
@@ -1181,7 +1201,7 @@ Object.assign(actions, {
       close();
       const active=upgrades.filter(u=>run.ranks[u.id]);
       $('#combo').innerHTML = active.slice(-9).map(u=>'<span title="'+u.name+'">'+img(u.icon)+'<b>'+run.ranks[u.id]+'</b></span>').join('')+(active.length>9?'<small>+'+(active.length-9)+'</small>':'');
-      updateHud();store();
+      updateHud();store();if(run.offers)offers();
     }
   },
   skillUse:id=>{if(page==='play'&&!panel&&run&&!run.bossIntro&&!run.defeatDelay){const used=run.useActive(id);if(!used.length)toast('Yetenek doluyor.',650);else{save.tutorial=false;$('.tutorial')?.remove();updateHud();store();}}},
@@ -1325,7 +1345,7 @@ function bind() {
       e.preventDefault();
       actions.skill();
     }
-    if (panel === 'draft' && /^Digit[123]$/.test(e.code)) actions.choose(+e.key - 1);
+    if (panel === 'draft' && /^Digit[12345]$/.test(e.code)) actions.choose(+e.key - 1);
     else if(page==='play'&&!panel&&/^Digit[1-7]$/.test(e.code)){const id=run.active.slots[+e.key-1]?.id;if(id)actions.skillUse(id);}
   });
   addEventListener('keyup', (e) => held.delete(e.code));

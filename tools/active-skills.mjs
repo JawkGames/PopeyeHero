@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {Run,upgrades} from '../www/js/combat.js';
 import {ACTIVE_SKILLS,hydrateActive,buySkillRank,rewardSkillRank,equipSkill,unequipSkill,moveSkillSlot,resizeSkillSlot,skillGroup,skillGold,skillAdCount,skillValues,activeSetup} from '../www/js/active-skills.js';
-const ids=ACTIVE_SKILLS.map(s=>s.id);assert.equal(new Set(ids).size,26);assert.equal(upgrades.length,74);
+const ids=ACTIVE_SKILLS.map(s=>s.id);assert.equal(new Set(ids).size,26);assert.equal(upgrades.length,76);
 const save=hydrateActive({coins:100000,cleared:20});
 assert.equal(save.activeSlots.length,0);assert.equal(save.activeLevels.spinach,0);
 for(let i=0;i<5;i++){

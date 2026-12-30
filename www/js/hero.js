@@ -134,6 +134,29 @@ export function rigHero(face){
     mesh.name=name;parent.add(mesh);batches.push(mesh);
     return mesh;
   };
+  // Pose the trouser and boot as one continuous sculpt with GPU knee/ankle
+  // deformation. Upper and lower leg stay connected across every costume.
+  const legPoseMaterials=[];
+  function legMaterial(){
+    const m=studioMaterial(),base=m.onBeforeCompile;
+    const bend={value:0},ankle={value:0};
+    m.onBeforeCompile=shader=>{
+      base(shader);shader.uniforms.kneeFlex=bend;shader.uniforms.ankleFlex=ankle;
+      const helpers=`uniform float kneeFlex;uniform float ankleFlex;
+        vec3 gaitRotate(vec3 v,float t){float c=cos(t),s=sin(t);return vec3(v.x,c*v.y-s*v.z,s*v.y+c*v.z);}
+        float gaitKnee(float y){return kneeFlex*smoothstep(.52,.92,-y);}
+        float gaitAnkle(float y){return ankleFlex*smoothstep(1.06,1.29,-y);}`;
+      shader.vertexShader=helpers+'\n'+shader.vertexShader
+        .replace('#include <beginnormal_vertex>','#include <beginnormal_vertex>\nobjectNormal=gaitRotate(objectNormal,gaitKnee(position.y)+gaitAnkle(position.y));')
+        .replace('#include <begin_vertex>',`#include <begin_vertex>
+          vec3 knee=vec3(0.,-.70,0.);float k=gaitKnee(position.y);
+          transformed=knee+gaitRotate(transformed-knee,k);
+          vec3 heel=knee+gaitRotate(vec3(0.,-1.18,0.)-knee,k);
+          transformed=heel+gaitRotate(transformed-heel,gaitAnkle(position.y));`);
+    };
+    m.customProgramCacheKey=()=> 'jawk-leg-gait-v2';
+    legPoseMaterials.push({bend,ankle});return m;
+  }
   batch(body,'Jacket');batch(neck,'Headwear');
   for(const s of sides){
     const leg=group(body,s*.253,-.012);
@@ -142,7 +165,7 @@ export function rigHero(face){
     const grip=group(fore,0,-.811,0);
     grip.rotation.x=pi/2;
     legs.push(leg);arms.push(arm);forearms.push(fore);grips.push(grip);
-    batch(leg,'TrouserBoot');batch(arm,'Sleeve');
+    batch(leg,'TrouserBoot').material=legMaterial();batch(arm,'Sleeve');
     const mesh=batch(fore,'Fist');mesh.scale.x=s;fore.userData.skinMesh=mesh;
   }
   // Decoy and spectral actors share the same geometry objects. Swap buffers
@@ -171,16 +194,16 @@ export function rigHero(face){
   };
   root.userData.uniform=dye=>root.userData.costume(0,dye);
   root.userData.costume(0);
-  root.userData.grips=grips;root.userData.forearms=forearms;
+  root.userData.grips=grips;root.userData.forearms=forearms;root.userData.legPose=legPoseMaterials;
   const basis=new T.Matrix4(),down=V(0,-1,0),x=V(),y=V(),z=V(),inv=new T.Quaternion();
   let phase=0;
-  root.userData.pose=(time,dt,moving=false,firing=0,power=false,home=false,armed=false,dual=false,left=0,right=firing,roll=0,travelAngle=0)=>{
-    phase+=dt*(moving?12:4);
+  root.userData.pose=(time,dt,moving=false,firing=0,power=false,home=false,armed=false,dual=false,left=0,right=firing,roll=0,travelAngle=0,travelSpeed=1)=>{
+    phase+=dt*(moving?12*Math.max(.6,Math.min(2,travelSpeed)):4);
     const pace=moving?Math.sin(phase):0,breath=Math.sin(time*2.3);
     // Movement relative to body aim: sagittal steps forward/back, lateral
     // abduction for strafing. Do not rotate torso or weapon away from aim.
     const forward=Math.cos(travelAngle),sideways=Math.sin(travelAngle);
-    body.position.y=1.49+(moving ? .105*Math.abs(pace):.011*breath);
+    body.position.y=1.49+(moving ? .045*Math.abs(pace):.011*breath);
     body.rotation.z=moving ? .043*pace-.065*sideways:.012*breath;
     body.rotation.x=(moving ? .06*forward:0)-firing*.25+roll;
     if(roll)body.position.y+=.15*Math.sin(Math.min(pi,roll*.5));
@@ -188,7 +211,19 @@ export function rigHero(face){
     neck.rotation.x=home?-.038+.016*Math.cos(time*2):-.12;
     for(let i=0;i<2;i++){
       const s=sides[i],a=arms[i],fore=forearms[i],recoil=i?right:left;
-      legs[i].rotation.set(roll?-.97:s*pace*.64*forward,roll||!moving?0:sideways*.20,s*(home ? .105:.065)+(roll?0:s*pace*.30*sideways));
+      const step=moving?s*pace:0;
+      const swing=moving?Math.max(0,s*Math.cos(phase)):0;
+      const hipX=-step*.56*forward;
+      // A sideways stride leads with the outer foot and follows with the
+      // inner one. Bound inward travel so boots never cross under the hips.
+      const lateral=step*.25*sideways;
+      const hipZ=s*(home?.105:.115)+Math.max(-.12,Math.min(.29,lateral*s))*s;
+      const knee=swing*(.36+.12*Math.abs(forward));
+      legs[i].rotation.set(roll?-.97:hipX,roll||!moving?0:sideways*.48,roll?0:hipZ);
+      legs[i].position.y=-.012+(roll?0:swing*.095);
+      legPoseMaterials[i].bend.value=roll?.45:knee;
+      legPoseMaterials[i].ankle.value=roll?0:-hipX-knee*.82+swing*.15;
+
       grips[i].rotation.set(pi/2,0,0);
       if(roll){
         a.rotation.set(-1.10,0,s*.17);fore.rotation.set(-.8,0,0);

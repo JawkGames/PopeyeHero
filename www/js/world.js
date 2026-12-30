@@ -6,6 +6,7 @@ import { makeEnemy } from './creatures.js';
 import { weapons } from './combat.js';
 import { CAMERA_WIDTH, MAX_ENEMIES, MAX_SHOTS, MAX_DROPS } from './arena.js';
 import { GRAPHICS, GraphicsTransition } from './graphics.js';
+import { makeProjectileArt } from './projectile-art.js';
 import { CombatFX } from './combat-fx.js';
 import { makeArchipelago } from './archipelago.js';
 import { mapStops } from './voyage.js';
@@ -116,7 +117,7 @@ export class World {
     this.spectralHero=ghostCopy(this.hero,new T.MeshBasicMaterial({color:0xb4a0ff,transparent:true,opacity:.70,depthWrite:false}));this.spectralHero.visible=false;this.play.add(this.spectralHero);
     this.turretModel=group(this.play);ball(this.turretModel,0x275a72,0,.10,0,.47,.13,.47);ball(this.turretModel,0xe1b550,0,.21,0,.35,.11,.35);
     const turretGun=launcher(0);turretGun.scale.setScalar(.66);turretGun.position.set(0,.23,-.12);this.turretModel.add(turretGun);this.turretModel.visible=false;
-    this.ordnance = ordnance(this.play);
+    this.ordnance = ordnance(this.play);this.projectileArt=makeProjectileArt(this.play);
     this.guns = this.hero.userData.grips.map(grip =>
       Array.from({ length: weapons.length }, (_, i) => {
         const gun=launcher(i);
@@ -155,7 +156,7 @@ export class World {
       new T.MeshStandardMaterial({ roughness: 0.31 }),
       MAX_SHOTS + 280,
     );
-    this.bits = batch(this.play, new T.OctahedronGeometry(1), new T.MeshStandardMaterial({ roughness: 0.41 }), 380);
+    this.bits = batch(this.play, new T.OctahedronGeometry(1), new T.MeshStandardMaterial({ roughness: 0.31,metalness:.09 }), MAX_DROPS*3+140);
     this.spark = batch(this.play, new T.SphereGeometry(1, 7, 5), new T.MeshBasicMaterial(), 1500);
     this.puffs = [];
     this.wakes = [];
@@ -208,8 +209,8 @@ export class World {
     this.land.userData.qualityDetail?.(this.graphics.current.light);this.islandIndex=i;this.scene.add(this.land);this.setSky(i);
   }
   selectVoyage(stop){this.voyage?.select(stop);}
-  show(mode, i, id, variation) {
-    if(mode==='map')this.siteVoyage(i,id??i);else this.site(i,variation,mode==='play');
+  show(mode, i, id, variation, dockStop) {
+    if(mode==='map'){this.siteVoyage(i,id??i);if(Number.isInteger(dockStop))this.voyage.dock(dockStop);}else this.site(i,variation,mode==='play');
     this.mode = mode;
     if(this.ghosted){this.ghosted=false;this.hero.traverse(o=>{if(o.isMesh)for(const m of(Array.isArray(o.material)?o.material:[o.material]))if(m.userData.heroOpacity){[m.transparent,m.opacity,m.depthWrite]=m.userData.heroOpacity;delete m.userData.heroOpacity;m.needsUpdate=true;}});}
     if(this.skillAura)this.skillAura.visible=false;
@@ -236,6 +237,7 @@ export class World {
     this.tick(0.001);
   }
   clearBattle() {
+    this.lastMovePos=null;
     for (let m of this.actors.values()) this.play.remove(m);
     this.actors.clear();
     this.pool.clear();
@@ -281,7 +283,7 @@ export class World {
       t = this.time;
     for (let f of [this.sphere, this.bits, this.ring, this.disc, this.stripe, this.spark]) f();
     const h = this.hero;
-    this.ordnance.reset();this.fx.begin();
+    this.ordnance.reset();this.projectileArt.reset();this.fx.begin();
     if(!run.defeatedBoss&&this.defeatedModel){this.play.remove(this.defeatedModel);this.defeatedModel=null;}
     if(run.defeatedBoss){
       const e=run.defeatedBoss;if(!this.defeatedModel){this.defeatedModel=makeEnemy(e.index,e.cycle);this.play.add(this.defeatedModel);}
@@ -328,7 +330,12 @@ export class World {
     h.position.set(p.x, 0.012, p.z);
     h.scale.setScalar((p.power ? 0.66 : 0.56) * (p.flash ? 0.93 : 1));
     const aim=a.motion?.yaw??p.yaw;h.rotation.y += Math.atan2(sin(aim - h.rotation.y), cos(aim - h.rotation.y)) * Math.min(1, 21 * dt);
-    h.userData.pose(t, dt, p.moving, p.firing, !!p.power, false, true, !!run.ranks.dual, p.firingLeft, p.firingRight,a.motion?.roll?Math.PI*2*Math.max(0,Math.min(1,1-a.motion.remaining/a.motion.distance)):0, (a.motion?.yaw??p.moveYaw??p.yaw)-h.rotation.y);
+    const prev=this.lastMovePos,dx=prev?p.x-prev.x:0,dz=prev?p.z-prev.z:0,distance=Math.hypot(dx,dz);
+    const travel=distance>.001?Math.atan2(dx,dz):(a.motion?.yaw??p.moveYaw??p.yaw);
+    const walking=p.moving&&(!prev||distance>.001);
+    h.userData.pose(t, dt, walking, p.firing, !!p.power, false, true, !!run.ranks.dual, p.firingLeft, p.firingRight,a.motion?.roll?Math.PI*2*Math.max(0,Math.min(1,1-a.motion.remaining/a.motion.distance)):0, travel-h.rotation.y,prev&&dt>0?distance/(dt*4.1):1);
+    this.lastMovePos={x:p.x,z:p.z};
+
     // Each flashed weapon uses its real rig muzzle, not the character origin.
     h.updateMatrixWorld(true);
     this.guns.forEach((hand, i) => {
@@ -355,7 +362,7 @@ export class World {
         this.pool.set(a.index, b);
       }
     for (const e of enemies) {
-      if (!visible(e)) continue;
+      if (!visible(e)||e.phaseHidden) continue;
       let m = this.actors.get(e);
       if (!m) {
         m = this.pool.get(e.index)?.pop() || makeEnemy(e.index,e.cycle||0);
@@ -364,9 +371,10 @@ export class World {
       const k = e.scale * Math.min(1, 0.35 + e.age * 5),
         f = e.flash > 0 ? 0.12 : 0;
       m.scale.set(k * (1 + f), k * (1 - f), k * (1 + f));
-      m.position.set(e.x, 0.01, e.z);
-      m.rotation.y = e.yaw;
-      m.userData.animate(t + e.index * 0.17 + e.age * 0.4, !a.invisible() && !e.wind && !(e.frozen>0), e.slow > 0, e.charge > 0);
+      const roll=e.rollPose||0,pivot=k*.56;
+      m.position.set(e.x-pivot*sin(roll)*sin(e.yaw),.01+(e.air||0)+pivot*(1-cos(roll)),e.z-pivot*sin(roll)*cos(e.yaw));
+      m.rotation.set(roll,e.yaw,0,'YXZ');
+      m.userData.animate(t + e.index * 0.17 + e.age * 0.4, !a.invisible() && !e.wind && !(e.frozen>0), e.slow > 0, e.charge > 0||!!e.motion);
       m.updateMatrixWorld(true);
       m.traverse(part => {
         if(!part.isMesh) return;
@@ -391,6 +399,12 @@ export class World {
       if (e.tell) this.spark(e.x, k * 1.49, e.z, 0.1, 0.1, 0.18, 0xff2632);
     }
     for(const b of this.actorBatches.values()) {b.instanceMatrix.needsUpdate=true;if(b.instanceColor)b.instanceColor.needsUpdate=true;}
+    for(const meteor of run.zones)if(meteor.kind==='meteor'&&visible(meteor)){
+      const u=1-meteor.remaining/meteor.period,y=5.4*Math.max(0,1-u)+.22;
+      this.bits(meteor.x,y,meteor.z,.24,.24,.36,0xff8f51,t*3);
+      this.spark(meteor.x,y+.32,meteor.z,.12,.16,.16,0xffdb9c);
+      this.fx.glow(meteor.x,meteor.z,meteor.r*.95,0xff7d43);
+    }
     for (let a of warnings) {
       let { x, z, r, length: l, progress: b, yaw: y } = a;
       this.fx.warning(a,t);
@@ -405,20 +419,27 @@ export class World {
     }
     for (let a of shots) {
       if (!visible(a)) continue;
-      const rendered=this.ordnance.draw(a,t);
-      this.fx.projectile(a,rendered,t);
+      const art=this.projectileArt.draw(a,t);
+      if(!art){const rendered=this.ordnance.draw(a,t);this.fx.projectile(a,rendered,t);}
     }
+    this.projectileArt.flush();
     for (let a of drops) {
       if (!visible(a)) continue;
       let { x, z, kind: k } = a,
         y = 0.235 + 0.05 * sin(t * 4 + x);
-      this.shadow(x, 0.026, z, 0.62, 0.39, 1);this.fx.loot(a,y,t);
+      const gemTier=k==='gem'?(a.value>=50?3:a.value>=10?2:a.value>=5?1:0):0;
+      this.shadow(x, 0.026, z, 0.62+gemTier*.23, 0.39+gemTier*.15, 1);this.fx.loot(a,y,t);
       if (k === 'heart') {
         for (let i of [-1, 1]) this.sphere(x + i * 0.089, y, z, 0.131, 0.13, 0.15, 0xf72a44);
         this.bits(x, y - 0.083, z + 0.082, 0.18, 0.142, 0.18, 0xff314d);
       } else if (k === 'gem') {
-        this.bits(x, y, z, 0.144, 0.144, 0.216, 0x00deb7, t * 2);
-        this.spark(x, y + 0.137, z, 0.056, 0.056, 0.06, 0xbafff2);
+        const tier=gemTier,r=[.144,.23,.31,.43][tier],color=[0x00deb7,0x48bcff,0x9d58ff,0xffc541][tier],light=[0xbafff2,0xd5f6ff,0xf5d9ff,0xfff2bd][tier];
+        // Taller faceted crystal with a brighter crown and side facets.
+        this.bits(x,y+r*.27,z,r,r,r*1.48,color,t*1.8);
+        this.spark(x,y+r*.92,z,r*.24,r*.25,r*.37,light,t*1.8);
+        if(tier>=2)for(let i=0;i<2;i++){const a=t*1.8+i*Math.PI;this.bits(x+sin(a)*r*.55,y,z+cos(a)*r*.55,r*.36,r*.36,r*.65,color,-a);}
+        if(tier===3)this.fx.ring(x,z,r*1.4,0xffe5a4);
+
       } else if (k === 'coin') this.sphere(x, y, z, 0.164, 0.066, 0.164, 0xffb014, t * 2, -0.57);
       else {
         this.sphere(x, y, z, 0.245, 0.245, 0.245, 0x4dc520);

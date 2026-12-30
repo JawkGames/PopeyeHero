@@ -195,7 +195,7 @@ export function ordnance(parent) {
       const x=Math.sin(a)*(n===1?0:.68),y=Math.cos(a)*(n===1?0:.68);
       if(type==='firebrand'){
         ball(g,0xf83e1e,x,y,-.28,.49,.49,.96,14);
-        const tail=drum(g,col,x,y,-.92,0,.44,1.28,12);tail.rotation.x=-turn;
+        ball(g,col,x,y,-.76,.24,.24,.66,16);
         ball(g,0xffa833,x,y,.48,.35,.35,.59,12);
       }else if(type==='frostbite'){
         const shard=part(g,new T.OctahedronGeometry(1),col,x,y,.09);
@@ -232,7 +232,7 @@ export function ordnance(parent) {
       dummy.position.set(a.x, a.y, a.z);
       dummy.rotation.set(0,a.kind==='boomerang'?t*19:a.yaw,0);
       if(fusion)dummy.rotateZ(t*7+a.age*5);else if(a.kind==='boulder')dummy.rotateX(a.age*a.speed/Math.max(.2,a.size));
-      dummy.scale.setScalar(a.size*(fusion?1.25:1));
+      dummy.scale.setScalar(a.size*(fusion?1.05:1));
       dummy.updateMatrix();
       m.setMatrixAt(m.count++, dummy.matrix);
       return true;

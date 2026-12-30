@@ -16,16 +16,16 @@ const q=new Run(1);q.level=8;for(const c of upgrades)if(offensiveCard(c.id))q.ra
 q.rollOffers();assert(q.offenseFallback);assert(q.offers.length&&q.offers.every(c=>!offensiveCard(c.id)));assert.equal(q.pity.dual,undefined);
 const max=new Run(1);for(const c of upgrades)max.ranks[c.id]=c.cap;max.player.hp=20;max.rollOffers();assert.equal(max.offers,null);assert(max.player.hp>20);
 // Exact probability points, not normalized weights. In a full ordinary pool
-// each legendary marginal is preserved despite the hard 3-card capacity.
+// each legendary marginal is preserved despite the hard 5-card capacity.
 assert.deepEqual([0,1,2,3,4,5,6,7,100].map(n=>Math.round(legendaryOfferChance(n)*1000)),[12,22,32,52,92,172,332,332,332]);
 const legends=upgrades.filter(c=>c.rarity===3),ids=legends.map(c=>c.id);
-assert.equal(legends.length,5);assert(legends.every(c=>offensiveCard(c.id)));
+assert.equal(legends.length,3);assert(legends.every(c=>offensiveCard(c.id)));
 for(const misses of [0,6]){
  const sample=new Run(1);sample.level=6;const counts=Object.fromEntries(ids.map(id=>[id,0])),N=100000;
  for(let i=0;i<N;i++){
   sample.pity=Object.fromEntries(ids.map(id=>[id,misses]));
-  sample.rollOffers();assert.equal(sample.offers.length,3);assert(!sample.legendaryForced);assert(sample.offers.some(c=>offensiveCard(c.id)));
-  const offered=new Set(sample.offers.map(c=>c.id));assert.equal(offered.size,3);
+  sample.rollOffers();assert.equal(sample.offers.length,5);assert(!sample.legendaryForced);assert(sample.offers.some(c=>offensiveCard(c.id)));
+  const offered=new Set(sample.offers.map(c=>c.id));assert.equal(offered.size,5);
   assert(sample.offers.filter(c=>c.rarity===3).length<=2);
   for(const id of ids){
    if(offered.has(id)){counts[id]++;assert.equal(sample.pity[id],0);}

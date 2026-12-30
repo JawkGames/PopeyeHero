@@ -27,7 +27,7 @@ export const SETS=Object.freeze([
  set('treasure','Hazine',{gold:.020,magnet:.060},{gold:.090,magnet:.38,xp:.035},'Altın, XP ve ganimet çekimi',['Hazine tacı','Altın mühür','Pusula bağı','Hazine kalbi','Altın çapa','Ganimet çizmesi']),
  set('guardian','Muhafız',{hp:3,armor:.008},{ward:1,hp:12},'Belirli aralıkta bir darbeyi tamamen durdurur',['Muhafız tacı','Kalkan mührü','Korumalı halka','Muhafız çekirdeği','Kaya tabanı','Kalkan adımı']),
  set('berserker','Öfke',{damage:.020,rage:.008},{damage:.045,rage:.30},'Can azaldıkça gerçek vuruş hasarı artar',['Öfke tacı','Kanatlı yumruk','Alev mührü','Öfke kalbi','Köz adımı','Öfke pençesi']),
- set('tide','Gelgit',{cooldown:.009,magnet:.052},{tide:1,cooldown:.045},'Yakın düşmanlara periyodik gelgit darbesi',['Gelgit tacı','Dalga mührü','Mercan bağı','Okyanus kalbi','Köpük izleri','Deniz akıntısı']),
+ set('tide','Gelgit',{cooldown:.009,magnet:.052},{tide:1,cooldown:.045},'Mermi isabetinde periyodik gelgit darbesi',['Gelgit tacı','Dalga mührü','Mercan bağı','Okyanus kalbi','Köpük izleri','Deniz akıntısı']),
  set('frost','Buzul',{armor:.010,crit:.006},{armor:.040,crit:.055},'Soğukkanlı savunma ve kritik isabet',['Buzul tacı','Kristal mühür','Don halkası','Buz çekirdeği','Kırağı kanadı','Buz tabanı']),
  set('volcano','Volkan',{damage:.017,rate:.010},{damage:.073,rate:.047},'Kesintisiz güçlü ve seri ateş',['Lav tacı','Volkan mührü','Obsidyen halka','Magma kalbi','Köz kanadı','Lav tabanı']),
  set('verdant','Zümrüt',{hp:3,killHeal:.07},{hp:18,killHeal:.85,lifesteal:.012},'Yenilen düşmanlarla ayakta kalma',['Yeşim tacı','Filiz mührü','Sarmaşık halkası','Orman kalbi','Yaprak kanadı','Yeşim tabanı']),

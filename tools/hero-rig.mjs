@@ -51,9 +51,15 @@ for(const c of classes){
 const legs=hero.getObjectsByProperty('name','TrouserBoot').map(m=>m.parent);
 pose(1,.117,true,0,false,false,true,false,0,0,0,0);
 const angles=angle=>{pose(1,0,true,0,false,false,true,false,0,0,0,angle);return legs.map(l=>[l.rotation.x,l.rotation.y,l.rotation.z]);};
-const forward=angles(0),backward=angles(Math.PI),right=angles(Math.PI/2),left=angles(-Math.PI/2),diagonal=angles(Math.PI/4);
-for(let i=0;i<2;i++){assert(Math.abs(forward[i][0])>.1);assert(Math.abs(forward[i][0]+backward[i][0])<1e-6);assert(Math.abs(right[i][0])<1e-6);assert(Math.abs(left[i][0])<1e-6);assert(Math.abs(right[i][2]-left[i][2])>.1);assert(Math.abs(diagonal[i][0])>.07);}
-console.log('Directional gait: forward, backward, right, left and diagonal body-relative poses passed.');
+const directions=Array.from({length:8},(_,i)=>angles(i*Math.PI/4));
+for(let i=0;i<8;i++){
+ const angle=i*Math.PI/4,legsPose=directions[i];
+ for(const v of legsPose){assert(v.every(Number.isFinite));assert(Math.abs(v[0])>.07||Math.abs(Math.sin(angle))>.9);}
+}
+assert.equal(new Set(directions.map(v=>JSON.stringify(v.map(q=>q.map(n=>n.toFixed(3)))))).size,8);
+for(let i=0;i<2;i++){assert(Math.abs(directions[0][i][0]+directions[4][i][0])<1e-6);assert(Math.abs(directions[2][i][0])<1e-6);assert(Math.abs(directions[2][i][2]-directions[6][i][2])>.1);}
+assert(hero.userData.legPose.every(l=>Number.isFinite(l.bend.value)&&Number.isFinite(l.ankle.value)));
+console.log('Directional gait: all eight body-relative poses, continuous knee and ankle channels passed.');
 for(let i=0;i<outfits.length;i++)costume(0,i);
 assert.equal(hero.userData.costumeStyle,0);
 assert.ok(maxFaces<100000);

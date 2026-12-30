@@ -43,7 +43,7 @@ const EVENTS={
  hit:style(0xffb844,0xfff4b2,'blast',.42,4),crit:style(0xffbc23,0xfff6b0,'blast',.8,9),hurt:style(0xff3451,0xffbc98,'blast',.75,11),
  kill:style(0xff9e3d,0xfff6ce,'debris',.9,12),purge:style(0x9ee5ff,0xe3ffff,'rise',.95,8),boom:style(0xff6a2e,0xffe16a,'blast',1.5,20),slow:SKILL_FX.freeze,
  skill:SKILL_FX.spinach,heal:SKILL_FX.heal,electric:SKILL_FX.lightning,vortex:style(0x8e65ed,0xe9c5ff,'inward',2.1,15),splash:style(0xff762a,0xffe598,'blast',1.15,10),
- pickup:style(0x65eac4,0xe7ffbc,'rise',.48,3),level:style(0xffcc40,0xfff6a5,'rise',2.25,18),wave:style(0x49c7fb,0xffffff,'wave',2,12),
+ mergeGem:style(0x68e9ff,0xf3ffff,'rise',.48,4),pickup:style(0x65eac4,0xe7ffbc,'rise',.48,3),level:style(0xffcc40,0xfff6a5,'rise',2.25,18),wave:style(0x49c7fb,0xffffff,'wave',2,12),
  boss:style(0xff3b58,0xffd29b,'blast',2.4,20),win:style(0x71eec4,0xfff3ad,'rise',3,24),lose:style(0xff5265,0xffd2ab,'mist',1.5,12)
 };
 const ENERGY=(c)=>new T.MeshBasicMaterial({map:tex(c),transparent:true,opacity:c?.67:.72,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false,side:T.DoubleSide});
@@ -82,16 +82,12 @@ export class CombatFX {
    const enemy=a.enemy,col=enemy?(k==='enemySpit'?0xff762d:k==='enemyBolt'?0xff2145:0xff4058):(palette[a.element]||palette[k]||0xffd66b);
    const sx=sin(d),sz=cos(d);
    if(enemy){
-     // The hostile silhouette always reads red/orange and has a dark contour,
-     // a white-hot body and tapered directional trail; never blends with loot.
-     const spit=k==='enemySpit',bolt=k==='enemyBolt',long=spit?1.16:bolt?1.90:1.5;
-     this.shell.draw(x,y,z,r*1.14,r*1.06,r*long,spit?0x913620:0x861a2e,d);
-     this.core.draw(x,y+.025,z,r*.73,r*.65,r*long*.85,col,d);
-     this.core.draw(x+sx*r*.35,y+r*.23,z+sz*r*.35,r*.27,r*.29,r*long*.46,0xfff2b5,d);
-     this.streak.draw(x-sx*r*1.8,y,z-sz*r*1.8,r*.68,r*.53,r*1.6,col,d);
-     this.glow(x,z,r*3.5,0xff3653);
-     if(this.quality>=1){this.streak.draw(x-sx*r*3.25,y,z-sz*r*3.25,r*.28,r*.26,r*1.8,0xff8b3f,d);this.ring(x,z,r*2.2,0xff4962);}
-     if(this.quality>=2)this.core.draw(x-sx*r*2.65,y+.04*sin(t*15),z-sz*r*2.65,r*.21,r*.21,r*.35,0xffca7d,d);
+     const spit=k==='enemySpit',bolt=k==='enemyBolt',long=spit?1.05:bolt?1.55:1.25;
+     this.shell.draw(x,y,z,r*.86,r*.82,r*long,spit?0x913620:0x861a2e,d);
+     this.core.draw(x,y+.025,z,r*.59,r*.53,r*long*.82,col,d);
+     this.core.draw(x+sx*r*.32,y+r*.22,z+sz*r*.32,r*.23,r*.22,r*long*.34,0xfff2b5,d);
+     this.core.draw(x-sx*r*1.5,y,z-sz*r*1.5,r*.16,r*.14,r*.68,col,d);
+     if(this.quality>0)this.glow(x,z,r*1.8,0xff3653);
    }else{
      if(!rendered){
        if(a.element==='frostbite'||a.element==='stormshot')this.shard.draw(x,y,z,r,r*.78,r*1.45,col,d);
@@ -101,7 +97,7 @@ export class CombatFX {
      // Keep the unique combined elemental model visible; alternating streaks
      // make every element apparent even in the smallest quality mode.
      const elems=a.elements||[],n=elems.length,ec=n?palette[elems[Math.floor(a.age*24)%n]]||col:col;
-     this.streak.draw(x-sx*r*1.65,y,z-sz*r*1.65,r*.31,r*.27,r*.93,ec,d);
+     this.core.draw(x-sx*r*1.25,y,z-sz*r*1.25,r*.13,r*.12,r*.48,ec,d);
      if(this.quality>0)this.glow(x,z,r*2.1,ec);
      if(this.quality>=2&&n>1)for(let i=0;i<min(4,n);i++){
        const u=t*11+i*TAU/n;this.core.draw(x+cos(d)*sin(u)*r*.7-sx*r*(1.2+i*.28),y+cos(u)*r*.63,z-sin(d)*sin(u)*r*.7-sz*r*(1.2+i*.28),r*.17,r*.17,r*.35,palette[elems[i]],d);

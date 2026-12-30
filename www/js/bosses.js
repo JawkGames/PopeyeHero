@@ -1,7 +1,14 @@
 // A dedicated final island per biome; earlier unique bosses are retained.
 // The first eight encounters mix legacy and new captains; nothing is removed.
 import { voyageBoss,cycleFor } from './voyage.js';
-const row=(index,name,style,patterns,desc,tempo=1)=>({index,name,style,patterns,desc,tempo});
+const mobility={
+ fan:'pounce',slam:'shockwave',rain:'pounce',beam:'blinkdash',roar:'shockwave',garden:'meteor',rush:'rollrush',cross:'shockwave',summon:'blinkdash',spiral:'rollrush',ice:'meteor',stampede:'rollrush',volcano:'meteor',venom:'blinkdash',dragon:'pounce',tail:'rollrush',dream:'blinkdash',magma:'rollrush',sun:'meteor',clock:'blinkdash',eclipse:'pounce',voltage:'shockwave',phantom:'blinkdash',armor:'shockwave',cosmic:'meteor',swarm:'pounce',stag:'rollrush',bamboo:'shockwave',lion:'pounce',penguin:'rollrush',walrus:'shockwave',frostdragon:'pounce',phoenix:'meteor'
+};
+const signatureText={pounce:'Hedefe sıçrar ve indiği yerde alan hasarı verir.',rollrush:'Hızlı yuvarlanarak işaretli hatta saldırır.',blinkdash:'Kısa kaybolup işaretli noktaya sıçrar.',meteor:'Gökten işaretli enerji parçaları yağdırır.',shockwave:'Geniş çember ve itici dalga saldırısı.'};
+const row=(index,name,style,patterns,desc,tempo=1)=>{
+ const special=mobility[style]||'pounce',second=['pounce','rollrush','blinkdash'].includes(special)?(index%2?'meteor':'shockwave'):(index%2?'pounce':'rollrush');
+ return {index,name,style,mobility:special,patterns:[patterns[0],special,...patterns.slice(1,3),second,...patterns.slice(3)],desc:desc+' '+signatureText[special],tempo};
+};
 export const BOSS_PROFILES=[
  row(5,'Kaptan Sekiz','fan',['fan','rush','fan','wheel'],'Mürekkep yaylımı ve hızlı hücum.'),
  row(60,'Demir Kıskaç','slam',['slam','fan','rush','slam'],'Ağır kıskaçlarını yere indirir; çizgisel sarsıntılardan kaç.',.94),

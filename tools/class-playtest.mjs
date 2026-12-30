@@ -2,7 +2,7 @@ import {Run} from '../www/js/combat.js';
 import {PLAYER_RADIUS} from '../www/js/arena.js';
 import {classes} from '../www/js/classes.js';
 let seed=20313;Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/2**32);
-const priority='dual evolve burstfire stormshot splash heavy fan firebrand frostbite precision seek venom shatter breaker cross rear nova siphon ember leech range reserve blast double surge punch anchor flame haste ricochet mine fish crit pierce focus regain life speed watch luck pull shell gold wave guard fury gem freeze'.split(' ');
+const priority='dual evolve burstfire stormshot splash heavy fan firebrand frostbite precision seek venom shatter breaker cross rear diagonal crescent nova siphon ember leech range reserve blast double surge punch anchor flame haste ricochet mine fish crit pierce focus regain life speed watch luck pull shell gold wave guard fury gem freeze'.split(' ');
 function direction(r,t){
  const p=r.player,rad=13.5;let best=-Infinity,vec=[0,0];
  // Score real available movement choices using nearby threats and pickups.

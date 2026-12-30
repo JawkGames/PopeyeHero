@@ -8,7 +8,7 @@ import { BIOMES,groupStage,voyageBoss } from '../www/js/voyage.js';
 const hash=a=>createHash('sha256').update(Buffer.from(a.buffer,a.byteOffset,a.byteLength)).digest('hex');
 assert.equal(BOSS_ORDER.length,33);assert.equal(new Set(BOSS_ORDER).size,33);
 assert.deepEqual([...BOSS_ORDER].sort((a,b)=>a-b),creatures.flatMap((c,i)=>c.boss?[i]:[]));
-assert.equal(GEM_XP_MULTIPLIER,.5);assert.equal(new Set(cycleHues).size,6);
+assert.equal(GEM_XP_MULTIPLIER,1);assert.equal(new Set(cycleHues).size,6);
 assert.equal(new Set(islands.filter((_,i)=>i%5===0).map(x=>x.sky)).size,6);
 const signatures=new Set(),patterns=new Set();
 for(let i=0;i<BOSS_ORDER.length;i++){
@@ -28,7 +28,7 @@ for(let i=0;i<BOSS_ORDER.length;i++){
   e.move=pattern;e.aim=0;e.length=6;r.zones=[];r.shots=[];e.charge=0;e.armorTime=0;
   r.release(e);
   patterns.add(pattern);
-  assert(r.shots.length||r.zones.length||e.charge>0||e.armorTime>0,pattern);
+  assert(r.shots.length||r.zones.length||e.charge>0||e.armorTime>0||e.motion,pattern);
   assert(r.shots.every(s=>Number.isFinite(s.x+s.z+s.y+s.speed+s.life)));
   assert(r.zones.every(z=>Number.isFinite(z.x+z.z+z.r+z.remaining)));
  }

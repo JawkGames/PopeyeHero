@@ -23,15 +23,15 @@ for(const c of classes){
   if(c.id==='storm'){run.ranks.frostbite=1;run.shots=[];run.fireVolley(e);assert(run.shots.every(s=>s.elements.includes('stormshot')&&s.elements.includes('frostbite')&&s.elementMask===6));}
   assert(fs.existsSync('www/art/class-'+c.id+'.webp'));
 }
-assert.equal(GEM_XP_MULTIPLIER,.5);
+assert.equal(GEM_XP_MULTIPLIER,1);
 const run=new Run(1);
-run.drops.push({kind:'gem',x:0,z:0,value:1,age:0,pull:true});run.collect(1/60);assert.equal(run.xp,.5);
-run.drops.push({kind:'gem',x:0,z:0,value:3,age:0,pull:true});run.collect(1/60);assert.equal(run.xp,2);
+run.drops.push({kind:'gem',x:0,z:0,value:1,age:0,pull:true});run.collect(1/60);assert.equal(run.xp,1);
+run.drops.push({kind:'gem',x:0,z:0,value:3,age:0,pull:true});run.collect(1/60);assert.equal(run.xp,4);
 for(let stage=1;stage<=450;stage++){
  const x=new Run(stage);
  if(stage%5!==0){assert.equal(bossForStage(stage),null);continue;}
  const boss=x.spawnEnemy(bossForStage(stage),0,5,true);
- assert.equal(boss.maxHp,Math.round(5.6*Math.round((660+x.local*50)*x.difficulty)));
+ assert.equal(boss.maxHp,Math.round(11.2*Math.round((660+x.local*50)*x.difficulty)));
 }
 const bins=[0,0,0,0];for(let i=0;i<10000;i++)bins[rollTier((i+.5)/10000)]++;
 assert.deepEqual(bins,[6000,2800,1000,200]);
@@ -41,7 +41,7 @@ for(let i=0;i<10000;i++){
  r.level=3;r.xp=r.nextXp;r.offers=null;r.draft();if(r.offers?.some(c=>c.id==='dual'))dual++;
 }
 Math.random=random;assert.equal(firstDual,0);assert(dual>0&&dual<400);
-console.log('15 models/classes, costs, five rewards, no duplicate charge, class-specific weapons, intrinsic effects, XP .5, 90 captain HP values, tier roll 60/28/10/2; dual offers',dual/100+'%');
+console.log('15 models/classes, costs, five rewards, no duplicate charge, class-specific weapons, intrinsic effects, XP 1, 90 captain HP values, tier roll 60/28/10/2; dual offers',dual/100+'%');
 {
  const r=new Run(1);
  for(let i=0;i<6;i++)r.spawnGroup();

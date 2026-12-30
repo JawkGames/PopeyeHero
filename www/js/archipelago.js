@@ -136,6 +136,7 @@ export function makeArchipelago(index,group){
  root.userData.dispose=()=>{for(const n of owned){n.geometry.dispose();n.material.dispose();}};
  root.userData.archipelago=true;
  const state={root,nodes,group,selected:null,position:{x:0,z:15.1,yaw:Math.PI},route:null,progress:1,duration:1,arrived:true};
+ state.dock=stop=>{const p=mapStops[stop];if(!p)return;state.position={x:p.dx,z:p.dz,yaw:Math.PI};state.selected=stop;state.route=null;state.progress=1;state.arrived=true;};
  state.select=stop=>{
    if(stop===state.selected&&state.arrived)return;
    if(stop===state.selected&&state.route)return;

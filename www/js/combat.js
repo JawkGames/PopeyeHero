@@ -58,23 +58,25 @@ export const upgrades = [
   ['gold', 'coin', 'Ganimet', 'Şimdi 15 altın kazan. Düşen altınlar +1 verir.', 3],
   ['anchor', 'anchor', 'Döner Çapa', 'Çevrende dönen bir çapa daha kazanırsın.', 4, 1],
   ['flame', 'fire', 'Köz', 'Vuruşların 3 saniye boyunca yakar.', 3, 1],
-  ['wave', 'wave', 'Gelgit', 'Çevrende itici bir dalga yaratır. Her rütbede güçlenir.', 3, 1],
+  ['wave', 'wave', 'Gelgit', 'Belirli aralıklarla isabet eden mermi düşmanın üzerinde itici gelgit patlaması yaratır.', 3, 1],
   ['watch', 'clock', 'Hızlı Saat', 'Ispanak gücü %35 hızlı dolar.', 3, 1],
   ['regain', 'regen-spinach', 'Taze Ispanak', 'Her 8 düşmanda 4 can yenilersin.', 3, 1],
-  ['ricochet', 'boomerang', 'Sekme', 'Her rütbede bir ek hedefe seker; delme son sekmeden sonra başlar.', 3, 1],
+  ['ricochet', 'boomerang', 'Sekme', 'Her rütbede bir ek hedefe seker (en çok 10 hedef); delme son sekmeden sonra başlar.', 9, 1],
   ['mine', 'bomb', 'Derinlik Mayını', 'Kalabalığa otomatik bomba atarsın. Her rütbede hızlanır.', 3, 1],
   ['fish', 'fish', 'Uçan Balık', 'Ek bir güdümlü balık düzenli olarak hedef arar.', 3, 1],
   ['guard', 'bubble', 'Köpük Kalkanı', 'Her 12 saniyede bir darbeyi engeller. Rütbeyle hızlanır.', 3, 1],
-  ['double', 'parallel', 'Yan Yana Atış', 'Her rütbe yan yana bir ek atış açar.', 2, 1],
-  ['gem', 'gem', 'Kristal Ustası', 'Deneyim kazancın %50 artar. Tüm kristalleri çekersin.', 1, 2],
+  ['double', 'parallel', 'Yan Yana Atış', 'Her rütbe yan yana bir ek atış açar (en çok 5).', 4, 1],
+  ['gem', 'gem', 'Kristal Ustası', 'Topladığın kristaller %50 daha fazla deneyim verir.', 1, 2],
   ['blast', 'skull', 'Zincir Tepkisi', 'Düşen her düşman etrafına patlama hasarı verir.', 2, 2],
   ['fury', 'iron-will', 'Demir İrade', 'Ispanak gücün 2 saniye daha uzun sürer.', 2, 2],
-  ['surge', 'burst-nova', 'Fırtına', 'Her altıncı atışta çevrene 12 mermi fırlatırsın.', 1, 2],
+  ['surge', 'burst-nova', 'Fırtına', 'Her dördüncü atışta çevrene 8/12/16 enerji mermisi yayılır.', 3, 2],
   ['dual', 'dual', 'Çift Silah', 'İkinci eline silah alır, iki elden ateş edersin.', 1, 1],
-  ['burstfire', 'burstfire', 'Ardışık Yaylım', 'Her rütbe arka arkaya bir ek atış ekler.', 2, 1],
-  ['fan', 'fan', 'Yelpaze Atışı', 'Her rütbe sağa ve sola bir açılı mermi ekler.', 2, 1],
-  ['rear', 'rear', 'Arka Atış', 'Arkaya da ateş edersin.', 1, 1],
-  ['cross', 'cross', 'Yan Ateş', 'Sağa ve sola da ateş edersin.', 1, 2],
+  ['burstfire', 'burstfire', 'Ardışık Yaylım', 'Her rütbe arka arkaya bir ek atış ekler.', 3, 1],
+  ['fan', 'fan', 'Yelpaze Atışı', 'Öne doğru 3, 5, 7, 9 ve 11 mermilik yelpaze açar.', 5, 1],
+  ['rear', 'rear', 'Arka Atış', 'Arkaya 1, 3 veya 5 mermilik yaylım yaparsın.', 3, 1],
+  ['cross', 'cross', 'Yan Ateş', 'Her rütbede iki yana bir ek mermi açar.', 3, 2],
+  ['diagonal', 'scatter', 'Çapraz Yaylım', 'Dört çapraza ateş eder; ikinci rütbede çift yaylım.', 2, 1],
+  ['crescent', 'rapid', 'Hilal Atışı', 'Her üçüncü atışta öne 5, 7 veya 9 ek enerji mermisi yayar.', 3, 1],
   ['firebrand', 'firebrand', 'Alev Mermileri', 'Alevli atışlar düşmanı yakar; rütbeler yanmayı güçlendirir.', 3],
   ['frostbite', 'frostbite', 'Kutup Mermileri', 'Buz atışları düşmanları dondurur ve yavaşlatır.', 3],
   ['stormshot', 'stormshot', 'Yıldırım Mermileri', 'Elektrik yakınındaki ek hedeflere sıçrar.', 3, 1],
@@ -97,10 +99,11 @@ export const upgrades = [
 
 // Preserve the advancement curve while requiring three times as much XP.
 const XP_COST_MULTIPLIER = 3;
-export const GEM_XP_MULTIPLIER = 0.5;
-const legendary = new Set(['dual','evolve','surge','blast','cross']);
-const rare = new Set(['gem','burstfire','stormshot','firebrand','frostbite','venom','nova','siphon','leech','rear','guard','fury','double','ember']);
-const uncommon = new Set(['ricochet','pierce','fan','focus','crit','heavy','range','seek','splash','precision','breaker','shatter','anchor','wave','mine','fish','watch','flame','regain','reserve']);
+export const GEM_XP_MULTIPLIER = 1;
+export const DRAFT_SIZE=5;
+const legendary = new Set(['dual','evolve','blast']);
+const rare = new Set(['gem','burstfire','stormshot','firebrand','frostbite','venom','nova','siphon','leech','guard','crescent']);
+const uncommon = new Set(['ricochet','pierce','fan','cross','surge','diagonal','double','fury','ember','focus','crit','heavy','range','seek','splash','precision','breaker','shatter','anchor','wave','mine','fish','watch','flame','regain','reserve']);
 for(const u of upgrades)u.rarity=legendary.has(u.id)?3:rare.has(u.id)?2:uncommon.has(u.id)?1:0;
 for(const skill of ACTIVE_SKILLS)upgrades.push({id:'active_'+skill.id,icon:skill.icon,name:skill.name+' +',desc:'Takılı yeteneğin etkisi ve süresi bu bölümde %10 artar.',cap:2,rarity:1,activeId:skill.id});
 // Standalone legacy rarity roll; draft legends below use exact per-offer marginals.
@@ -110,16 +113,16 @@ export function rollTier(random,luck=0) {
 }
 // Attack coverage is semantic, not rarity: purely defensive/economy cards do
 // not satisfy the guaranteed offensive slot.
-const OFFENSE=new Set('punch haste crit pierce freeze focus anchor flame wave ricochet mine fish double blast surge dual burstfire fan rear cross firebrand frostbite stormshot venom splash seek heavy range breaker evolve nova ember siphon shatter precision active_wave active_whirl active_lightning active_firetrail active_poison active_mine active_boulder active_rage active_spinach active_roll active_grapple active_bubbletrap active_anchorquake active_turret active_rebound active_spectral'.split(' '));
+const OFFENSE=new Set('punch haste crit pierce freeze focus anchor flame wave ricochet mine fish double blast surge dual burstfire fan rear cross diagonal crescent firebrand frostbite stormshot venom splash seek heavy range breaker evolve nova ember siphon shatter precision active_wave active_whirl active_lightning active_firetrail active_poison active_mine active_boulder active_rage active_spinach active_roll active_grapple active_bubbletrap active_anchorquake active_turret active_rebound active_spectral'.split(' '));
 export const offensiveCard=id=>OFFENSE.has(id);
 export const pityWeight=miss=>Math.min(8,(10+(miss>0?2**Math.min(6,miss-1):0))/10);
-// Literal per-three-card-offer marginal, not a relative lottery weight.
+// Literal per-five-card-offer marginal, not a relative lottery weight.
 // Each eligible legend has its own drought: 1.2, 2.2, 3.2, 5.2, 9.2,
 // 17.2, 33.2 percent, capped at 33.2%. Luck cannot change these odds.
 export const legendaryOfferChance=miss=>.012+(miss>0?Math.pow(2,Math.min(5,Math.floor(miss)-1))/100:0);
 // Pivotal dependent rounding preserves EACH input marginal in expectation,
-// while the total number selected is floor/ceil(sum). Five capped legends sum
-// to at most 1.66, so never consume all 3 slots. A dummy completes an integer
+// while the total number selected is floor/ceil(sum). Three capped legends sum
+// to at most .996, so leave room in a five-card offer. A dummy completes an integer
 // probability sum and is discarded. No duplicate and no capacity rerolls.
 export function sampleLegendaryOffers(pool,pity,random=rnd){
  if(!pool.length)return [];
@@ -154,15 +157,17 @@ function forcedLegend(pool,pity){
 
 
 const roles = {
-  chase: [1, 1, 1],
-  dash: [0.88, 0.93, 0.92],
-  shoot: [0.89, 0.95, 0.96],
-  tank: [2.08, 0.64, 1.21],
-  split: [1.28, 0.88, 1],
-  orbit: [0.9, 1.25, 0.92],
-  bomb: [1.16,1.03,1.02],
+  chase: [1, 1.23, 1],
+  dash: [0.88, 1.28, 0.92],
+  shoot: [0.89, 1.08, 0.96],
+  tank: [3.42, 0.78, 1.21],
+  split: [1.28, 1.12, 1],
+  orbit: [0.9, 1.47, 0.92],
+  bomb: [1.16,3.09,1.02],
 };
 
+export const enemyAgeSpeed=age=>1+Math.floor(Math.max(0,age)/30+1e-8)*.01;
+export const speciesSpeed=index=>.90+((index*37+13)%23)/100;
 export function bossForStage(stage){return bossAt(Math.max(1,Math.floor(stage)));}
 export const TIMED_WAVES=3,WAVE_DURATION_MULTIPLIER=2;
 export function timedWaveSeconds(wave,local,region){return WAVE_DURATION_MULTIPLIER*(22+wave*3+local+Math.min(4,region));}
@@ -246,7 +251,7 @@ export class Run {
     this.xpFactor=this.bossStage?1/1.5:1;
     this.nextXp=5*XP_COST_MULTIPLIER*this.xpFactor;
     this.result = null;
-    this.offers = null;this.pity={};this.offenseFallback=false;
+    this.offers = null;this.draftPicks=1;this.draftBonus=false;this.pity={};this.offenseFallback=false;
     this.adBuff = { xp: 0, dmg: 0, rate: 0, magnet: 0, guard: 0 }; // ödüllü reklam güçleri (sn)
     this.revived = false;
     this.skillReady = 0;
@@ -260,7 +265,7 @@ export class Run {
     this.spawn = 0.3;
     this.burst = 0;
     this.clock = { guard: 0, mine: 0, fish: 0, wave: 0, storm: 6, nova: 0, siphon: 0 };
-    this.pendingVolleys = [];
+    this.pendingVolleys = [];this.gemMergeAt=0;
     this.hitCount = 0;
     this.elementCycle = 0;
     this.volley = 0;
@@ -315,19 +320,19 @@ export class Run {
       this.heal(20);
       return;
     }
-    const eligible=pool.slice();this.offers=[];this.legendaryForced=false;
+    const eligible=pool.slice();this.offers=[];this.draftPicks=1;this.draftBonus=false;this.legendaryForced=false;
     this.offenseFallback=!eligible.some(c=>offensiveCard(c.id));
     const add=card=>{pool.splice(pool.indexOf(card),1);this.offers.push({...card,rank:this.ranks[card.id]+1});};
     for(const card of sampleLegendaryOffers(pool.filter(c=>c.rarity===3),this.pity))add(card);
-    while(this.offers.length<3&&pool.length){
-      const i=this.offers.length,needOffense=i===2&&!this.offers.some(c=>offensiveCard(c.id))&&!this.offenseFallback;
+    while(this.offers.length<DRAFT_SIZE&&pool.length){
+      const i=this.offers.length,needOffense=i===Math.min(DRAFT_SIZE,eligible.length)-1&&!this.offers.some(c=>offensiveCard(c.id))&&!this.offenseFallback;
       const ordinary=pool.filter(c=>c.rarity<3);
       let group=needOffense?ordinary.filter(c=>offensiveCard(c.id)):ordinary;
       let card;
       if(group.length){
         card=weightedCard(group,this.pity,st.luck+this.ranks.luck*3);
         // At low health, help only if the last slot isn't the mandated attack.
-        if(!needOffense&&i===2&&p.hp<p.maxHp*.32&&card.rarity===0)card=group.find(u=>u.id==='life')||card;
+        if(!needOffense&&i===Math.min(DRAFT_SIZE,eligible.length)-1&&p.hp<p.maxHp*.32&&card.rarity===0)card=group.find(u=>u.id==='life')||card;
       }else{
         const exceptional=needOffense?pool.filter(c=>offensiveCard(c.id)&&c.rarity===3):pool.filter(c=>c.rarity===3);
         if(exceptional.length){card=forcedLegend(exceptional,this.pity);this.legendaryForced=true;}
@@ -346,7 +351,9 @@ export class Run {
   choose(i) {
     const u = this.offers?.[i];
     if (!u || this.result) return false;
-    this.offers = null;
+    this.offers.splice(i,1);
+    this.draftPicks=Math.max(0,(this.draftPicks||1)-1);
+    if(!this.draftPicks||!this.offers.length){this.offers=null;this.draftPicks=1;}
     this.ranks[u.id]++;
     if (u.id === 'life') {
       this.player.maxHp += 25;
@@ -354,16 +361,19 @@ export class Run {
     }
     if (u.id === 'anchor') this.addAnchor();
     if (u.id === 'gold') this.gold += 15;
-    if (u.id === 'gem') for (const d of this.drops) if (d.kind === 'gem') d.pull = true;
     this.player.invul = Math.max(this.player.invul, 0.48);
     return true;
   }
   // Ödüllü reklam ödülleri
   chooseAll() {
-    const list = this.offers;
-    if (!list || this.result) return false;
-    for (let i = 0; i < list.length; i++) { this.offers = list; this.choose(i); }
+    if (!this.offers || this.result) return false;
+    this.draftPicks=this.offers.length;
+    while(this.offers)this.choose(0);
     return true;
+  }
+  chooseTwo(){
+    if(this.result||!this.offers||this.offers.length<2||this.draftBonus)return false;
+    this.draftPicks=2;this.draftBonus=true;return true;
   }
   reroll() {
     if (!this.offers || this.result) return false;
@@ -400,7 +410,7 @@ export class Run {
     const role = baby ? 'chase' : creatures[index].role;
     const [hp, move, size] = roles[role] || roles.chase;
     const elite = !baby && !boss && this.local === 3 && rnd() < 0.19;
-    const maxHp = (boss ? 5.6 : 1) * Math.round(
+    const maxHp = (boss ? 11.2 : 1) * Math.round(
       (boss ? 660 + this.local * 50 : (15 + this.wave * 3) * hp * (elite ? 1.8 : baby ? 0.38 : 1)) * this.difficulty,
     );
     const o = {
@@ -418,7 +428,7 @@ export class Run {
       yaw: 0,
       aim: 0,
       tell: 0,
-      speed: (boss ? 1.0*bossProfile(index).tempo*(1+.14*(1-Math.exp(-this.bossCycle*.2))) : move * (baby ? 1.28 : 1)) * (1.12 + 0.6 * (this.scale - 1) + 0.11 * this.wave),
+      speed: (boss ? 1.55*bossProfile(index).tempo*(1+.14*(1-Math.exp(-this.bossCycle*.2))) : move * speciesSpeed(index) * (baby ? 1.28 : 1)) * (1.12 + 0.6 * (this.scale - 1) + 0.11 * this.wave),
       flash: 0,
       slow: 0,
       fire: 0,
@@ -433,7 +443,7 @@ export class Run {
       cd: boss ? 1.9 : 1.3 + rnd() * 1.6,
       armorTime:0,
       side: rnd() < 0.5 ? -1 : 1,
-      age: 0,
+      age: 0,specialCd:2.8+rnd()*2.4,motion:null,air:0,rollPose:0,phaseHidden:false,
     };
     o.r = o.scale * 0.45;
     inside(o, this.arenaRadius - o.r);
@@ -557,7 +567,6 @@ export class Run {
     this.timeLeft=Math.max(0,this.timeLeft-dt);
     this.updateSpawnDue();
     if(!this.timeLeft){
-      for(const d of this.drops)d.pull=true;
       if(this.wave===TIMED_WAVES){
         if(this.bossStage){
           if(!this.bossArrivalPrepared){this.clearThreats();this.bossArrivalPrepared=true;}
@@ -578,7 +587,7 @@ export class Run {
     let best = null,
       d = Infinity;
     for (const e of this.enemies) {
-      if (e.hp <= 0 || exclude?.has(e)) continue;
+      if (e.hp <= 0 || e.phaseHidden || exclude?.has(e)) continue;
       const dist = distance(pos, e) - e.r;
       if (dist < d) {
         best = e;
@@ -636,18 +645,22 @@ export class Run {
           range: Math.max(1, distance(target, src)),
         });
     };
+    const volleyNumber=++this.volley;
     for (const hand of hands) {
       const factor = r.dual ? 0.76 : 1;
       const n = 1 + r.double;
       // Parallel projectiles differ in position, not heading.
       for (let i = 0; i < n; i++) emit(hand, a, (i - (n - 1) / 2) * 0.22, factor * (i === 0 ? 1 : 0.67));
       const fan = r.fan + (this.weapon===6?2:Number(this.weapon===4));
-      for (let i = 1; i <= fan; i++) for (const side of [-1, 1]) emit(hand, a + side * i * 0.23, 0, factor * 0.63);
+      for (let i = 1; i <= fan; i++) for (const side of [-1, 1]) emit(hand, a + side * i * Math.min(.23,1.32/Math.max(1,fan)), 0, factor * 0.63);
     }
-    if (r.rear) emit(1, a + Math.PI, 0, 0.66);
-    if (r.cross) for (const side of [-1, 1]) emit(side, a + side * Math.PI / 2, 0, 0.64);
-    if (r.surge && ++this.volley % 6 === 0)
-      for (let i = 0; i < 12; i++) this.shot(p, 'fire', a + i * TAU / 12, 11, 16 * dmg, 0.16, { element: 'firebrand', life: 2 });
+    if (r.rear) for(let i=1-r.rear;i<r.rear;i++)emit(1,a+Math.PI+i*.24,0,.66);
+    if (r.cross) for (const side of [-1, 1])for(let j=0;j<r.cross;j++)emit(1,a+side*Math.PI/2,(j-(r.cross-1)/2)*.23,.64);
+    if(r.diagonal)for(let k=0;k<4;k++)for(let j=0;j<r.diagonal;j++)emit(1,a+Math.PI/4+k*Math.PI/2,(j-(r.diagonal-1)/2)*.22,.58);
+    if(r.crescent&&volleyNumber%3===0){const count=3+2*r.crescent;for(let i=0;i<count;i++)emit(1,a+(i-(count-1)/2)*Math.PI*.88/(count-1),0,.54);}
+    if (r.surge && volleyNumber % 4 === 0){const count=4+4*r.surge;
+      for (let i = 0; i < count; i++) this.shot(p, 'fire', a + i * TAU / count, 13, 19 * dmg, 0.16, { element: 'firebrand', life: 2.25 });
+    }
   }
   attackPlayer() {
     const p=this.player,r=this.ranks;
@@ -700,11 +713,18 @@ export class Run {
       this.clock.fish = 2;
       for (let i = 0; i < r.fish; i++) this.shot(p, 'fish', a + (i - 1) * 0.8, 8, dmg * 25, 0.24, { homing: true,homingTarget:target });
     }
+  }
+  impactTide(e,s){
+    if(s.enemy||s.orbit)return;
+    const r=this.ranks,dmg=this.damage()/16,x=e.x,z=e.z;
     const tideStrength=Math.min(2.65,this.gear.tide+(this.character.tide||0));
-    if(tideStrength>0&&this.time>=this.gearClock.tide&&distance(p,target)<4.3){this.gearClock.tide=this.time+Math.max(3.8,9/Math.max(.85,tideStrength));this.explode(p.x,p.z,2.35+tideStrength*.40,this.damage()*.72*tideStrength,true,'blast');}
-    if (r.wave && !this.clock.wave) {
-      this.clock.wave = 6 - r.wave * 0.6;
-      this.explode(p.x, p.z, 2.5 + r.wave * 0.4, dmg * 22 * r.wave, true);
+    if(tideStrength>0&&this.time>=this.gearClock.tide){
+      this.gearClock.tide=this.time+Math.max(3.8,9/Math.max(.85,tideStrength));
+      this.explode(x,z,2.35+tideStrength*.40,this.damage()*.72*tideStrength,true,'blast');
+    }
+    if(r.wave&&!this.clock.wave){
+      this.clock.wave=6-r.wave*.6;
+      this.explode(x,z,2.5+r.wave*.4,dmg*22*r.wave,true);
     }
   }
   heal(amount) {
@@ -851,7 +871,7 @@ export class Run {
       const nearest = this.nearest(s, s.hits);
       if (nearest && distance(s, nearest) <= 1.8 + this.ranks.splash * 0.25 + nearest.r) e = nearest;
     }
-    if (e) s.hits.add(e);
+    if (e){s.hits.add(e);this.impactTide(e,s);}
     this.explode(s.x, s.z, 1.8 + this.ranks.splash * 0.25, s.damage, false, 'bomb', s);
     s.bounceTarget = null;
     if (!e || !this.ricochet(s)) s.life = 0;
@@ -930,7 +950,7 @@ export class Run {
       const length2 = dx * dx + dz * dz;
       const impacts = [];
       for (const e of this.enemies) {
-        if (e.hp <= 0 || s.hits.has(e)) continue;
+        if (e.hp <= 0 || e.phaseHidden || s.hits.has(e)) continue;
         const radius = s.size + e.r, ox = oldX - e.x, oz = oldZ - e.z;
         // Sweep the travelling projectile, but not the teleporting orbiting anchor.
         let entry = 0;
@@ -950,13 +970,14 @@ export class Run {
       }
       impacts.sort((a, b) => a.entry - b.entry);
       for (const { e, entry } of impacts) {
-        if (e.hp <= 0 || s.hits.has(e)) continue;
+        if (e.hp <= 0 || e.phaseHidden || s.hits.has(e)) continue;
         if (!s.orbit) { s.x = oldX + dx * entry; s.z = oldZ + dz * entry; }
         if (s.kind === 'bomb') {
           this.impactBomb(s, e);
           break;
         }
         this.strike(e, s.damage, s.kind);
+        this.impactTide(e,s);
         this.applyShotEffects(e, s);
         s.hits.add(e);
         s.bounceTarget = null;
@@ -976,8 +997,8 @@ export class Run {
     }
     this.shots = this.shots.filter((s) => s.life > 0);
   }
-  addZone(x, z, r, period) {
-    const zone = { x, z, r, period, remaining: period };
+  addZone(x, z, r, period, damage=13,kind='zone') {
+    const zone = { x, z, r, period, remaining: period,damage,kind };
     inside(zone, this.arenaRadius);
     this.zones.push(zone);
   }
@@ -990,7 +1011,7 @@ export class Run {
         this.warnings.push({ x, z, r, yaw: 0, length: 0, progress: 1 - remaining / period });
       } else {
         this.emit('boom', x, z, r);
-        if (distance(zone, this.player) < r + 0.18) this.hurt(13);
+        if (distance(zone, this.player) < r + 0.18) this.hurt(zone.damage??13);
       }
     }
     this.zones = this.zones.filter((z) => z.remaining > 0);
@@ -1000,29 +1021,66 @@ export class Run {
     e.windTotal = duration;
     e.move = pattern;
     e.aim = e.yaw = bearing(e, e.boss?this.player:this.active.target(this.player));
-    e.length = (pattern === 'rush'||pattern==='stampede') ? Math.min(e.boss ? 7 : 5.6, distance(this.player, e) + 1.2) : e.role==='shoot'?9.2:6;
+    e.length = (pattern === 'rush'||pattern==='stampede') ? Math.min(e.boss ? 12 : 11.8, distance(this.player, e) + 1.2) : e.role==='shoot'?9.2:6;
+    if(['pounce','rollrush','blinkdash','sidestep'].includes(pattern)){
+      const p=this.player,reach=e.boss?13.5:5.8,d=Math.min(reach,distance(e,p)),side=pattern==='sidestep'?e.side*Math.PI/2:0;
+      const end={x:e.x+sin(e.aim+side)*d,z:e.z+cos(e.aim+side)*d};
+      if(pattern==='blinkdash'){end.x=p.x+sin(e.aim+e.side*Math.PI/2)*(e.boss?3.5:2.5);end.z=p.z+cos(e.aim+e.side*Math.PI/2)*(e.boss?3.5:2.5);}
+      inside(end,this.arenaRadius-e.r);e.landX=end.x;e.landZ=end.z;e.length=distance(e,end);
+    }
+  }
+  startEnemyMotion(e,type){
+    const to={x:Number.isFinite(e.landX)?e.landX:e.x+sin(e.aim)*e.length,z:Number.isFinite(e.landZ)?e.landZ:e.z+cos(e.aim)*e.length};inside(to,this.arenaRadius-e.r);
+    const d=distance(e,to),speed=type==='rollrush'?(e.boss?12:8.5):type==='pounce'?(e.boss?11:7.2):12;
+    e.motion={type,fromX:e.x,fromZ:e.z,toX:to.x,toZ:to.z,t:0,duration:clamp(d/speed,.35,1.32),height:type==='pounce'?(e.boss?2.6:1.1):0};
+    e.aim=bearing(e,to);e.yaw=e.aim;this.emit(type==='blinkdash'?'purge':'splash',e.x,e.z,e.r*.8);
+  }
+  advanceEnemyMotion(e,dt){
+    const m=e.motion;if(!m)return false;
+    m.t=Math.min(m.duration,m.t+dt*this.active.enemySpeed()*enemyAgeSpeed(e.age)*(e.slow>0?.62:1));const u=m.t/m.duration;
+    const f=m.type==='blinkdash'?(u<.48?0:1):u;
+    e.x=m.fromX+(m.toX-m.fromX)*f;e.z=m.fromZ+(m.toZ-m.fromZ)*f;
+    e.air=m.height*sin(u*Math.PI);e.rollPose=m.type==='rollrush'?u*Math.PI*4:0;e.phaseHidden=m.type==='blinkdash'&&u>.16&&u<.72;
+    if(u<1&&m.type==='pounce')this.warnings.push({x:m.toX,z:m.toZ,r:e.boss?2.45:1.02,yaw:e.yaw,length:0,progress:u});
+    if(u>=1){
+      e.motion=null;e.air=0;e.rollPose=0;e.phaseHidden=false;
+      if(m.type!=='sidestep'){
+        const radius=e.boss?2.45:1.02;
+        this.emit('boom',e.x,e.z,radius);
+        if(!this.active.invisible()&&distance(e,this.player)<radius+.2)this.hurt(e.boss?20:11);
+      }
+    }return true;
   }
   release(e) {
     const p = this.player,
       boss = e.boss;
-    e.cd = boss ? Math.max(.78,(1.55 - this.region * 0.10)/bossProfile(e.index).tempo) : e.role==='shoot'?2.7+rnd()*.85:3.25 + rnd() * 0.8;
+    e.cd = boss ? Math.max(.64,(1.38 - this.region * 0.08)/bossProfile(e.index).tempo) : e.role==='shoot'?2.7+rnd()*.85:3.25 + rnd() * 0.8;
     const profile = e.index<60?Math.floor(e.index/6):(e.index-60)%10;
     const volley = (count, step, offset = 0, velocity = 3.7) => {
       for (let i = 0; i < count; i++) {
         const a = e.aim + (i - (count - 1) * 0.5) * step + offset;
-        this.shot(e, boss ? (this.region===3?'ice':this.region===5?'stormshot':'fire') : 'fish', a, velocity*(boss?1.14:1), boss ? 14 : 9, boss ? 0.28 : 0.19, {
-          enemy: true,
+        this.shot(e, boss ? (this.region===3?'ice':this.region===5?'stormshot':'fire') : 'fish', a, velocity*(boss?1.14:1), boss ? 17 : 9, boss ? 0.28 : 0.19, {
+          enemy: true,visual:e.index+e.pattern,
           life: 4,
         });
       }
     };
+    const zone=(x,z,r,delay,kind='zone')=>this.addZone(x,z,r,delay,boss?16:13,kind);
     const zoneRing=(x,z,n,rad,delay=1.05,size=.9,spin=0)=>{
-      for(let i=0;i<n;i++){const a=spin+i*TAU/n;this.addZone(x+sin(a)*rad,z+cos(a)*rad,size,delay+i*.045);}
+      for(let i=0;i<n;i++){const a=spin+i*TAU/n;zone(x+sin(a)*rad,z+cos(a)*rad,size,delay+i*.045);}
     };
     const ray=(a,n=5,offset=1.5,delay=.9,size=.65)=>{
-      for(let i=0;i<n;i++)this.addZone(e.x+sin(a)*(offset+i*1.05),e.z+cos(a)*(offset+i*1.05),size,delay+i*.085);
+      for(let i=0;i<n;i++)zone(e.x+sin(a)*(offset+i*1.05),e.z+cos(a)*(offset+i*1.05),size,delay+i*.085);
     };
     switch (e.move) {
+      case 'pounce':case 'rollrush':case 'blinkdash':case 'sidestep':
+        this.startEnemyMotion(e,e.move);if(boss&&e.move==='rollrush')volley(3,.24,Math.PI,4.5);break;
+      case 'brace':
+        e.armorTime=2.6;this.emit('slow',e.x,e.z,e.r);break;
+      case 'meteor':
+        for(let i=0;i<8;i++){const a=e.pattern*.6+i*TAU/8,rad=1.1+(i%3)*1.3;zone(p.x+sin(a)*rad,p.z+cos(a)*rad,.86,.95+i*.14,'meteor');}break;
+      case 'shockwave':
+        this.emit('wave',e.x,e.z,5.2);zoneRing(e.x,e.z,10,3.3,.85,.92,e.pattern*.24);zoneRing(e.x,e.z,12,5.2,1.15,.95,e.pattern*.24+.1);volley(8,TAU/8,.13,4.4);break;
       case 'explode':
         this.emit('boom',e.x,e.z,1.95);
         if(distance(e,p)<2.1)this.hurt(17);
@@ -1041,24 +1099,24 @@ export class Run {
       case 'stampede':
         e.charge=e.length;zoneRing(p.x,p.z,5,2.1,1.15,.85,e.aim);break;
       case 'venom':
-        volley(5,.19,0,4.8);this.addZone(p.x,p.z,1.25,1);zoneRing(p.x,p.z,3,2.1,1.35,.85,e.aim);break;
+        volley(5,.19,0,4.8);zone(p.x,p.z,1.25,1);zoneRing(p.x,p.z,3,2.1,1.35,.85,e.aim);break;
       case 'tail':
-        for(let j=0;j<4;j++)this.addZone(p.x+sin(e.aim+j*1.6)*j*.75,p.z+cos(e.aim+j*1.6)*j*.75,1.0,.95+.20*j);
+        for(let j=0;j<4;j++)zone(p.x+sin(e.aim+j*1.6)*j*.75,p.z+cos(e.aim+j*1.6)*j*.75,1.0,.95+.20*j);
         break;
       case 'magma':
         ray(e.aim,6,1.2,.85,.80);volley(5,.24,0,4.8);break;
       case 'clock':
-        for(let j=0;j<8;j++){const a=e.aim+j*TAU/8;this.addZone(p.x+sin(a)*2.60,p.z+cos(a)*2.60,.95,.8+j*.20);}break;
+        for(let j=0;j<8;j++){const a=e.aim+j*TAU/8;zone(p.x+sin(a)*2.60,p.z+cos(a)*2.60,.95,.8+j*.20);}break;
       case 'eclipse':
         volley(5,.19,0,5.0);volley(5,.19,Math.PI,3.8);zoneRing(e.x,e.z,6,3,1.12,.84,e.aim);break;
       case 'voltage':
         zoneRing(e.x,e.z,8,3.4,1.00,.8,e.aim);ray(e.aim,6,1.1,.82,.64);volley(6,TAU/6,.15,4);break;
       case 'phantom': {
-        this.addZone(e.x,e.z,1.5,.95);
+        zone(e.x,e.z,1.5,.95);
         const a=e.aim + (e.pattern%2?Math.PI/2:-Math.PI/2);
         const dest={x:p.x+sin(a)*4.6,z:p.z+cos(a)*4.6};inside(dest,this.arenaRadius-e.r);
         e.x=dest.x;e.z=dest.z;e.aim=bearing(e,p);e.yaw=e.aim;
-        this.addZone(e.x,e.z,1.18,1.08);volley(3,.3,0,4.7);break;
+        zone(e.x,e.z,1.18,1.08);volley(3,.3,0,4.7);break;
       }
       case 'armor':
         e.armorTime=2.2;zoneRing(e.x,e.z,8,2.5,.90,.82,e.aim);volley(4,TAU/4,.3,3.6);break;
@@ -1070,11 +1128,11 @@ export class Run {
         break;
       case 'rain': {
         const n = 2 + (profile % 4);
-        this.addZone(p.x, p.z, 1.56, 1.25);
+        zone(p.x, p.z, 1.56, 1.25);
         for (let i = 0; i < n; i++) {
           const a = e.aim + (i * TAU) / n,
             r = 2.65 + (i % 2) * 0.6;
-          this.addZone(p.x + sin(a) * r, p.z + cos(a) * r, 1.24, 1.43 + i * 0.08);
+          zone(p.x + sin(a) * r, p.z + cos(a) * r, 1.24, 1.43 + i * 0.08);
         }
         break;
       }
@@ -1083,7 +1141,7 @@ export class Run {
         if (profile >= 6) volley(6, TAU / 6, 0, 2.2);
         break;
       case 'roar':
-        this.addZone(e.x, e.z, 3.4, 1);
+        zone(e.x, e.z, 3.4, 1);
         for (let i = 0; i < 2 && this.enemies.length < 13; i++) {
           const a = e.aim + Math.PI + (i - 0.5);
           this.spawnEnemy(pick(this.roster), e.x + sin(a) * 1.4, e.z + cos(a) * 1.4, false, true);
@@ -1101,7 +1159,7 @@ export class Run {
         const src={x:e.x+sin(e.aim)*reach,z:e.z+cos(e.aim)*reach,y};
         for(let i=0;i<count;i++){
           const a=e.aim+(i-(count-1)/2)*.14;
-          this.shot(src,spit?'enemySpit':'enemyBolt',a,spit?4.8:6.8,spit?9:7,size,{enemy:true,life:3.6});
+          this.shot(src,spit?'enemySpit':'enemyBolt',a,spit?4.8:6.8,spit?9:7,size,{enemy:true,visual:e.index+e.pattern,life:3.6});
         }
         this.emit('enemyShoot',src.x,src.z,{y,spit});
         break;
@@ -1117,7 +1175,7 @@ export class Run {
     for (const e of this.enemies) {
       if (e.hp <= 0) continue;
       e.age += dt;
-      decay(e, ['flash', 'slow', 'fire', 'burnTick', 'poison', 'poisonTick', 'frozen', 'cd', 'armorTime'], dt);
+      decay(e, ['flash', 'slow', 'fire', 'burnTick', 'poison', 'poisonTick', 'frozen', 'cd', 'armorTime','specialCd'], dt);
       if (e.fire && !e.burnTick) {
         this.strike(e, Math.max(1, e.burnPower), 'dot');
         e.burnTick = 0.56;
@@ -1125,7 +1183,7 @@ export class Run {
       }
       if (e.poison && !e.poisonTick) { this.strike(e, e.poisonPower, 'dot'); e.poisonTick = 0.65; if (e.hp <= 0) continue; }
       if(this.active.invisible()){
-        if(e.searchYaw===undefined){e.searchYaw=e.yaw;e.wind=0;e.charge=0;e.cd=Math.max(e.cd,.65);}
+        if(e.searchYaw===undefined){e.searchYaw=e.yaw;e.wind=0;e.charge=0;e.motion=null;e.air=0;e.phaseHidden=false;e.rollPose=0;e.cd=Math.max(e.cd,.65);}
         e.yaw=e.searchYaw+Math.sin(this.time*3+e.side)*.72;e.tell=0;continue;
       }
       e.searchYaw=undefined;
@@ -1133,9 +1191,10 @@ export class Run {
       const a = bearing(e, target),
         d = distance(e, target);
       let move = a,
-        speed = e.speed * this.active.enemySpeed() * (e.poison ? 0.83 : 1) * (e.slow > 0 ? (e.boss ? 0.68 : 0.42) : 1);
+        speed = e.speed * enemyAgeSpeed(e.age) * this.active.enemySpeed() * (e.poison ? 0.83 : 1) * (e.slow > 0 ? (e.boss ? 0.68 : 0.42) : 1);
       e.tell = 0;
       if (e.frozen > 0) continue;
+      if(this.advanceEnemyMotion(e,dt))continue;
       if (e.wind > 0) {
         speed = 0;
         e.wind = Math.max(0, e.wind - dt);
@@ -1143,32 +1202,38 @@ export class Run {
         else {
           e.tell = clamp(1 - e.wind / e.windTotal, 0.01, 1);
           const line = ['rush','stampede','fan','shot','beam','slam','magma'].includes(e.move);
+          const landing=['pounce','blinkdash','rollrush','sidestep'].includes(e.move);
+          if(e.move==='rollrush')this.warnings.push({x:e.x,z:e.z,yaw:bearing(e,{x:e.landX,z:e.landZ}),length:e.length,r:e.r*.85,progress:e.tell});
           this.warnings.push({
-            x: e.x,
-            z: e.z,
+            x: landing?e.landX:e.x,
+            z: landing?e.landZ:e.z,
             yaw: e.aim,
             length: line ? e.length : 0,
-            r: e.move==='explode'?1.95:['rush','stampede'].includes(e.move) ? e.r : line ? 0.14 : e.r * 1.5,
+            r: landing?(e.boss?2.45:1.02):e.move==='shockwave'?e.r*2.5:e.move==='explode'?1.95:['rush','stampede'].includes(e.move) ? e.r : line ? 0.14 : e.r * 1.5,
             progress: e.tell,
           });
         }
       } else if (e.charge > 0) {
         move = e.aim;
-        speed = Math.min(e.boss ? 10.3 : creatures[e.index].surprise?9.7:8, e.charge / dt)*this.active.enemySpeed();
+        speed = Math.min((e.boss ? 12.0 : creatures[e.index].surprise?9.7:8)*enemyAgeSpeed(e.age), e.charge / dt)*this.active.enemySpeed();
         e.charge = Math.max(0, e.charge - speed * dt);
       } else {
         e.yaw = a;
         if (e.boss) {
-          if (!e.cd && d < 7.5) {
+          if (!e.cd && d < 14.0) {
             // Each captain has a unique sequence; below half health the cycle accelerates.
             const book=bossProfile(e.index).patterns;
             const pattern=book[e.pattern%book.length];
-            this.windUp(e,pattern,['rush','stampede','slam'].includes(pattern)?.88:.69);
+            this.windUp(e,pattern,['rush','stampede','slam','pounce','rollrush','blinkdash'].includes(pattern)?.76:.59);
             speed = 0;
-          } else if (e.hp < e.maxHp * 0.5) {
-            e.cd = Math.max(0, e.cd - dt * 0.38);
-            speed *= 1.24;
+          } else {
+            const close=d<5.8;
+            if(close){move=a+e.side*(e.hp<e.maxHp*.5?1.42:1.08);speed*=1.18;}
+            if(e.hp<e.maxHp*.5){e.cd=Math.max(0,e.cd-dt*.40);speed*=1.25;}
           }
+        } else if(!e.baby&&creatures[e.index].special&&!e.specialCd&&d>1.8&&d<(e.role==='shoot'?8.5:6.1)){
+          const special=creatures[e.index].special;e.specialCd=5.8+(e.index%4)*.7;
+          this.windUp(e,special,special==='brace'?.38:.55);speed=0;
         } else if (e.role === 'shoot') {
           if (!e.cd && d < 9.0) {
             if(creatures[e.index].ranged==='spit'){e.aim=a;e.move='shot';this.release(e);} // lighter projectile: no long warning
@@ -1180,8 +1245,8 @@ export class Run {
           }
         } else if(e.role==='bomb'&&e.age>.35&&d<1.8){
           this.windUp(e,'explode',.50);speed=0;
-        } else if (e.role === 'dash' && !e.cd && d < 5.3) {
-          if(creatures[e.index].surprise){e.aim=a;e.move='rush';e.length=Math.min(4.8,d+1);this.release(e);}
+        } else if (e.role === 'dash' && !e.cd && d < 10.6) {
+          if(creatures[e.index].surprise){e.aim=a;e.move='rush';e.length=Math.min(11.2,d+1);this.release(e);}
           else {this.windUp(e,'rush',.80);speed=0;}
         } else if (e.role === 'orbit' && d > 1.8) {
           move += e.side * (0.8 + 0.32 * sin(e.age * 2.4));
@@ -1195,7 +1260,7 @@ export class Run {
     if(this.active.invisible())return;
     const cells = new Map(), cellSize = 3.0, key = (x,z) => x*1024+z;
     for (const e of this.enemies) {
-      if (e.hp <= 0) continue;
+      if (e.hp <= 0||e.phaseHidden||e.air>.35) continue;
       const x = Math.floor(e.x/cellSize), z = Math.floor(e.z/cellSize);
       for (let dx=-1;dx<=1;dx++) for (let dz=-1;dz<=1;dz++) {
         for (const f of cells.get(key(x+dx,z+dz)) || []) {
@@ -1211,7 +1276,7 @@ export class Run {
       }
       inside(e, this.arenaRadius-e.r);
       const k=key(x,z); if(!cells.has(k)) cells.set(k,[]); cells.get(k).push(e);
-      if (e.role!=='bomb' && distance(e,p)<e.r+0.36 && e.age>0.36) this.hurt(e.boss?16:e.role==='tank'?13:9);
+      if (e.role!=='bomb' && distance(e,p)<e.r+0.36 && e.age>0.36) this.hurt(e.boss?19:e.role==='tank'?15:9);
     }
   }
 
@@ -1221,8 +1286,13 @@ export class Run {
     const d = { kind, x: e.x + sin(a) * r, z: e.z + cos(a) * r, value, pull: false, age: 0 };
     inside(d, this.arenaRadius - 0.4);
     if (this.drops.length >= MAX_DROPS) {
-      const same=this.drops.find(q=>q.kind===kind);
-      if(same){same.value+=value; same.pull=true; return;}
+      // Compact nearby same-kind loot without teleporting it to the player.
+      const same=this.drops.filter(q=>q.kind===kind).sort((a,b)=>distance(a,d)-distance(b,d))[0];
+      if(same){same.value+=value;return;}
+      // All supported types can still spawn at capacity: merge one existing pair.
+      const first=this.drops.find(q=>this.drops.some(t=>t!==q&&t.kind===q.kind));
+      if(first){const other=this.drops.filter(q=>q!==first&&q.kind===first.kind).sort((a,b)=>distance(a,first)-distance(b,first))[0];first.value+=other.value;this.drops.splice(this.drops.indexOf(other),1);}
+      else return;
     }
     this.drops.push(d);
   }
@@ -1272,13 +1342,31 @@ export class Run {
       else{this.defeatedBoss=null;this.defeatDelay=0;}
     }
   }
+  mergeGems(){
+    // Only stationary, older crystals in the same local patch combine.
+    // Merge whole XP value, never auto-attract or move distant pickups.
+    const gems=this.drops.filter(d=>d.kind==='gem'&&!d.pull&&d.age>=12).sort((a,b)=>b.age-a.age);
+    const removed=new Set();
+    for(const main of gems){
+      if(removed.has(main))continue;
+      const target=main.value<5?5:main.value<10?10:50;
+      const neighbors=gems.filter(q=>q!==main&&!removed.has(q)&&distance(q,main)<2.25).sort((a,b)=>distance(a,main)-distance(b,main));
+      let value=main.value;const group=[];
+      for(const q of neighbors){group.push(q);value+=q.value;if(value>=target&&group.length)break;}
+      if(!group.length||value<target)continue;
+      for(const q of group)removed.add(q);
+      main.value=value;main.age=0;
+      this.emit('mergeGem',main.x,main.z,value);
+    }
+    if(removed.size)this.drops=this.drops.filter(d=>!removed.has(d));
+  }
   collect(dt) {
     const p = this.player;
     const radius=(1.8+this.stats.magnet*.15+this.ranks.pull*1.4+this.gear.magnet)*(this.character.magnet||1);
     this.drops = this.drops.filter((d) => {
       d.age += dt;
       const r = distance(d, p);
-      if (r < radius || this.adBuff.magnet > 0 || d.age > 21 || this.drops.length > MAX_DROPS) d.pull = true;
+      if (r < radius || this.adBuff.magnet > 0) d.pull = true;
       if (!d.pull) return true;
       if (r > 0.52) {
         const f = Math.min(1, (dt * (11 + Math.min(12, r))) / r);
@@ -1293,6 +1381,7 @@ export class Run {
       this.emit('pickup', d.x, d.z, d.kind);
       return false;
     });
+    if(this.time>=(this.gemMergeAt||0)){this.gemMergeAt=this.time+2;this.mergeGems();}
   }
   finish(result) {
     if (this.result) return;
