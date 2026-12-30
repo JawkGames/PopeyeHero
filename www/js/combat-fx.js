@@ -24,7 +24,7 @@ function pool(parent,geometry,material,cap){
   },flush(){m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;},object:m};
 }
 const palette={
-  cannon:0xffd262,harpoon:0xffe79b,bubble:0x47efff,bomb:0xff9c48,fish:0xff9e4a,boomerang:0xffca4e,anchor:0x7096ff,scatter:0xffd77c,rapid:0xfff0a1,thunder:0xffe64b,inferno:0xff7b35,boulder:0xcfa477,
+  cannon:0xffd262,harpoon:0xffe79b,bubble:0x47efff,bomb:0xff9c48,fish:0x69dfff,boomerang:0xffca4e,anchor:0x7096ff,scatter:0xffd77c,rapid:0xfff0a1,thunder:0xffe64b,inferno:0xff7b35,boulder:0xcfa477,
   firebrand:0xff712c,frostbite:0x92ecff,stormshot:0xffe35b,venom:0x80f13c,
 };
 const style=(c,edge,shape,r,count=12)=>({c,edge,shape,r,count});
@@ -78,30 +78,15 @@ export class CombatFX {
    this.events.push({x,z,y,p,t:0,life:['rise','mist','clock','leaf'].includes(p.shape)?.62:.43,seed:Math.random()*TAU});
  }
  projectile(a,rendered,t){
-   const {x,y,z,yaw:d,size:r,kind:k}=a;
-   const enemy=a.enemy,col=enemy?(k==='enemySpit'?0xff762d:k==='enemyBolt'?0xff2145:0xff4058):(palette[a.element]||palette[k]||0xffd66b);
-   const sx=sin(d),sz=cos(d);
-   if(enemy){
-     const spit=k==='enemySpit',bolt=k==='enemyBolt',long=spit?1.05:bolt?1.55:1.25;
-     this.shell.draw(x,y,z,r*.86,r*.82,r*long,spit?0x913620:0x861a2e,d);
-     this.core.draw(x,y+.025,z,r*.59,r*.53,r*long*.82,col,d);
-     this.core.draw(x+sx*r*.32,y+r*.22,z+sz*r*.32,r*.23,r*.22,r*long*.34,0xfff2b5,d);
-     this.core.draw(x-sx*r*1.5,y,z-sz*r*1.5,r*.16,r*.14,r*.68,col,d);
-     if(this.quality>0)this.glow(x,z,r*1.8,0xff3653);
-   }else{
-     if(!rendered){
-       if(a.element==='frostbite'||a.element==='stormshot')this.shard.draw(x,y,z,r,r*.78,r*1.45,col,d);
-       else this.shell.draw(x,y,z,r,r,r*(k==='harpoon'?2:1.1),col,d);
-       this.core.draw(x,y+r*.55,z,r*.29,r*.29,r*.44,0xffffce,d);
-     }
-     // Keep the unique combined elemental model visible; alternating streaks
-     // make every element apparent even in the smallest quality mode.
-     const elems=a.elements||[],n=elems.length,ec=n?palette[elems[Math.floor(a.age*24)%n]]||col:col;
-     this.core.draw(x-sx*r*1.25,y,z-sz*r*1.25,r*.13,r*.12,r*.48,ec,d);
-     if(this.quality>0)this.glow(x,z,r*2.1,ec);
-     if(this.quality>=2&&n>1)for(let i=0;i<min(4,n);i++){
-       const u=t*11+i*TAU/n;this.core.draw(x+cos(d)*sin(u)*r*.7-sx*r*(1.2+i*.28),y+cos(u)*r*.63,z-sin(d)*sin(u)*r*.7-sz*r*(1.2+i*.28),r*.17,r*.17,r*.35,palette[elems[i]],d);
-     }
+   const {x,y,z,yaw:d,size:r,kind:k}=a,enemy=a.enemy;
+   if(k==='anchor'||k==='boulder'||k==='boomerang')return;
+   const sx=sin(d),sz=cos(d),elems=a.elements||[],n=elems.length;
+   const c=enemy?(k==='enemySpit'?0xffa343:0xff5267):(n?palette[elems[Math.floor(a.age*18)%n]]:palette[k])||0xffd66b;
+   // Understated fading spark points, NOT another bullet body or a cone.
+   // Every projectile mesh remains an unmistakable 3D pointed silhouette.
+   if(this.quality>=1&&!a.orbit){
+     this.core.draw(x-sx*r*1.92,y,z-sz*r*1.92,r*.12,r*.12,r*.23,c,d);
+     if(this.quality>=2)this.core.draw(x-sx*r*2.52,y,z-sz*r*2.52,r*.072,r*.072,r*.14,c,d);
    }
  }
  status(e,k,t){

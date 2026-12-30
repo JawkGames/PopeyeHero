@@ -1,12 +1,12 @@
 import * as T from '../lib/three.module.js';
-import { cutter, launcher, ordnance } from './gear.js';
+import { cutter, launcher } from './gear.js';
 import { makeHero, group, ball, bake } from './hero.js';
 import { islands, makeIsland } from './islands.js';
 import { makeEnemy } from './creatures.js';
 import { weapons } from './combat.js';
 import { CAMERA_WIDTH, MAX_ENEMIES, MAX_SHOTS, MAX_DROPS } from './arena.js';
 import { GRAPHICS, GraphicsTransition } from './graphics.js';
-import { makeProjectileArt } from './projectile-art.js';
+import { makeProjectileModels } from './projectile-models.js';
 import { CombatFX } from './combat-fx.js';
 import { makeArchipelago } from './archipelago.js';
 import { mapStops } from './voyage.js';
@@ -117,7 +117,7 @@ export class World {
     this.spectralHero=ghostCopy(this.hero,new T.MeshBasicMaterial({color:0xb4a0ff,transparent:true,opacity:.70,depthWrite:false}));this.spectralHero.visible=false;this.play.add(this.spectralHero);
     this.turretModel=group(this.play);ball(this.turretModel,0x275a72,0,.10,0,.47,.13,.47);ball(this.turretModel,0xe1b550,0,.21,0,.35,.11,.35);
     const turretGun=launcher(0);turretGun.scale.setScalar(.66);turretGun.position.set(0,.23,-.12);this.turretModel.add(turretGun);this.turretModel.visible=false;
-    this.ordnance = ordnance(this.play);this.projectileArt=makeProjectileArt(this.play);
+    this.ordnance=makeProjectileModels(this.play);
     this.guns = this.hero.userData.grips.map(grip =>
       Array.from({ length: weapons.length }, (_, i) => {
         const gun=launcher(i);
@@ -283,7 +283,7 @@ export class World {
       t = this.time;
     for (let f of [this.sphere, this.bits, this.ring, this.disc, this.stripe, this.spark]) f();
     const h = this.hero;
-    this.ordnance.reset();this.projectileArt.reset();this.fx.begin();
+    this.ordnance.reset();this.fx.begin();
     if(!run.defeatedBoss&&this.defeatedModel){this.play.remove(this.defeatedModel);this.defeatedModel=null;}
     if(run.defeatedBoss){
       const e=run.defeatedBoss;if(!this.defeatedModel){this.defeatedModel=makeEnemy(e.index,e.cycle);this.play.add(this.defeatedModel);}
@@ -419,10 +419,9 @@ export class World {
     }
     for (let a of shots) {
       if (!visible(a)) continue;
-      const art=this.projectileArt.draw(a,t);
-      if(!art){const rendered=this.ordnance.draw(a,t);this.fx.projectile(a,rendered,t);}
+      const rendered=this.ordnance.draw(a,t);this.fx.projectile(a,rendered,t);
     }
-    this.projectileArt.flush();
+    this.ordnance.flush();
     for (let a of drops) {
       if (!visible(a)) continue;
       let { x, z, kind: k } = a,

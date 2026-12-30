@@ -4,6 +4,14 @@
 
 Türkçe, dikey, tek oyunculu 3B aksiyon oyunu. Popeye ile sonsuz deniz seferinde 30 biyomu keşfet. Her biyomda dört normal ada ve bir kaptan adası var. Dalgalardan sağ çıkıp bir sonraki bölümü aç.
 
+## v1.8.7 — Gerçek hacimli 3B mermiler
+
+- Gönderilen 40 konsept yalnız model referansıdır; önceki 2B mermi atlası, ilgili billboard kodu ve web varlığı kaldırıldı. Oynanışta mermi için resim/atlas kullanılmaz.
+- Lacivert-altın klasik mermi, ince seri enerji atışı, bakır saçma, kıvrımlı su iğnesi (eski balık görünümü), keskin buz prizması, alev, zehir, şimşek bobini, gölge/magma ve kırmızı/mor/turuncu rakip mermileri gerçek hacimli renkli geometri. Belirgin sivri uç, ayrı kuyruk ve metalik/fasetli malzeme. Bomba, kaya, çapa ve bumerang da gerçek 3B.
+- 15 element birleşiminin tamamında birlikte görünen renkli 3B yüzeyler; bomba, kaya ve bumerangda da birleşim korunur. Mütevazı noktasal izler, büyük huni/tüp efektleri yok. Tek paylaşılan malzeme, gerektikçe oluşturulan GPU instanced gruplar; mermilerde raster texture yok.
+- Hasar, mermi hızları, düşman dengesi, hedef kilidi, sekme ve delme, enerji, önceki kayıtlar ve kart sistemi değiştirilmedi.
+- `node tools/projectile-models.mjs`: 91 geometri anahtarı (87 benzersiz model/renk imzası), 15 element kombinasyonu, sekiz yön, 720 instanced mermi kapasitesi.
+
 ## v1.8.6 — Hareket, savaş ve kart dengesi
 
 - Her düşmanın kendi yaşına göre her 30 saniyede +1 yüzde puan hız, tür/model hız farkı, patlayıcıların yaklaşık 3 kat koşu hızı, hücumcuların 2 kat tetikleme menzili. Ağır muhafızların canı artırıldı; normal türlere göre sıçrama, yuvarlanma, kısa kaybolma, zırh ve yana kaçış.
