@@ -4,6 +4,11 @@
 
 Türkçe, dikey, tek oyunculu 3B aksiyon oyunu. Popeye ile sonsuz deniz seferinde 30 biyomu keşfet. Her biyomda dört normal ada ve bir kaptan adası var. Dalgalardan sağ çıkıp bir sonraki bölümü aç.
 
+## v1.8.4 — Kostüm şapkalarının oturuşu
+
+- Yeni 15 karakterin mevcut GLB kafası, vücutları, silahları, kostümleri ve animasyonları korunur. Açık şapkalar sınıfa göre daha doğal boyutta, arkaya açılı ve alın çizgisinden yukarı oturur; iç kenar kapalıdır. Kışlık şapkanın ön kürkü kaşları örtmez. Tam yüz kasklarının oturuşu ve tasarımı değişmez.
+- Oynanış, fiyat, kayıt ve ödül sistemi değişmez.
+
 ## v1.8.3 — Gerçek düşman temizliği
 
 - Her zamanlı dalganın kesin ana düşman kotası önceden belirlenir. Saha doluysa doğumlar sırada bekler; zaman dolunca kalanlar çıkmaya devam eder. Son düşman ölmeden ve sırada bekleyen doğumlar bitmeden normal bölüm kazanılmaz. Kaptan yenilince çağırdığı canlı düşmanlar da temizlenmelidir. Bölünen düşmanların yavruları eksiksiz sayılır.

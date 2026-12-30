@@ -77,6 +77,39 @@ export const outfits = [
   ['Altın amiral', 300, 0x141c34, 0x1f2953, 0xf6b522, 0xffca2a],
 ];
 
+// Headwear is sculpted in the neck's local frame (+Z is the face).
+// Rotate around the fitted crown seat, not the neck origin: a negative
+// X angle lifts the front brim and lowers the rear. Keep full-face
+// protective helmet gaskets registered to the actual GLB head.
+const hatFit=[
+  // width, crown height, depth, backward tilt, roll correction, lift, rear offset
+  [.90,.90,.93,-.19,-.075,.010,-.036], // sailor
+  [.94,.95,.96,-.19,-.065,.020,-.036], // guard
+  [.96,.96,.96,-.15,0,.030,-.027],    // engineer / goggles
+  null,                              // diver helmet
+  [.90,.86,.93,-.14,0,.018,-.036],    // pirate / bandana
+  null,                              // fur cap: front trim fitted in sculpt
+  [.94,.94,.95,-.19,-.070,.020,-.035],// storm
+  [.93,.95,.94,-.16,0,.022,-.033],    // inferno
+  null,                              // cosmic helmet
+  [.93,.94,.95,-.19,-.065,.023,-.036],// berserker
+  [.94,.95,.93,-.17,-.065,.023,-.031],// vampire
+  null,                              // ironclad helmet
+  [.92,.93,.94,-.20,-.070,.024,-.038],// treasurer
+  [.95,.95,.95,-.17,-.06,.025,-.03], // acrobat
+  [.90,.87,.93,-.14,0,.017,-.035],    // tidekeeper
+];
+export function fitHeadwear(geometry,id){
+  const rise=[3,8,11].includes(id)?0:[4,14].includes(id) ? .181 : id===10 ? .138 : .154;
+  geometry.translate(0,rise,0);
+  const fit=hatFit[id];
+  if(!fit)return geometry;
+  const [w,h,d,pitch,roll,lift,back]=fit;
+  const seat=.80;
+  return geometry.translate(0,-seat,0).scale(w,h,d).rotateZ(roll).rotateX(pitch)
+    .translate(0,seat+lift,back);
+}
+
 export async function makeHero() {
   const {scene:face}=await new GLTFLoader().loadAsync(new URL('../art/popeye-kafa.glb',import.meta.url).href);
   return rigHero(face);
@@ -121,8 +154,7 @@ export function rigHero(face){
     const key=id+':'+(id?0:dye);
     if(current===key)return;
     const model=tailor(id,outfits[dye]||outfits[0]),parts=[model.coat,model.hat];
-    const rise=[3,8,11].includes(id)?0:[4,14].includes(id) ? .181:id===10 ? .138:.154;
-    model.hat.translate(0,rise,0);
+    fitHeadwear(model.hat,id);
     for(const [i,s] of sides.entries()){
       const variant=id===13||id===6||((id===11||id===9)&&s>0)?id:0;
       const handKey=variant*2+i;

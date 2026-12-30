@@ -26,7 +26,7 @@ function tricorn(b,id,c){
   };
   b.grid(c,84,12,(u,v)=>rim(u*tau,v));
   for(const t of [1,.89])b.line(edge,t===1 ? .021:.007,Array.from({length:85},(_,i)=>rim(i*tau/84,t)),{steps:84,axis:[0,1,0]});
-  b.loft(id===4?0xa12227:c,[[.567,.377,.363],[.623,.452,.434],[.701,.482,.476],[.758,.456,.439]]);
+  b.loft(id===4?0xa12227:c,[[.591,0,0],[.575,.22,.211],[.567,.377,.363],[.623,.452,.434],[.701,.482,.476],[.758,.456,.439]],{n:48,steps:18});
   if(id===4)for(const k of [0,1])clothTail(b,0xa42124,-.38,.655-.113*k,-.13,-1,.481-k*.084);
   if(id===14)gem(b,0,1.009,.761,.099,0x12c8dc);
 }
@@ -62,14 +62,18 @@ export function headwear(b,id,[shirt,pants,trim,cuff,shoe,cap]){
   if([3,8,11].includes(id))return helmet(b,id,cap);
   if([4,14].includes(id))return tricorn(b,id,cap);
   const acro=id===13,tall=id===10,hard=id===2||id===7,winter=id===5;
-  const tilt=([x,y,z,l])=>[x,y+(hard||winter ? .015:.137)*x-.044*z,z,l];
+  // The winter hat's front sits above the brow; its ear flaps and
+  // chin fur remain at their original face-fitting positions.
+  const tilt=([x,y,z,l])=>[x,y+(hard||winter ? .015:.137)*x+(winter ? .10:-.044)*z,z,l];
   const dome=hard||acro||winter;
   const rows=tall?[[.66,.413,.406,0],[.735,.429,.419,0],[.912,.386,.375,-.033],[1.133,.447,.438,-.071],[1.159,.421,.414,-.067],[1.16,0,0,-.067]]:
     dome?[[.616,.413,.409,0],[.71,.482,.469,0],[.83,.456,.447,-.028],[.947,.382,.378,-.049],[1.034,.254,.254,-.065],[1.073,0,0,-.065]]:
     [[.692,.398,.395,0],[.754,.465,.462,0],[.805,.517,.514,-.018],[.911,.561,.526,-.044],[.994,.502,.477,-.064],[1.054,.354,.346,-.081],[1.079,0,0,-.081]];
   b.loft(cap,rows,{n:48,warp:tilt,finish:hard ? .42:0});
   const band=acro?cap:tall?trim:id===1?leather:winter?cream:sole;
-  b.loft(band,[[.636,.422,.416],[.672,.467,.456],[.758,.493,.481],[.796,.478,.461]],{n:44,warp:tilt});
+  // Close the underside of the sweatband. Raising the brim must not
+  // reveal the hollow shell or bright ragged scalp through the rim.
+  b.loft(band,[[.658,0,0],[.641,.23,.225],[.636,.422,.416],[.672,.467,.456],[.758,.493,.481],[.796,.478,.461]],{n:48,warp:tilt,steps:20});
   if(!tall&&!dome){
     for(const s of sides)b.stud(gold,s*.431,.753+.062*s,.228,.029,.029,.021);
     b.line(cap,.009,Array.from({length:45},(_,i)=>{const a=i*tau/44;return tilt([.562*sin(a),.915,.529*cos(a)-.044,1])}),{axis:[0,1,0],steps:44});
@@ -82,7 +86,7 @@ export function headwear(b,id,[shirt,pants,trim,cuff,shoe,cap]){
     return;
   }
   if(winter){
-    wool(b,cream,Array.from({length:25},(_,i)=>{const a=(i-12)*.115;return [.447*sin(a),.68+.05*cos(a),.464*cos(a)]}),.093);
+    wool(b,cream,Array.from({length:25},(_,i)=>{const a=(i-12)*.115;return [.447*sin(a),.69+.115*cos(a),.464*cos(a)-.018]}),.093);
     for(const s of sides)b.sweep(cap,[[s*.4,.734,.017,.123,.172],[s*.47,.531,-.05,.106,.189],[s*.47,.292,-.082,.107,.18],[s*.467,.19,-.095,.069,.148],[s*.451,.132,-.104,0,0]],{axis:[1,0,0]});
     wool(b,cream,[[-.217,-.048,.337],[-.124,-.111,.407],[0,-.134,.433],[.124,-.112,.413],[.211,-.056,.343]],.078);
     return;
