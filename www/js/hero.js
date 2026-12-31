@@ -127,6 +127,57 @@ export function rigHero(face){
   face.scale.setScalar(.615);
   face.position.set(.022,-.185,.015);
   neck.add(face);
+  const neckMesh=face.getObjectByName('kafa');
+  let neckFit=()=>{};
+  if(neckMesh?.isMesh){
+    const g=neckMesh.geometry.clone(),p=g.attributes.position,n=g.attributes.normal;
+    neckMesh.geometry=g;
+    const baseP=p.array.slice(),baseN=n.array.slice(),fitP=baseP.slice(),extP=baseP.slice();
+    p.setUsage(T.DynamicDrawUsage);n.setUsage(T.DynamicDrawUsage);
+    const low=[];
+    const ease=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)};
+    for(let i=0;i<p.count;i++){
+      const j=i*3,y=baseP[j+1];
+      if(y>=.34)continue;
+      const u=Math.max(0,Math.min(1,y/.30)),blend=1-ease(u);
+      // Tuck the baked rear cap of the neck inside the shirt, rather than
+      // leaving a thin exposed seam along the nape on closed collars.
+      const tuck=ease((-baseP[j+2]-.12)/.22)*(1-ease((y-.22)/.12));
+      fitP[j+1]-=.038*tuck;extP[j+1]-=.038*tuck;
+      fitP[j+2]+=.22*tuck;extP[j+2]+=.22*tuck;
+      // The GLB already contains the throat. Extend only the bottom of its
+      // existing skin into the V, leaving the jaw/face/texture untouched.
+      extP[j]*=1-.91*blend**1.6;
+      extP[j+1]-=.106*blend;
+      extP[j+2]+=.608*blend;
+      low.push([j,1-ease((y-.08)/.26)]);
+    }
+    p.array.set(fitP);g.computeVertexNormals();const fitN=g.attributes.normal.array.slice();
+    p.array.set(extP);g.computeVertexNormals();g.computeBoundingBox();g.computeBoundingSphere();
+    const extN=g.attributes.normal.array.slice();
+    p.array.set(baseP);g.attributes.normal.array.set(baseN);
+    const q=new T.Quaternion(),v=V(),w=V(),n0=V(),n1=V();
+    let previousOpen,previousPitch,previousYaw;
+    neckFit=open=>{
+      if(open===previousOpen&&neck.rotation.x===previousPitch&&neck.rotation.y===previousYaw)return;
+      previousOpen=open;previousPitch=neck.rotation.x;previousYaw=neck.rotation.y;
+      q.copy(neck.quaternion).invert();
+      for(const [j,b] of low){
+        const src=open?extP:fitP,nor=open?extN:fitN;
+        v.fromArray(src,j);
+        // Position the neckline in the torso frame while the upper throat
+        // follows the turning head. Blend smoothly between both frames.
+        w.copy(v).multiplyScalar(.615).add(face.position).applyQuaternion(q)
+          .sub(face.position).divideScalar(.615);
+        v.lerp(w,b).toArray(p.array,j);
+        n0.fromArray(baseN,j);
+        n0.lerp(n1.fromArray(nor,j),1-ease((baseP[j+1]-.27)/.07));
+        n1.copy(n0).applyQuaternion(q);
+        n0.lerp(n1,b).normalize().toArray(g.attributes.normal.array,j);
+      }
+      p.needsUpdate=true;g.attributes.normal.needsUpdate=true;
+    };
+  }
 
   const legs=[],arms=[],forearms=[],grips=[],batches=[],material=studioMaterial();
   const batch=(parent,name)=>{
@@ -191,6 +242,7 @@ export function rigHero(face){
       g.boundingBox=null;g.boundingSphere=src.userData.bend?new T.Sphere(V(),1.1):null;
     });
     root.userData.costumeStyle=id;current=key;
+    neckFit(id===0||id===13);
   };
   root.userData.uniform=dye=>root.userData.costume(0,dye);
   root.userData.costume(0);
@@ -209,6 +261,7 @@ export function rigHero(face){
     if(roll)body.position.y+=.15*Math.sin(Math.min(pi,roll*.5));
     neck.rotation.y=home ? .525+.097*Math.sin(time*1.9):.05*Math.sin(time*1.9);
     neck.rotation.x=home?-.038+.016*Math.cos(time*2):-.12;
+    neckFit(root.userData.costumeStyle===0||root.userData.costumeStyle===13);
     for(let i=0;i<2;i++){
       const s=sides[i],a=arms[i],fore=forearms[i],recoil=i?right:left;
       const step=moving?s*pace:0;

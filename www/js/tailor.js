@@ -1,5 +1,4 @@
 import {Sculpt,pi,tau,sin,cos,abs,mix,sample,clamp,sides,gold,brass,steel,cream,leather,sole} from './sculpt.js';
-import {flesh} from './hands.js';
 import {headwear,insignia} from './regalia.js';
 
 const navy=0x1c2340,gunmetal=0x454459,ivory=0xfff9ef;
@@ -135,23 +134,31 @@ function sleeve(b,id,[shirt,pants,trim,cuff]){
 function jacket(b,id,[shirt,pants,trim,cuff,shoe,hat]){
   const acro=id===13,engineer=id===2,placket=[1,3,4,7,10,12,14].includes(id);
   b.loft(pants,[row(-.147,.093,.093),row(-.131,.301,.165),row(-.045,.446,.214),row(.099,.435,.284),row(.136,.242,.159)]);
-  b.loft(flesh,[row(.821,.187),row(.974,.181),row(1.089,.162),row(1.17,.163)],{finish:-1});
+  // The imported head already includes its own neck; do not add a second neck above the collar.
   const lengths={1:-.081,3:-.389,4:-.41,5:-.362,6:-.227,7:-.362,9:-.307,10:-.287,11:-.243,12:-.303,14:-.333};
   const hem=lengths[id]?? .045,r=.48+Math.max(0,-hem)*.425;
-  b.loft(shirt,[row(hem,r-.07,.263),row(hem+.019,r,.352),row((hem+.146)*.5,(r+.485)*.5,.345),
+  const openNeck=id===0||acro;
+  const jacketProfile=[row(hem,r-.07,.263),row(hem+.019,r,.352),row((hem+.146)*.5,(r+.485)*.5,.345),
     row(.171,.458,.316),row(.307,.473,.338),row(.573,.564,.385,.009),row(.728,.604,.39,.008),
-    row(.861,.576,.341),row(.964,.386,.222),row(1.005,.205,.182),row(.981,.139,.15)],
-    {n:48,steps:38,warp:([x,y,z,l],a)=>{
-      const f=clamp((.552-y)*4)*(.009*sin(a*7+4*y)+.006*cos(28*y+3*sin(a)));
-      return [x+f*sin(a),y+.012*cos(4*a)*clamp((.11-y)*5),z+f*cos(a),l*(.96+f*5-.23*clamp((y-.805)*6))];
-    }});
+    row(.861,.576,.341),row(.964,.386,.222),row(1.005,.205,.182),row(.981,.139,.15)];
+  const jacketWarp=([x,y,z,l],a)=>{
+    const f=clamp((.552-y)*4)*(.009*sin(a*7+4*y)+.006*cos(28*y+3*sin(a)));
+    return [x+f*sin(a),y+.012*cos(4*a)*clamp((.11-y)*5),z+f*cos(a),l*(.96+f*5-.23*clamp((y-.805)*6))];
+  };
+  if(openNeck){
+    // Cut the cloth at the V itself rather than letting two meshes intersect
+    // in screen space. This is a continuous, rounded neckline edge.
+    b.grid(shirt,64,56,(u,v)=>{
+      const [y,w,d,z,x,l]=sample(jacketProfile,v);
+      const opening=Math.min(.95,Math.asin(clamp(Math.max(0,(y-.781)*.65)/Math.max(.01,w))));
+      const a=mix(opening,tau-opening,u);
+      return jacketWarp([x+w*sin(a),y,z+d*cos(a),l],a);
+    },false);
+  }else b.loft(shirt,jacketProfile,{n:48,steps:38,warp:jacketWarp});
   // Neckerchief folded over the shoulders, with a double stitched border.
   if(id===0||acro){
-    // V-shaped opening, skin visible above the inset undershirt.
-    b.grid(flesh,18,12,(u,v)=>{
-      const a=u*2-1;
-      return [a*(.173*v+.003),.781+.262*v,.409-.176*v-.063*v**5-.055*a*a*v,.91-.23*v];
-    },false,false,-1);
+    // The open V exposes the imported head's continuous, extended skin mesh.
+    // No separate skin/chest triangles are layered above it.
 
     for(const s of sides){
       const path=[[s*.103,.972,-.228],[s*.39,.951,-.147],[s*.463,.941,.115],

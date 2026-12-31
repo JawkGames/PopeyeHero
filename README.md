@@ -4,6 +4,12 @@
 
 Türkçe, dikey, tek oyunculu 3B aksiyon oyunu. Popeye ile sonsuz deniz seferinde 30 biyomu keşfet. Her biyomda dört normal ada ve bir kaptan adası var. Dalgalardan sağ çıkıp bir sonraki bölümü aç.
 
+## v1.8.11 — Kesintisiz boyun ve yaka
+
+- İçe aktarılan kafanın kendi boyun dokusu korunur; üst üste binen ikinci deri geometrisi kaldırıldı.
+- Klasik ve akrobat kostümlerinin V yakası açılarak gerçek boyun modeli göğse sıkıca uzatıldı; baş dönerken yakanın içindeki birleşim gövdeye bağlı kalır. Kapalı yakaların ensesindeki alt kenar kumaşın altında kalır.
+- Üst yüz geometrisi, aksesuarlar, kıyafetler ve animasyonlar korunur. Tüm 15 kostüm için sekiz yönlü animasyon/rig testleri ve yakın planlar kontrol edildi.
+
 ## v1.8.10 — Doğrudan uzak saldırılar
 
 - Normal tükürük ve seri/yelpaze atışı yapan düşmanlar menzile girdiğinde hedef çizgisi çizmeden güncel konuma ateş eder. Normal atış aralığı korunur; yürüyüş ve yana kaçma devam eder.
