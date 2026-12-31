@@ -10,9 +10,9 @@ import { SLOTS, RARITIES, SETS, hydrateEquipment, gearBonuses, itemStats, itemIc
 import { GRAPHICS, graphicsLevel } from './graphics.js';
 import { islands } from './islands.js';
 import { creatures } from './creatures.js';
-import { Run, weapons, upgrades, bossForStage, waveProgress, enemyProgress } from './combat.js';
+import { Run, weapons, upgrades, upgradeDescription,bossForStage, waveProgress, enemyProgress } from './combat.js';
 import { bossProfile, bossCycle, cycleName } from './bosses.js';
-import { BIOMES,groupFor,biomeFor,cycleFor,stopFor,stageRoster,voyageBoss,isBossStage,groupStage,nextStage,stopName } from './voyage.js';
+import { BIOMES,VOYAGE_ORDER,groupFor,biomeFor,cycleFor,stopFor,stageRoster,voyageBoss,isBossStage,groupStage,nextStage,stopName } from './voyage.js';
 import * as audio from './audio.js';
 import { initAds, adsNative, rewardReady, rewardSupported, rewardWait, rewardAd, interstitialAd, pickFieldOffer, FIELD, FIELD_OFFERS, DRAFT_OFFERS, RESULT_OFFERS, REVIVE_OFFER } from './ads.js';
 
@@ -220,7 +220,7 @@ function goHome() {
       btn('shop', img('harbor-market') + 'Tersane') +
       btn('book', img('book') + 'Günlük') +
       btn('tasks', img('chest') + 'Görevler', goals().some((g) => g.ready) ? 'notice' : '') +
-      '</nav><small class="build-label">v1.8.8</small>',
+      '</nav><small class="build-label">v1.8.9</small>',
     'home',
   );
 }
@@ -230,16 +230,16 @@ function regions(v=voyagePage){
     '<div class="row voyageNav">'+btn('voyage:-1','‹','small',voyagePage===0?'disabled':'')+
       '<div class="pill">Sefer '+(voyagePage+1)+' · '+save.cleared+' bölüm tamamlandı</div>'+
       btn('voyage:1','›','small',voyagePage>=cycleFor(next())?'disabled':'')+'</div>'+
-    '<div class="scroll voyageRegions">'+BIOMES.map((b,i)=>{
-      const g=voyagePage*30+i,first=groupStage(g),last=first+4,cleared=Math.max(0,Math.min(5,save.cleared-first+1));
+    '<div class="scroll voyageRegions">'+VOYAGE_ORDER.map((i,position)=>{
+      const b=BIOMES[i],g=voyagePage*30+position,first=groupStage(g),last=first+4,cleared=Math.max(0,Math.min(5,save.cleared-first+1));
       return btn('region:'+g,'<img src="art/land'+i+'.webp" alt=""><div><small>'+chapters[Math.floor(i/5)]+'</small><h3>'+b.title+'</h3><span>Bölüm '+first+' – '+last+'</span><b>'+cleared+'/5 ada</b></div>','box worldTile '+(first>next()?'lockedSea':''));
     }).join('')+'</div>');
-  const el=$('.voyageRegions');if(el&&voyagePage===cycleFor(next())){const i=biomeFor(next());const tiles=el.querySelectorAll('.worldTile');if(tiles[i])el.scrollTop=Math.max(0,tiles[i].offsetTop-el.offsetTop-100);}
+  const el=$('.voyageRegions');if(el&&voyagePage===cycleFor(next())){const i=groupFor(next())%30;const tiles=el.querySelectorAll('.worldTile');if(tiles[i])el.scrollTop=Math.max(0,tiles[i].offsetTop-el.offsetTop-100);}
 }
 function map(g=voyageGroup,n){
   g=Math.max(0,Math.min((cycleFor(next())+1)*30-1,Math.floor(g)||0));
   const change=page!=='map'||voyageGroup!==g||world.voyage?.group!==g;
-  voyageGroup=g;voyagePage=Math.floor(g/30);isle=g%30;
+  voyageGroup=g;voyagePage=Math.floor(g/30);isle=idx(groupStage(g));
   stage=n||Math.max(groupStage(g),Math.min(next(),groupStage(g,4)));
   if(groupFor(stage)!==g)stage=groupStage(g);
   launchSailing=false;run=null;audio.music(false);
@@ -566,7 +566,7 @@ function renderSettings(){
       (!adsNative()&&location.hostname!=='appassets.androidplatform.net'&&location.protocol!=='file:'?btn('fullscreen',img('ui-fullscreen','uiGlyph')+' Tam ekran · O','option'):'')+
       btn('help', 'Nasıl oynanır?', 'option yellow') +
       btn('applySettings', img('ui-check','uiGlyph')+' Tamam', 'action go') +
-      btn('cancelSettings',img('ui-back','uiGlyph')+' Geri','option')+'<small>Jawk · Popeye Hero 1.8.8</small>',
+      btn('cancelSettings',img('ui-back','uiGlyph')+' Geri','option')+'<small>Jawk · Popeye Hero 1.8.9</small>',
   );
 }
 function help() {
@@ -625,7 +625,6 @@ function launch(resuming=false,replace=false) {
   }
 
   isle = idx(s);voyageGroup=groupFor(s);launchSailing=false;
-  audio.music(true, chapter(s));
   setHero();
   const emit=(type, x, z, v) => {
     if(type==='bossDefeat')audio.fx('boom');
@@ -642,6 +641,9 @@ function launch(resuming=false,replace=false) {
     if (type === 'skill') save.skills++;
   };
   run=snapshot?restoreRun(snapshot,emit):new Run(s,save.stats,save.weapon,emit,save.classId,activeSetup(save,previewUnlock.active),gearBonuses(save));
+  // An already-running legacy encounter resumes with its original biome,
+  // population and captain. All newly launched levels use the new route.
+  isle=run.biome;audio.music(true,Math.floor(isle/5));
   run.savedOutfit=snapshot?.outfit??save.outfit;
   if(snapshot)world.hero.userData.costume(run.character.style,run.savedOutfit);
   run.adUses??={};
@@ -772,7 +774,7 @@ function offers() {
               '</small><h3>' +
               u.name +
               '</h3><p>' +
-              u.desc +
+              upgradeDescription(u,u.rank) +
               '</p></div>',
             'card rare' + u.rarity,
           ),
@@ -1163,7 +1165,7 @@ Object.assign(actions, {
     const u=upgrades.find(q=>q.id===id),detail=$('#pauseSkillDetail');if(!u||!run.ranks[id]||!detail)return;
     if(!detail.hidden&&detail.dataset.id===id){detail.hidden=true;return;}
     detail.dataset.id=id;detail.hidden=false;
-    detail.innerHTML=img(u.icon)+'<div><h3>'+u.name+'</h3><small>'+['Klasik','Ender','Nadir','Efsane'][u.rarity]+' · Rütbe '+run.ranks[id]+'/'+u.cap+'</small><p>'+u.desc+'</p></div>';
+    detail.innerHTML=img(u.icon)+'<div><h3>'+u.name+'</h3><small>'+['Klasik','Ender','Nadir','Efsane'][u.rarity]+' · Rütbe '+run.ranks[id]+'/'+u.cap+'</small><p>'+upgradeDescription(u,run.ranks[id])+'</p></div>';
     detail.scrollIntoView({block:'nearest',behavior:'smooth'});
   },
   pauseActive:id=>{

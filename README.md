@@ -4,6 +4,13 @@
 
 Türkçe, dikey, tek oyunculu 3B aksiyon oyunu. Popeye ile sonsuz deniz seferinde 30 biyomu keşfet. Her biyomda dört normal ada ve bir kaptan adası var. Dalgalardan sağ çıkıp bir sonraki bölümü aç.
 
+## v1.8.9 — İz Sürücü ve uyarlanan dalga temposu
+
+- 1. rütbe ilk hedefi izler; hedef ölürse son yönde düz devam eder. 2. rütbe hedef öldüğünde mermi başına en fazla bir kez, ilerleme yönündeki yakın canlı hedefe yönelir. Gerçek isabetle öldürme ve havada hedef kaybı desteklenir.
+- Hızlı temizlemede boş kalan arena yeni düşmanları en fazla 2,5 kat hızlı çağırır; kalabalık arttıkça olağan tempoya döner. Planlanan düşman kotası ve barın gerçek temizleme oranı korunur.
+- 30 ada artık çevre aileleri dönüşümlü olacak şekilde dizilir: 1–5 sahil, 6–10 orman, 11–15 çöl, 16–20 kar, 21–25 volkan, 26–30 gökyüzü. Harita ve düşman havuzu aynı rotayı izler; eski yarım kalmış bölümler kendi ortamı ile kayıpsız devam eder. Volkan zemini koyu bazalt ve ince kor damarlarına kavuştu. Haritadaki eksik 24 ada küçük resmi doğrudan kendi 3B sahnesinden oluşturuldu.
+- Kart ve duraklatma açıklaması seçilen/sahip olunan rütbeye göre değişir. Sekme/delme, çift el, mevcut mermi özellikleri, kayıt ve kart çıkma oranları korunur.
+
 ## v1.8.8 — Çift Silah, bağımsız hedefler
 
 - İki el ayrı canlı ve ulaşılabilir düşmanlara yönelir; yakın alanda tek hedef kalırsa iki el de onu vurur. Kaptan önceliği korunur, saklanan ve ölü hedefler seçilmez.

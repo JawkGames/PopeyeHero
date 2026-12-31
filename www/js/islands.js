@@ -44,8 +44,8 @@ const names = [
 ];
 const floors = [
   0xffdf9b, 0xffc6a0, 0xe9ba86, 0xd9dd82, 0xf7d887, 0xadde7f, 0xd2de72, 0x8cd9a4, 0xe3ac65, 0x93cc72, 0xffcc7e,
-  0xf5ab74, 0xf3cb98, 0xeab082, 0xffc1ae, 0xd8edfa, 0xbdeaf2, 0x98cde0, 0xc1d5ff, 0xf8e3ee, 0xbe8a82, 0x9c7893,
-  0xcea18e, 0xa18981, 0xaa737c, 0xf4ccd9, 0xabb2e6, 0xffd3ae, 0xb7afe8, 0xdba8dc,
+  0xf5ab74, 0xf3cb98, 0xeab082, 0xffc1ae, 0xd8edfa, 0xbdeaf2, 0x98cde0, 0xc1d5ff, 0xf8e3ee, 0x564046, 0x4e3749,
+  0x745047, 0x4e4a50, 0x5c313c, 0xf4ccd9, 0xabb2e6, 0xffd3ae, 0xb7afe8, 0xdba8dc,
 ];
 export const islands = names.map((name, i) => {
   const [sea, sky, , rock, trim, light] = chapters[Math.floor(i / 5)];
@@ -251,7 +251,15 @@ function terrain(floor, rock, index, route, extent = 1) {
           (1 - 0.14 * Math.max(0, r - 9.3)) *
           (1 - 0.14 * Math.max(0, Math.min(1, r - 8.55 + 0.26 * cos(t * 12))));
       p.push(x * extent, y, z * extent);
-      c.push(tone.r * lum, tone.g * lum, tone.b * lum);
+      if(family===4&&ring<=rings){
+        // Thin stylized ember seams on dark basalt, flush with the playfield.
+        // Bright enough to distinguish the volcanic family even on Low.
+        const u=x*extent*.63,v=z*extent*.63;
+        const seam=Math.pow(Math.max(0,cos(v*1.14+1.25*sin(u*.91+index)+.42*cos(u*2.1))),22);
+        const cross=Math.pow(Math.max(0,cos(u*.84+.76*sin(v*1.23))),33);
+        const glow=Math.min(.78,seam*.68+cross*.28);
+        c.push(tone.r*lum*(1-glow)+.94*glow,tone.g*lum*(1-glow)+.23*glow,tone.b*lum*(1-glow)+.035*glow);
+      }else c.push(tone.r * lum, tone.g * lum, tone.b * lum);
       const k = 1 + (ring - 1) * count + j,
         l = j === count - 1 ? k + 1 - count : k + 1;
       if (ring === 1) ix.push(0, l, k);

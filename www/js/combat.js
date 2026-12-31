@@ -4,7 +4,7 @@ import { creatures } from './creatures.js';
 import { classById } from './classes.js';
 import { neutralGear } from './equipment.js';
 import { bossAt, bossProfile, bossCycle } from './bosses.js';
-import { safeStage,biomeFor,stopFor,isBossStage,stageRoster,stageDifficulty,stageSpeed } from './voyage.js';
+import { safeStage,biomeFor,progressionRegion,stopFor,isBossStage,stageRoster,stageDifficulty,stageSpeed } from './voyage.js';
 import { activeElements, elementMask } from './elements.js';
 import { ACTIVE_SKILLS, ActiveSkills } from './active-skills.js';
 import { ARENA_RADIUS, PLAYER_RADIUS, MAX_ENEMIES, MAX_SHOTS, MAX_DROPS, enemyLimit, muzzle } from './arena.js';
@@ -82,7 +82,7 @@ export const upgrades = [
   ['stormshot', 'stormshot', 'Yıldırım Mermileri', 'Elektrik yakınındaki ek hedeflere sıçrar.', 3, 1],
   ['venom', 'venom', 'Zehir Mermileri', 'Zehir zamanla hasar verir ve iyileşene dek düşmanı zayıflatır.', 3],
   ['splash', 'splash', 'Patlayıcı Çekirdek', 'Vuruş, çevredeki hedeflere de hasar verir.', 3, 1],
-  ['seek', 'seek', 'İz Sürücü', 'Atışlar ateşlendiği andaki hedefi izler. Hedef ölürse son yönünde düz ilerler.', 2, 1],
+  ['seek', 'seek', 'İz Sürücü', 'İlk hedefi takip eder; 2. seviyede hedef ölürse bir kez yakındaki başka düşmana yönelir.', 2, 1],
   ['heavy', 'heavy', 'Dev Mermi', 'Mermi boyutu ve hasarı %20 artar.', 3],
   ['range', 'range', 'Uzak Atış', 'Atış hızı ve menzil %25 artar.', 3],
   ['leech', 'leech', 'Can Çalan Mermi', 'Her 12 isabet rütbe başına 2 can yeniler.', 3, 1],
@@ -96,6 +96,12 @@ export const upgrades = [
   ['reserve', 'reserve', 'Yedek Ispanak', 'Ispanak topladığında ek can ve güç dolumu.', 3],
 
 ].map(([id, icon, name, desc, cap, rarity = 0]) => ({ id, icon, name, desc, cap, rarity }));
+// The selection previews the offered rank; pause describes the acquired rank.
+export function upgradeDescription(u,rank){
+  if(u.id!=='seek')return u.desc;
+  return rank>=2?'İlk hedef ölürse mermi bir kez daha gittiği yöndeki yakın bir düşmana yönelir.':'Mermi ilk hedefini takip eder. Hedef ölürse son yönünde düz ilerler.';
+}
+
 
 // Preserve the advancement curve while requiring three times as much XP.
 const XP_COST_MULTIPLIER = 3;
@@ -176,7 +182,7 @@ export function timedWaveSeconds(wave,local,region){return WAVE_DURATION_MULTIPL
 // The schedule distributes them over the doubled duration, with unspawned
 // members carried forward instead of discarded whenever the arena is full.
 export function plannedWaveQuota(stage,wave){
- const local=stopFor(stage),region=Math.floor(biomeFor(stage)/5),scale=stageSpeed(stage);
+ const local=stopFor(stage),region=progressionRegion(stage),scale=stageSpeed(stage);
  const batch=3+(wave-1)+Number(local===1);
  const delay=Math.max(.31,(.88-wave*.12-(scale-1)*.15)*(local===1?1.15:1));
  return Math.max(batch,Math.min(650,Math.round(timedWaveSeconds(wave,local,region)*batch/delay*.65)));
@@ -207,7 +213,7 @@ export function waveProgress(run){
 export class Run {
   constructor(stage, stats = {}, weapon = 0, emit = () => {}, classId = 'sailor', activeSetup = {}, gear = null) {
     this.stage=safeStage(stage);
-    this.biome=biomeFor(this.stage);this.region=Math.floor(this.biome/5);this.local=stopFor(this.stage);
+    this.biome=biomeFor(this.stage);this.region=progressionRegion(this.stage);this.local=stopFor(this.stage);
     this.bossStage=isBossStage(this.stage);this.bossCycle=bossCycle(this.stage);
     this.arenaRadius=ARENA_RADIUS*(this.bossStage?1.19:1);
     this.playerRadius=PLAYER_RADIUS*(this.bossStage?1.19:1);
@@ -247,6 +253,7 @@ export class Run {
     this.zones = [];
     this.gold = 0;
     this.kills = 0;
+    this.lastKillAt=-1e9;
     this.wave = 1;
     this.level = 1;
     this.xp = 0;
@@ -537,6 +544,14 @@ export class Run {
       else if(i===index)w.due=Math.min(w.quota,Math.max(w.due,Math.ceil(w.quota*(1-this.timeLeft/this.duration))));
     }
   }
+  spawnPace(){
+    // Do not accelerate a fresh opening, a stale/idle encounter, or a captain.
+    // Use actual recent kills and current live bodies, not player skill stats.
+    if(this.boss||!this.kills||this.time-this.lastKillAt>5)return 1;
+    const crowd=this.enemies.reduce((n,e)=>n+Number(e.hp>0),0)+this.pendingChildren.length;
+    const threshold=Math.max(10,Math.min(22,Math.round(enemyLimit(this.wave,this.region,false)*.30)));
+    return 1+1.5*clamp((threshold-crowd)/(threshold-2),0,1);
+  }
   scheduledSpawns(dt){
     this.flushChildren();
     this.spawn-=dt;this.burst-=dt;
@@ -561,12 +576,16 @@ export class Run {
     if(this.clearing){
       // Unlimited final cleanup. All scheduled enemies and split offspring
       // eventually spawn under the cap, then only true field clearance wins.
-      if(!this.bossStage){this.updateSpawnDue();this.scheduledSpawns(dt);}
+      if(!this.bossStage){this.updateSpawnDue();this.scheduledSpawns(dt*this.spawnPace());}
       else this.flushChildren();
       this.completeStage();return;
     }
-    const overflow=Math.max(0,dt-this.timeLeft);
-    this.timeLeft=Math.max(0,this.timeLeft-dt);
+    // Faster deployment also consumes the same planned wave clock; never
+    // fabricate progress or expand the fixed quotas. No cooldown or movement
+    // timer outside the director is accelerated.
+    const pacedDt=dt*this.spawnPace();
+    const overflow=Math.max(0,pacedDt-this.timeLeft);
+    this.timeLeft=Math.max(0,this.timeLeft-pacedDt);
     this.updateSpawnDue();
     if(!this.timeLeft){
       if(this.wave===TIMED_WAVES){
@@ -575,14 +594,14 @@ export class Run {
           this.spawnGroup(true);
           if(this.boss)this.player.invul=Math.max(this.player.invul,2.85);
           return;
-        }else{this.clearing=1;this.updateSpawnDue();this.scheduledSpawns(dt);this.completeStage();return;}
+        }else{this.clearing=1;this.updateSpawnDue();this.scheduledSpawns(pacedDt);this.completeStage();return;}
       }else{
         this.wave++;this.setWave();this.timeLeft=Math.max(0,this.timeLeft-overflow);this.spawn=1.3;this.heal(6);
         this.updateSpawnDue();this.emit('wave',this.player.x,this.player.z,this.wave);
       }
     }
     if(this.local===2&&this.timeLeft%9<2)this.burst=.3;
-    this.scheduledSpawns(dt);
+    this.scheduledSpawns(pacedDt);
     if(this.bossStage&&this.clock.storm===0){this.clock.storm=6;this.addZone(this.player.x,this.player.z,1.4,1.4);}
   }
   nearest(pos, exclude = null) {
@@ -619,6 +638,7 @@ export class Run {
       hits: new Set(),
       ...extra,
       homingTarget:extra.homing?(Object.hasOwn(extra,'homingTarget')?extra.homingTarget:this.nearest(src)):null,
+      seekRemaining:extra.homing&&!extra.enemy&&!extra.orbit&&this.ranks.seek>=2?1:0,
       elements,elementMask:elementMask(elements),element:elements[0]||'',
     });
   }
@@ -900,6 +920,27 @@ export class Run {
     this.aimBounce(s, next);
     return true;
   }
+  transferSeek(s,fallen){
+    if(!s.homing||s.didBounce||!s.seekRemaining||!fallen||fallen.hp>0)return false;
+    // Spend the single transfer opportunity even when no eligible enemy exists.
+    s.seekRemaining=0;
+    let next=null,best=Infinity;
+    for(const e of this.enemies){
+      if(e===fallen||e.hp<=0||e.phaseHidden||s.hits.has(e))continue;
+      const d=distance(fallen,e)-e.r;
+      if(d>6||cos(bearing(s,e)-s.yaw)<.25)continue;
+      const score=Math.max(0,d)+distance(s,e)*.15+(1-cos(bearing(s,e)-s.yaw))*2;
+      if(score<best){next=e;best=score;}
+    }
+    if(!next)return false;
+    s.homingTarget=next;
+    const travel=distance(s,next)/Math.max(.1,s.speed);
+    s.life=Math.max(s.life,travel+.55);
+    if(s.kind==='bomb'){
+      s.age=0;s.originY=s.y;s.range=Math.max(.01,distance(s,next));
+    }
+    return true;
+  }
   impactBomb(s, e = null) {
     // The bomb still explodes on every landing. Chain only to untouched living targets.
     if (!e) {
@@ -909,7 +950,9 @@ export class Run {
     if (e){s.hits.add(e);this.impactTide(e,s);}
     this.explode(s.x, s.z, 1.8 + this.ranks.splash * 0.25, s.damage, false, 'bomb', s);
     s.bounceTarget = null;
-    if (!e || !this.ricochet(s)) s.life = 0;
+    if(e&&this.ricochet(s))return;
+    if(s.homingTarget?.hp<=0&&this.transferSeek(s,s.homingTarget))return;
+    s.life=0;
   }
   moveShots(dt) {
     const p = this.player;
@@ -937,11 +980,13 @@ export class Run {
         if (s.bounceTarget) {
           s.yaw = bearing(s, s.bounceTarget);
         } else if (s.homing && s.age > 0.14 && !s.didBounce) {
-          // A guided projectile locks its original target at launch. No airborne
-          // reacquisition when that target dies, is removed, or is already hit.
-          // It retains its last heading until a real physical collision.
+          // Rank 1 retains its heading on target death. Rank 2 gets one
+          // forward, local transfer; ordinary ricochet remains independent.
           const target = s.homingTarget;
-          if(target&&(target.hp<=0||s.hits.has(target)||!this.enemies.includes(target)))s.homingTarget=null;
+          if(target&&(target.hp<=0||s.hits.has(target)||!this.enemies.includes(target))){
+            s.homingTarget=null;
+            if(target.hp<=0)this.transferSeek(s,target);
+          }
           if(s.homingTarget){
             const delta = bearing(s, target) - s.yaw;
             s.yaw += clamp(Math.atan2(sin(delta), cos(delta)), -dt * (s.turnRate || 9), dt * (s.turnRate || 9));
@@ -1019,6 +1064,12 @@ export class Run {
         if (s.orbit) continue;
         // A hit spends a bounce before any penetration, even with both cards active.
         if (this.ricochet(s)) break;
+        // Killing its locked target can continue the same projectile once,
+        // without consuming an unrelated penetration charge.
+        if(s.homingTarget===e&&e.hp<=0){
+          s.homingTarget=null;
+          if(this.transferSeek(s,e))break;
+        }
         if (s.kind === 'boomerang') { s.x = endX; s.z = endZ; continue; }
         if (s.pierce > 0) {
           s.pierce--;
@@ -1094,7 +1145,7 @@ export class Run {
     const volley = (count, step, offset = 0, velocity = 3.7) => {
       for (let i = 0; i < count; i++) {
         const a = e.aim + (i - (count - 1) * 0.5) * step + offset;
-        this.shot(e, boss ? (this.region===3?'ice':this.region===5?'stormshot':'fire') : 'fish', a, velocity*(boss?1.14:1), boss ? 17 : 9, boss ? 0.28 : 0.19, {
+        this.shot(e, boss ? (Math.floor(this.biome/5)===3?'ice':Math.floor(this.biome/5)===5?'stormshot':'fire') : 'fish', a, velocity*(boss?1.14:1), boss ? 17 : 9, boss ? 0.28 : 0.19, {
           enemy: true,visual:e.index+e.pattern,
           life: 4,
         });
@@ -1340,6 +1391,7 @@ export class Run {
       this.enemies = this.enemies.filter((e) => e.hp > 0);
       for (const e of dead) {
         this.kills++;
+        this.lastKillAt=this.time;
         this.emit('kill', e.x, e.z, e.index);
         if (this.ranks.regain && this.kills % 8 === 0) this.heal(4 * this.ranks.regain);
         if(this.gear.killHeal>0&&!e.baby&&!e.exploded)this.gearHeal(this.gear.killHeal);

@@ -36,7 +36,11 @@ export const BIOMES=Object.freeze([
 ]);
 export const safeStage=n=>Math.max(1,Math.min(Number.MAX_SAFE_INTEGER-1,Math.floor(+n)||1));
 export const groupFor=n=>Math.floor((safeStage(n)-1)/5);
-export const biomeFor=n=>groupFor(n)%BIOME_COUNT;
+// Visit a different environment family at every five-stage boundary.
+// Keep physical scene/roster IDs stable (also for old saved encounters).
+export const VOYAGE_ORDER=Object.freeze(Array.from({length:BIOME_COUNT},(_,i)=>(i%6)*5+Math.floor(i/6)));
+export const biomeFor=n=>VOYAGE_ORDER[groupFor(n)%BIOME_COUNT];
+export const progressionRegion=n=>Math.floor((groupFor(n)%BIOME_COUNT)/5);
 export const cycleFor=n=>Math.floor(groupFor(n)/BIOME_COUNT);
 export const stopFor=n=>(safeStage(n)-1)%5;
 export const isBossStage=n=>stopFor(n)===4;

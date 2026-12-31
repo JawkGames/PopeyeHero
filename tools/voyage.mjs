@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {Run} from '../www/js/combat.js';
-import {BIOMES,biomeFor,stageRoster,groupStage,voyageBoss,cycleFor,mapStops,stageDifficulty,nextStage} from '../www/js/voyage.js';
+import {BIOMES,VOYAGE_ORDER,biomeFor,stageRoster,groupStage,voyageBoss,cycleFor,mapStops,stageDifficulty,nextStage} from '../www/js/voyage.js';
 import {makeArchipelago,sailPath,pathPoint} from '../www/js/archipelago.js';
 import {creatures,makeEnemy} from '../www/js/creatures.js';
 import {islands,makeIsland} from '../www/js/islands.js';
@@ -9,14 +9,23 @@ const sig=a=>createHash('sha256').update(Buffer.from(a.buffer,a.byteOffset,a.byt
 assert.equal(BIOMES.length,30);assert.equal(new Set(BIOMES.map(b=>b.boss)).size,30);
 assert.equal(nextStage(150),151);assert.equal(biomeFor(151),0);assert.equal(cycleFor(151),1);
 assert(stageDifficulty(100000)>stageDifficulty(150));
+assert.equal(new Set(VOYAGE_ORDER).size,30);
+assert.deepEqual([1,6,11,16,21,26].map(biomeFor),[0,5,10,15,20,25]);
+for(let g=0;g<30;g++){
+ const a=biomeFor(groupStage(g)),b=biomeFor(groupStage(g+1));
+ assert.notEqual(Math.floor(a/5),Math.floor(b/5));
+ for(let j=0;j<5;j++)assert.equal(biomeFor(groupStage(g,j)),a);
+ assert.notEqual(islands[a].floor,islands[b].floor);
+}
+
 const groundSigs=new Set(),mapSigs=new Set();
 for(let g=0;g<30;g++){
- const m=makeArchipelago(g,g),arena=makeIsland(g,0,true);
+ const biome=biomeFor(groupStage(g)),m=makeArchipelago(biome,g),arena=makeIsland(biome,0,true);
  assert.equal(m.nodes.length,5);assert.deepEqual(m.nodes.map(n=>n.models.length),[3,4,5,6,1]);
  assert(mapStops[4].r>Math.max(...mapStops.slice(0,4).map(q=>q.r))*1.3);
  mapSigs.add(sig(m.nodes[0].owned[0].geometry.attributes.color.array)+sig(m.nodes[0].owned[1].geometry.attributes.position.array));
  groundSigs.add(sig(arena.children[1].geometry.attributes.color.array));
- for(let j=0;j<5;j++){let n=groupStage(g,j),r=new Run(n);assert.equal(r.roster.length,[3,4,5,6,6][j]);assert(r.roster.every(i=>BIOMES[g].pool.includes(i)&&!creatures[i].boss));assert.equal(r.bossIndex,j===4?BIOMES[g].boss:null);}
+ for(let j=0;j<5;j++){let n=groupStage(g,j),r=new Run(n);assert.equal(r.roster.length,[3,4,5,6,6][j]);assert(r.roster.every(i=>BIOMES[biome].pool.includes(i)&&!creatures[i].boss));assert.equal(r.bossIndex,j===4?BIOMES[biome].boss:null);}
  // Sail to every unlocked island via unobstructed center channel.
  for(let j=0;j<5;j++){m.select(j);for(let i=0;i<300&&!m.arrived;i++)m.tick(1/60);assert(m.arrived);assert(Math.hypot(m.position.x-mapStops[j].dx,m.position.z-mapStops[j].dz)<.001);}
  m.root.userData.dispose();arena.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});

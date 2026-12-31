@@ -164,7 +164,7 @@ console.log('Full dual/element build inheritance and moving target tracking pass
  assert(s.hits.has(other));assert.equal(s.pierce,0);
 }
 {
- const {run,spawn}=chainRun();run.ranks.seek=2;const a=spawn(0,8),closer=spawn(2,3);
+ const {run,spawn}=chainRun();run.ranks.seek=1;const a=spawn(0,8),closer=spawn(2,3);
  run.fireVolley(a);assert(run.shots.every(s=>s.homingTarget===a));
  a.hp=0;const first=run.shots[0],yaw=first.yaw;for(let i=0;i<30;i++)run.moveShots(1/60);assert.equal(first.homingTarget,null);assert.equal(first.yaw,yaw);assert(!first.hits.has(closer));
 }

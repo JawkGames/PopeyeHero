@@ -16,7 +16,8 @@ export function captureRun(run,outfit=0,field=null,detach=true){
  state.shots=run.shots.map(s=>{
    const {hits,homingTarget,bounceTarget,...rest}=s;
    return {...rest,life:s.life===Infinity?'infinity':s.life,
-     hits:[...hits].map(ref).filter(i=>i!==null),homingTarget:ref(homingTarget),bounceTarget:bounceTarget?(ref(bounceTarget)??-1):null};
+     hits:[...hits].map(ref).filter(i=>i!==null),homingTarget:ref(homingTarget),
+     homingLost:ref(homingTarget)===null&&homingTarget?.hp<=0&&s.seekRemaining?{x:homingTarget.x,z:homingTarget.z,hp:0}:null,bounceTarget:bounceTarget?(ref(bounceTarget)??-1):null};
  });
  const active={};for(const [k,v] of Object.entries(run.active))if(k!=='run'&&safeKey(k))active[k]=v;
  // The profile writer serializes synchronously, so it avoids a duplicate
@@ -47,7 +48,7 @@ export function restoreRun(c,emit=()=>{}){
  r.draftPicks=Math.max(1,Math.min(r.offers?.length||1,r.draftPicks||1));
  const ref=i=>Number.isInteger(i)?r.enemies[i]||null:null;
  r.boss=ref(s.boss);
- r.shots=s.shots.map(q=>({...q,life:q.life==='infinity'?Infinity:q.life,hits:new Set(q.hits.map(ref).filter(Boolean)),homingTarget:ref(q.homingTarget),bounceTarget:q.bounceTarget===-1?{hp:0}:ref(q.bounceTarget)}));
+ r.shots=s.shots.map(q=>({...q,life:q.life==='infinity'?Infinity:q.life,hits:new Set(q.hits.map(ref).filter(Boolean)),homingTarget:ref(q.homingTarget)??(q.homingLost&&Number.isFinite(q.homingLost.x)&&Number.isFinite(q.homingLost.z)?q.homingLost:null),seekRemaining:q.seekRemaining===1?1:0,bounceTarget:q.bounceTarget===-1?{hp:0}:ref(q.bounceTarget)}));
  for(const [k,v] of Object.entries(a))if(k!=='run'&&safeKey(k)&&typeof r.active[k]!=='function')r.active[k]=v;
  // Older snapshots had no independent arm angles.
  for(const k of ['aimLeft','aimRight'])if(!Number.isFinite(r.player[k]))r.player[k]=r.player.yaw;
