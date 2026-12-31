@@ -70,7 +70,7 @@ export const upgrades = [
   ['blast', 'skull', 'Zincir Tepkisi', 'Düşen her düşman etrafına patlama hasarı verir.', 2, 2],
   ['fury', 'iron-will', 'Demir İrade', 'Ispanak gücün 2 saniye daha uzun sürer.', 2, 2],
   ['surge', 'burst-nova', 'Fırtına', 'Her dördüncü atışta çevrene 8/12/16 enerji mermisi yayılır.', 3, 2],
-  ['dual', 'dual', 'Çift Silah', 'İkinci eline silah alır, iki elden ateş edersin.', 1, 1],
+  ['dual', 'dual', 'Çift Silah', 'İki el ayrı düşmanları hedefler. Yakında tek hedef varsa ikisi de ona ateş eder.', 1, 1],
   ['burstfire', 'burstfire', 'Ardışık Yaylım', 'Her rütbe arka arkaya bir ek atış ekler.', 3, 1],
   ['fan', 'fan', 'Yelpaze Atışı', 'Öne doğru 3, 5, 7, 9 ve 11 mermilik yelpaze açar.', 5, 1],
   ['rear', 'rear', 'Arka Atış', 'Arkaya 1, 3 veya 5 mermilik yaylım yaparsın.', 3, 1],
@@ -236,6 +236,8 @@ export class Run {
       firing: 0,
       firingLeft: 0,
       firingRight: 0,
+      aimLeft: 0,
+      aimRight: 0,
       guard: false,
     };
     this.enemies = [];
@@ -626,38 +628,71 @@ export class Run {
   fireVolley(target, power = 1) {
     const p = this.player, r = this.ranks, w = weapons[this.weapon], dmg = this.damage() / 16;
     const a = bearing(p, target);
-    p.yaw = a;
+    const speed = (this.weapon === 1 ? 16 : this.weapon === 3 ? 11 : this.weapon === 7 ? 19 : this.weapon === 6 ? 14 : 12) * (1 + 0.2 * r.focus + 0.25 * r.range + 0.13 * r.evolve);
+    const lifetime=(this.weapon===6?.52:2.25)*(1+.25*r.range);
+    // Preserve the primary target (including captain priority). The other
+    // hand prefers a separate reachable enemy; give angular spread a modest
+    // preference without ignoring a nearby threat. No extra projectiles.
+    let other=null,best=Infinity;
+    if(r.dual){
+      const reach=Math.min((this.weapon===2?speed*.79*(1+.15*r.range):speed*lifetime)+.4,12*(1+.25*r.range));
+      for(const e of this.enemies){
+        if(e===target||e.hp<=0||e.phaseHidden)continue;
+        const d=Math.max(0,distance(p,e)-e.r);
+        if(d>reach)continue;
+        const offset=bearing(p,e)-a, separation=Math.abs(Math.atan2(sin(offset),cos(offset)));
+        const score=d*(1-.25*separation/Math.PI);
+        if(score<best){best=score;other=e;}
+      }
+    }
+    const delta=other?Math.atan2(sin(bearing(p,other)-a),cos(bearing(p,other)-a)):0;
+    p.yaw=a+delta*.5;
+    // Body bisects the targets; assign each arm to its own side, not crossed.
+    const leftTarget=other&&delta<0?other:target;
+    const rightTarget=other&&delta>=0?other:target;
+    const handAim=(hand,enemy)=>{
+      if(!other)return a;
+      const shoulder=muzzle(p,hand,0,p.yaw,0);
+      return bearing(shoulder,enemy);
+    };
+    p.aimLeft=handAim(-1,leftTarget);p.aimRight=handAim(1,rightTarget);
     p.firing = p.firingRight = 0.16;
     if (r.dual) p.firingLeft = 0.16;
     this.emit('shoot', p.x, p.z, this.weapon);
     const hands = r.dual ? [-1, 1] : [1];
-    const speed = (this.weapon === 1 ? 16 : this.weapon === 3 ? 11 : this.weapon === 7 ? 19 : this.weapon === 6 ? 14 : 12) * (1 + 0.2 * r.focus + 0.25 * r.range + 0.13 * r.evolve);
-    const emit = (hand, yaw, lane, strength) => {
-      const src = muzzle(p, hand, lane);
+    const primaryHand=other&&leftTarget===target?-1:1;
+    const base={x:p.x,z:p.z,yaw:a};
+    const emit = (hand, yaw, lane, strength, enemy=target, independent=false) => {
+      const aim=hand===-1?p.aimLeft:p.aimRight;
+      const shoulder=independent?muzzle(p,hand,0,p.yaw,0):null;
+      const ahead=independent?Math.min(1.07,distance(shoulder,enemy)*.65):1.07;
+      const src = independent?muzzle(p,hand,lane,aim,ahead):muzzle(base, hand, lane);
       this.shot(src, w.icon, yaw, speed, w.damage * dmg * strength * power * (1 + 0.2 * r.heavy + 0.38 * r.evolve),
         (this.weapon === 3 ? 0.26 : 0.19) * (1 + 0.2 * r.heavy + 0.12 * r.evolve), {
-          life: (this.weapon===6?.52:2.25) * (1 + 0.25 * r.range),
+          life: lifetime,
           pierce: this.weapon === 2 || this.weapon === 3 ? 0 : (this.weapon === 1 ? 3 : 0) + r.pierce,
           bounce: r.ricochet,
           homing: Boolean(r.seek) && this.weapon !== 2,
-          homingTarget:target,
+          homingTarget:enemy,
           turnRate: 2.2 + 1.7 * r.seek,
-          range: Math.max(1, distance(target, src)),
+          range: Math.max(1, distance(enemy, src)),
         });
     };
     const volleyNumber=++this.volley;
     for (const hand of hands) {
       const factor = r.dual ? 0.76 : 1;
       const n = 1 + r.double;
+      const enemy=hand===-1?leftTarget:rightTarget, aim=hand===-1?p.aimLeft:p.aimRight;
       // Parallel projectiles differ in position, not heading.
-      for (let i = 0; i < n; i++) emit(hand, a, (i - (n - 1) / 2) * 0.22, factor * (i === 0 ? 1 : 0.67));
+      for (let i = 0; i < n; i++) emit(hand, aim, (i - (n - 1) / 2) * 0.22, factor * (i === 0 ? 1 : 0.67),enemy,!!other);
       const fan = r.fan + (this.weapon===6?2:Number(this.weapon===4));
-      for (let i = 1; i <= fan; i++) for (const side of [-1, 1]) emit(hand, a + side * i * Math.min(.23,1.32/Math.max(1,fan)), 0, factor * 0.63);
+      for (let i = 1; i <= fan; i++) for (const side of [-1, 1]) emit(hand, aim + side * i * Math.min(.23,1.32/Math.max(1,fan)), 0, factor * 0.63,enemy,!!other);
     }
-    if (r.rear) for(let i=1-r.rear;i<r.rear;i++)emit(1,a+Math.PI+i*.24,0,.66);
-    if (r.cross) for (const side of [-1, 1])for(let j=0;j<r.cross;j++)emit(1,a+side*Math.PI/2,(j-(r.cross-1)/2)*.23,.64);
-    if(r.diagonal)for(let k=0;k<4;k++)for(let j=0;j<r.diagonal;j++)emit(1,a+Math.PI/4+k*Math.PI/2,(j-(r.diagonal-1)/2)*.22,.58);
-    if(r.crescent&&volleyNumber%3===0){const count=3+2*r.crescent;for(let i=0;i<count;i++)emit(1,a+(i-(count-1)/2)*Math.PI*.88/(count-1),0,.54);}
+    const extra=(yaw,lane,strength)=>emit(primaryHand,yaw,lane,strength,target,!!other);
+    if (r.rear) for(let i=1-r.rear;i<r.rear;i++)extra(a+Math.PI+i*.24,0,.66);
+    if (r.cross) for (const side of [-1, 1])for(let j=0;j<r.cross;j++)extra(a+side*Math.PI/2,(j-(r.cross-1)/2)*.23,.64);
+    if(r.diagonal)for(let k=0;k<4;k++)for(let j=0;j<r.diagonal;j++)extra(a+Math.PI/4+k*Math.PI/2,(j-(r.diagonal-1)/2)*.22,.58);
+    if(r.crescent&&volleyNumber%3===0){const count=3+2*r.crescent;for(let i=0;i<count;i++)extra(a+(i-(count-1)/2)*Math.PI*.88/(count-1),0,.54);}
     if (r.surge && volleyNumber % 4 === 0){const count=4+4*r.surge;
       for (let i = 0; i < count; i++) this.shot(p, 'fire', a + i * TAU / count, 13, 19 * dmg, 0.16, { element: 'firebrand', life: 2.25 });
     }
@@ -671,7 +706,7 @@ export class Run {
     const target=this.boss?.hp>0&&distance(p,this.boss)<bossRange&&(!nearest||nearest===this.boss||distance(p,nearest)>2.65)?this.boss:nearest;
     if (!target) { this.pendingVolleys.length = 0; return; }
     const w = weapons[this.weapon], a = bearing(p, target), dmg = this.damage() / 16;
-    if (!p.firing) p.yaw = a;
+    if (!p.firing && !r.dual) p.yaw = a;
     while (this.pendingVolleys.length && this.pendingVolleys[0] <= this.time) {
       this.pendingVolleys.shift();
       this.fireVolley(target, 0.61);

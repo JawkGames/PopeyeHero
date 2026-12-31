@@ -333,7 +333,8 @@ export class World {
     const prev=this.lastMovePos,dx=prev?p.x-prev.x:0,dz=prev?p.z-prev.z:0,distance=Math.hypot(dx,dz);
     const travel=distance>.001?Math.atan2(dx,dz):(a.motion?.yaw??p.moveYaw??p.yaw);
     const walking=p.moving&&(!prev||distance>.001);
-    h.userData.pose(t, dt, walking, p.firing, !!p.power, false, true, !!run.ranks.dual, p.firingLeft, p.firingRight,a.motion?.roll?Math.PI*2*Math.max(0,Math.min(1,1-a.motion.remaining/a.motion.distance)):0, travel-h.rotation.y,prev&&dt>0?distance/(dt*4.1):1);
+    const relativeAim=yaw=>Math.atan2(sin((Number.isFinite(yaw)?yaw:p.yaw)-h.rotation.y),cos((Number.isFinite(yaw)?yaw:p.yaw)-h.rotation.y));
+    h.userData.pose(t, dt, walking, p.firing, !!p.power, false, true, !!run.ranks.dual, p.firingLeft, p.firingRight,a.motion?.roll?Math.PI*2*Math.max(0,Math.min(1,1-a.motion.remaining/a.motion.distance)):0, travel-h.rotation.y,prev&&dt>0?distance/(dt*4.1):1,relativeAim(p.aimLeft),relativeAim(p.aimRight));
     this.lastMovePos={x:p.x,z:p.z};
 
     // Each flashed weapon uses its real rig muzzle, not the character origin.
@@ -343,7 +344,7 @@ export class World {
       if (fire <= 0.075 || !hand[run.weapon].visible) return;
       const q = hand[run.weapon].userData.muzzle.getWorldPosition(new T.Vector3());
       const r=0.13+0.08*fire/0.16, color=run.ranks.firebrand?0xff6e24:run.ranks.frostbite?0x80eaff:run.ranks.venom?0xa3ed36:0xffdf69;
-      this.fx.muzzle(q.x,q.y,q.z,r,color,p.yaw);
+      this.fx.muzzle(q.x,q.y,q.z,r,color,run.ranks.dual?(i===0?p.aimLeft:p.aimRight)??p.yaw:p.yaw);
     });
     this.shadow(p.x, 0.032, p.z, 1.86, 1.34, 1);
     this.ring(p.x, 0.046, p.z, 0.713, 0.713, 1, p.power ? 0x91ff39 : p.invul ? 0xffffff : 0x09bd96);

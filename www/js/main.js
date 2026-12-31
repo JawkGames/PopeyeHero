@@ -220,7 +220,7 @@ function goHome() {
       btn('shop', img('harbor-market') + 'Tersane') +
       btn('book', img('book') + 'Günlük') +
       btn('tasks', img('chest') + 'Görevler', goals().some((g) => g.ready) ? 'notice' : '') +
-      '</nav><small class="build-label">v1.8.7</small>',
+      '</nav><small class="build-label">v1.8.8</small>',
     'home',
   );
 }
@@ -566,7 +566,7 @@ function renderSettings(){
       (!adsNative()&&location.hostname!=='appassets.androidplatform.net'&&location.protocol!=='file:'?btn('fullscreen',img('ui-fullscreen','uiGlyph')+' Tam ekran · O','option'):'')+
       btn('help', 'Nasıl oynanır?', 'option yellow') +
       btn('applySettings', img('ui-check','uiGlyph')+' Tamam', 'action go') +
-      btn('cancelSettings',img('ui-back','uiGlyph')+' Geri','option')+'<small>Jawk · Popeye Hero 1.8.7</small>',
+      btn('cancelSettings',img('ui-back','uiGlyph')+' Geri','option')+'<small>Jawk · Popeye Hero 1.8.8</small>',
   );
 }
 function help() {

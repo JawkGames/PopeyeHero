@@ -4,6 +4,13 @@
 
 Türkçe, dikey, tek oyunculu 3B aksiyon oyunu. Popeye ile sonsuz deniz seferinde 30 biyomu keşfet. Her biyomda dört normal ada ve bir kaptan adası var. Dalgalardan sağ çıkıp bir sonraki bölümü aç.
 
+## v1.8.8 — Çift Silah, bağımsız hedefler
+
+- İki el ayrı canlı ve ulaşılabilir düşmanlara yönelir; yakın alanda tek hedef kalırsa iki el de onu vurur. Kaptan önceliği korunur, saklanan ve ölü hedefler seçilmez.
+- Her elin namlu yönü, atış çıkış noktası ve güdümlü kilidi bağımsızdır. Gövde iki hedefin ortasına döner; yelpaze ve paralel atışlar ayrı ayrı çalışır. Seri atışlarda hedefler yeniden değerlendirilir, havadaki güdüm kilidi önceki kuralı korur.
+- Hasar, ateş hızı, mermi sayıları, nadirlik, sekme/delme, elementler ve kayıtlar korunur.
+- `node tools/dual-targets.mjs`: iki ayrı isabet, tek hedef, menzil/gizli/ölü hedef, seri atış, birleşik kartlar, kayıt ve gerçek 3B kol yönleri.
+
 ## v1.8.7 — Gerçek hacimli 3B mermiler
 
 - Gönderilen 40 konsept yalnız model referansıdır; önceki 2B mermi atlası, ilgili billboard kodu ve web varlığı kaldırıldı. Oynanışta mermi için resim/atlas kullanılmaz.

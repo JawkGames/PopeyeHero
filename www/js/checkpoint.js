@@ -49,6 +49,8 @@ export function restoreRun(c,emit=()=>{}){
  r.boss=ref(s.boss);
  r.shots=s.shots.map(q=>({...q,life:q.life==='infinity'?Infinity:q.life,hits:new Set(q.hits.map(ref).filter(Boolean)),homingTarget:ref(q.homingTarget),bounceTarget:q.bounceTarget===-1?{hp:0}:ref(q.bounceTarget)}));
  for(const [k,v] of Object.entries(a))if(k!=='run'&&safeKey(k)&&typeof r.active[k]!=='function')r.active[k]=v;
+ // Older snapshots had no independent arm angles.
+ for(const k of ['aimLeft','aimRight'])if(!Number.isFinite(r.player[k]))r.player[k]=r.player.yaw;
  r.player.moving=false; // wait for fresh input after process restart
  return r;
 }

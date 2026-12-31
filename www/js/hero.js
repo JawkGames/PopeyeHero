@@ -197,7 +197,7 @@ export function rigHero(face){
   root.userData.grips=grips;root.userData.forearms=forearms;root.userData.legPose=legPoseMaterials;
   const basis=new T.Matrix4(),down=V(0,-1,0),x=V(),y=V(),z=V(),inv=new T.Quaternion();
   let phase=0;
-  root.userData.pose=(time,dt,moving=false,firing=0,power=false,home=false,armed=false,dual=false,left=0,right=firing,roll=0,travelAngle=0,travelSpeed=1)=>{
+  root.userData.pose=(time,dt,moving=false,firing=0,power=false,home=false,armed=false,dual=false,left=0,right=firing,roll=0,travelAngle=0,travelSpeed=1,aimLeft=0,aimRight=0)=>{
     phase+=dt*(moving?12*Math.max(.6,Math.min(2,travelSpeed)):4);
     const pace=moving?Math.sin(phase):0,breath=Math.sin(time*2.3);
     // Movement relative to body aim: sagittal steps forward/back, lateral
@@ -224,11 +224,13 @@ export function rigHero(face){
       legPoseMaterials[i].bend.value=roll?.45:knee;
       legPoseMaterials[i].ankle.value=roll?0:-hipX-knee*.82+swing*.15;
 
+      a.rotation.order='XYZ';
       grips[i].rotation.set(pi/2,0,0);
       if(roll){
         a.rotation.set(-1.10,0,s*.17);fore.rotation.set(-.8,0,0);
       }else if(armed&&(i===1||dual)){
-        a.rotation.set(-.72-recoil*.42,0,s*.19);
+        // Rotate the entire shoulder/forearm/held launcher as one linked chain.
+        a.rotation.set(-.72-recoil*.42,dual?(i?aimRight:aimLeft):0,s*.19,'YXZ');
         fore.rotation.set(-.85-recoil*1.1,0,-s*.06);
         grips[i].rotation.x+=recoil*.5;
       }else if(home){
