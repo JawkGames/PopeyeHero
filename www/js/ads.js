@@ -65,7 +65,7 @@ export function rewardReady(kind='rewarded') {
   }
 }
 
-// Every voluntary request uses the same cooldown, and only exact reward completion counts.
+// Voluntary ads have no imposed cooldown; only confirmed reward completion counts.
 export async function rewardAd(kind='rewarded') {
   if(!rewardReady(kind))return false;
   const token=gate.begin();if(token===null)return false;
@@ -118,9 +118,9 @@ export const FIELD_OFFERS = [
 
 // Güç seçimi ekranındaki teklifler (bölüm başına sınırlı)
 export const DRAFT_OFFERS = [
-  { id: 'reroll', icon: 'wheel', name: 'Kartları yenile', desc: () => 'Beş yeni güç kartı gelir (uygun kart sayısı kadar).', ads: 1, limit: 3, give: (r) => r.reroll() },
-  { id: 'two', kind:'rewarded', icon: 'parallel', name: 'İki güç seç', desc: () => 'Bir tamamlanan ödüllü geçiş reklamıyla iki farklı kartı seçebilirsin.', ads: 1, limit: 99, give: (r) => r.chooseTwo() },
-  { id: 'all', kind:'regular', icon: 'chest', name: 'Hepsini al', desc: (r) => 'Bir tamamlanan ödüllü reklamla gösterilen '+r.offers.length+' gücün tamamını alırsın.', ads: 1, limit: 1, give: (r) => r.chooseAll() },
+  { id: 'reroll', icon: 'wheel', name: 'Kartları yenile', desc: () => 'Beş yeni güç kartı gelir (uygun kart sayısı kadar).', ads: 1, limit: Infinity, give: (r) => r.reroll() },
+  { id: 'two', kind:'rewarded', icon: 'parallel', name: 'İki güç seç', desc: () => 'Bir tamamlanan ödüllü geçiş reklamıyla iki farklı kartı seçebilirsin.', ads: 1, limit: Infinity, give: (r) => r.chooseTwo() },
+  { id: 'all', kind:'regular', icon: 'chest', name: 'Hepsini al', desc: (r) => 'Bir tamamlanan ödüllü reklamla gösterilen '+r.offers.length+' gücün tamamını alırsın.', ads: 1, limit: Infinity, give: (r) => r.chooseAll() },
 ];
 
 // Bölüm sonu teklifleri. mult: kazanılan altının toplam katı

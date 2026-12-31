@@ -10,7 +10,7 @@ browser(async(p,u)=>{
  const advance=async()=>{await p.evaluate(()=>window.adClock+=91000);await p.waitForFunction(()=>!document.querySelector('[data-cmd="adWatch"]')?.disabled);};
  const watch=async(type,complete)=>{await tap('adWatch');await panel('testAd');assert((await p.locator('.modal').textContent()).includes(type));if(complete){await p.waitForFunction(()=>!document.querySelector('[data-cmd=testAdComplete]').disabled);await tap('testAdComplete');}else await tap('testAdCancel');};
  await p.goto(u+'/?testads=1');await page('home');assert.equal(await energy(),1);
- await tap('shop');await tap('gearCollection');assert.equal(await p.locator('.collectionSet').count(),16);assert.equal(await p.locator('.collectionPieces img').count(),96);await p.waitForFunction(()=>Array.from(document.querySelectorAll('.collectionPieces img')).every(i=>i.complete&&i.naturalWidth>0),null,{timeout:60000});await tap('home');
+ await tap('hero');await tap('gearCollection');assert.equal(await p.locator('.collectionSet').count(),16);assert.equal(await p.locator('.collectionPieces img').count(),96);await p.waitForFunction(()=>Array.from(document.querySelectorAll('.collectionPieces img')).every(i=>i.complete&&i.naturalWidth>0),null,{timeout:60000});await tap('home');
  await tap('start');await page('map');await tap('start');await page('play');assert.equal(await energy(),0);
  await p.keyboard.down('KeyD');await p.waitForTimeout(600);await p.keyboard.up('KeyD');await p.waitForFunction(()=>JSON.parse(localStorage.getItem('popeye-hero-v1')).runCheckpoint.state.time>0,null,{timeout:15000});await tap('pause');await panel('pause');
  // Controlled scenario, then actual page reload from persisted sync write.

@@ -4,7 +4,7 @@ browser(async(p,u)=>{
  await p.route('**/js/main.js',async route=>{const res=await route.fetch();await route.fulfill({response:res,body:(await res.text())+'\nwindow.hatTest={world,get page(){return page},get run(){return run}};'});});
  await p.goto(u);await p.waitForFunction(()=>window.hatTest?.page==='home',null,{timeout:90000});
  const tap=async n=>p.evaluate(n=>{const e=document.querySelector('[data-cmd="'+n+'"]');if(!e||e.disabled)throw Error(n);e.click();},n);
- await tap('shop');await tap('wardrobe');
+ await tap('shop');await tap('marketWardrobe');
  for(let id=0;id<15;id++){
    await tap('try:'+id);
    const info=await p.evaluate(()=>{const h=hatTest.world.hero,g=h.getObjectByName('Headwear').geometry;return [h.userData.costumeStyle,g.attributes.position.count,g.attributes.position.array.every(Number.isFinite)];});

@@ -1,3 +1,4 @@
+import {enemyProjectileColor} from './enemy-projectiles.js';
 // GPU-instanced 3D combat VFX. Fixed pools, no per-particle Mesh/Material
 // allocations, same telegraph geometry and projectile hitboxes in every tier.
 import * as T from '../lib/three.module.js';
@@ -66,7 +67,7 @@ export class CombatFX {
  arc(x,y,z,len,yaw,t,rope=false){this.streak.draw(x,y,z,.065*(1-t*3),.055,len*.66,rope?0xc19353:0xffdc42,yaw);this.core.draw(x,y,z,.028,.031,len*.58,rope?0xffd896:0xfffde2,yaw);}
  muzzle(x,y,z,r,c,yaw){this.core.draw(x,y,z,r*.68,r*.68,r*.68,0xfff8cb);this.streak.draw(x,y,z,r*.80,r*.8,r*2.0,c,yaw);this.glow(x,z,r*3.4,c);if(this.quality>0)this.ring(x,z,r*2.8,c);}
  event(type,x,z,v){
-   if(type==='enemyShoot'){const p=style(v.spit?0xff9b32:0xff3459,v.spit?0xffe795:0xffe8aa,'blast',.55,5);this.enqueue(p,x,z,v.y);return;}
+   if(type==='enemyShoot'){const p=style(enemyProjectileColor(v.species,0),enemyProjectileColor(v.species,0),'blast',.55,5);this.enqueue(p,x,z,v.y);return;}
    if(type==='activeSkill'){const p=SKILL_FX[v.id];if(p)this.enqueue({...p,r:p.r*(1+(v.rank-1)*.10)},x,z);return;}
    if(type==='chain'||type==='shoot')return;
    const p=EVENTS[type];if(!p)return;
@@ -81,12 +82,12 @@ export class CombatFX {
    const {x,y,z,yaw:d,size:r,kind:k}=a,enemy=a.enemy;
    if(k==='anchor'||k==='boulder'||k==='boomerang')return;
    const sx=sin(d),sz=cos(d),elems=a.elements||[],n=elems.length;
-   const c=enemy?(k==='enemySpit'?0xffa343:0xff5267):(n?palette[elems[Math.floor(a.age*18)%n]]:palette[k])||0xffd66b;
+   const c=enemy?enemyProjectileColor(a.sourceSpecies,a.sourceCycle):(n?palette[elems[Math.floor(a.age*18)%n]]:palette[k])||0xffd66b;
    // Understated fading spark points, NOT another bullet body or a cone.
    // Every projectile mesh remains an unmistakable 3D pointed silhouette.
    if(this.quality>=1&&!a.orbit){
-     this.core.draw(x-sx*r*1.92,y,z-sz*r*1.92,r*.12,r*.12,r*.23,c,d);
-     if(this.quality>=2)this.core.draw(x-sx*r*2.52,y,z-sz*r*2.52,r*.072,r*.072,r*.14,c,d);
+     this.core.draw(x-sx*r*(enemy?1.22:1.92),y,z-sz*r*(enemy?1.22:1.92),r*.12,r*.12,r*.23,c,d);
+     if(this.quality>=2)this.core.draw(x-sx*r*(enemy?1.80:2.52),y,z-sz*r*(enemy?1.80:2.52),r*.072,r*.072,r*.14,c,d);
    }
  }
  status(e,k,t){

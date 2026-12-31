@@ -18,7 +18,7 @@ loot.adBuff.magnet=1;loot.collect(.016);assert(loot.drops.every(d=>d.pull));asse
 const d=new Run(1);d.level=6;d.rollOffers();assert.equal(d.offers.length,5);assert(d.offers.some(x=>offensiveCard(x.id)));
 const first=d.offers[0].id,second=d.offers[1].id;assert(d.chooseTwo());assert(!d.chooseTwo());assert(d.choose(0));assert.equal(d.offers.length,4);assert.equal(d.draftPicks,1);assert(d.draftBonus);const saved=restoreRun(captureRun(d));assert(saved.draftBonus&&!saved.chooseTwo());assert(saved.choose(0));assert.equal(saved.offers,null);assert.equal(saved.ranks[first],1);assert.equal(saved.ranks[second],1);
 d.rollOffers();const all=d.offers.map(c=>[c.id,d.ranks[c.id]]);assert(d.chooseAll());for(const [id,n] of all)assert.equal(d.ranks[id],n+1);
-assert.equal(upgrades.find(x=>x.id==='rear').rarity,0);assert.equal(upgrades.find(x=>x.id==='surge').rarity,1);
+assert.equal(upgrades.find(x=>x.id==='rear').rarity,0);assert.equal(upgrades.find(x=>x.id==='surge').rarity,2);
 const fan=new Run(1);fan.ranks.fan=5;fan.ranks.ricochet=9;const target=fan.spawnEnemy(0,0,10);fan.fireVolley(target);assert.equal(fan.shots.length,11);assert(fan.shots.every(s=>s.bounce===9&&s.hits.size===0));assert.equal(new Set(fan.shots.map(s=>s.hits)).size,11);
 const chain=new Run(1);for(let j=0;j<10;j++){const e=chain.spawnEnemy(0,0,2+j*1.4);e.hp=e.maxHp=100000;e.r=.2;}
 chain.ranks.ricochet=9;for(let i=0;i<3;i++)chain.shot({x:0,z:0},'cannon',0,20,1,.13,{life:3});const shots=[...chain.shots];for(let i=0;i<180;i++)chain.moveShots(1/60);assert(shots.every(s=>s.hits.size===10&&s.bounce===0));

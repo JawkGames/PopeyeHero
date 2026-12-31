@@ -1522,3 +1522,100 @@ html:has(#ui.skillMarket),body:has(#ui.skillMarket),#ui.skillMarket,#ui.skillMar
 #skillEditor .editorSkill{cursor:grab}
 #skillEditor.draggingSlot .editorSkill{cursor:grabbing}
 .battleSkill:active:not(:disabled){transform:translate(-50%,-50%) scale(.96)}
+
+/* Hero headquarters: shared game art, real character in the center, six
+   permanent sockets, separate shop and equipment views. */
+.homeGear{position:absolute;inset:30% max(3.2%,calc((100% - 36rem)/2)) 28%;display:grid;grid-template-columns:repeat(2,auto);grid-template-rows:repeat(3,1fr);grid-template-areas:"head torso" "leftarm rightarm" "leftfoot rightfoot";justify-content:space-between;align-items:center;pointer-events:none}
+.homeGear .gearSlot{width:3.3rem;min-height:3.3rem;pointer-events:auto;box-shadow:0 .16rem #143e63,0 0 .45rem #142e4d55}
+.homeGear .gearSlot.vacantGear{background:#21496cba;border-color:#b7d7ed}
+.homeGear .gearSlot small{font-size:.52rem}
+.home .dock button{width:19.4%;font-size:.75rem}.home .dock img{width:2.45rem;height:2.35rem}
+.heroHubScreen{background:linear-gradient(180deg,#0b5688df 0%,#1d8fc754 18%,#8fceef00 37%,#1b527b33 49%,#144f80f7 68%,#0a325c 100%);display:flex;flex-direction:column;align-items:center}
+.hubScreen{padding-bottom:calc(var(--foot) + 3.65rem)}
+.hubDock{z-index:7;width:min(97vw,35rem);bottom:var(--foot);min-height:3.25rem;border:2px solid #f9cb64;box-shadow:0 .22rem #143451}
+.hubDock button{width:24%;border-radius:.65rem;font-size:.73rem;color:#14385a;flex-direction:column;gap:.02rem}.hubDock img{width:2.05rem;height:2.00rem}
+.hubDock .selectedDock{background:linear-gradient(#ffe97e,#ffbb21);box-shadow:inset 0 1px 2px white;border:1px solid #df9726}
+.hubScreen .skillShop,.hubScreen .chestShop{padding-bottom:.5rem!important}
+.heroGearShop{width:min(97%,61rem);flex:1;min-height:0;padding:4px 4px calc(var(--foot) + 3.7rem);overflow:hidden;gap:5px;display:flex;flex-direction:column}
+.heroGearShop .gearTop{display:flex;flex-direction:column;align-items:stretch;gap:5px;flex:none}
+.heroGearShop .heroModelStage{position:relative;height:clamp(133px,35dvh,330px);min-height:0;flex:none;display:flex;flex-direction:column;align-items:center;justify-content:space-between;pointer-events:none}
+.heroModelName{background:#0a3a62e8;color:#fff6d4;border:1px solid #92d5ec;border-radius:1rem;z-index:1;padding:.12rem .6rem;font-size:.85rem;text-align:center;max-width:95%}
+.heroModelStage .gearBody{flex:1;width:min(97%,27rem);display:grid;grid-template-rows:repeat(3,1fr);grid-template-columns:minmax(48px,3.5rem) 1fr minmax(48px,3.5rem);grid-template-areas:"head . torso" "leftarm . rightarm" "leftfoot . rightfoot";align-items:center;row-gap:4px;min-height:0}
+.heroModelStage .gearSlot{pointer-events:auto;height:100%;max-height:4.05rem;min-height:0;width:100%;background:linear-gradient(145deg,#4a779b,#153e64);border-width:2px;box-shadow:0 3px #132d4b}
+.heroModelStage .gearSlot .art{height:min(2.0rem,6dvh);width:min(2.0rem,6dvh)}
+.heroModelStage .gearSlot.vacantGear{background:#234f74dd;border-style:dashed}
+.heroModelStage .gearSlot small{font-size:.55rem}
+.heroPower{display:flex;justify-content:center;gap:.4rem;max-width:95%;z-index:2}.heroPower div{display:flex;align-items:center;gap:.18rem;border:1px solid #ffcf66;background:#263f60ed;padding:.12rem .4rem;border-radius:.36rem;font-size:.67rem;color:#ffebc0;white-space:nowrap}.heroPower img{width:1.25rem;height:1.25rem}
+.heroGearShop .gearOverview{max-height:12dvh;overflow:auto;padding:.24rem .35rem;touch-action:pan-y;border-radius:.45rem}
+.heroGearShop .gearOverview>b{font-size:.65rem;margin:0}
+.heroGearShop .gearTools{justify-content:flex-start;flex-wrap:wrap;gap:.18rem;padding:2px;background:#1a4a76;border-radius:.4rem}
+.heroGearShop .gearLower{flex:1;min-height:0;overflow:auto;touch-action:pan-y;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);align-content:start;align-items:start;gap:.22rem;padding:2px 2px 8px;background:#143d64e8;border-radius:.5rem}
+.heroGearShop .gearInventory{grid-template-columns:repeat(3,minmax(0,1fr));gap:.2rem}
+.heroGearShop .gearItem{min-height:3.7rem;padding:.15rem .05rem}.heroGearShop .gearItem .art{width:2rem;height:2rem}
+.heroGearShop .gearItem small{font-size:.48rem}
+.heroGearShop .emptyGearMessage{min-height:3rem}
+html:has(#ui.hubMenu),body:has(#ui.hubMenu),#ui.hubMenu,#ui.hubMenu>.fill{touch-action:pan-y}
+#ui.hubMenu .scroll,#ui.hubMenu .gearLower,#ui.hubMenu .gearOverview{overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch}
+#ui.hubMenu.skillMarket .skillList,#ui.hubMenu.skillMarket .skillList *,#ui.hubMenu.skillMarket .skillSide,#ui.hubMenu.skillMarket .skillSide *{touch-action:none}
+.passiveCatalog{width:min(97%,1100px);padding:.4rem .35rem 1rem;gap:.44rem;touch-action:pan-y}
+.catalogIntro{background:#133c60;border:1px solid #8bd3eb;border-radius:.6rem;padding:.48rem;display:grid;gap:.3rem;color:#fff7da}.catalogIntro h2{color:#ffcf5d;font-size:1.12rem}.catalogIntro p,.catalogIntro small{font:600 .72rem/1.3 Body,sans-serif;color:#e4f6ff}
+.catalogTier{font-size:1rem;padding:.22rem .48rem;border-radius:.45rem;color:var(--tier);background:#112f4e;border:1px solid var(--tier)}
+.tier0{--tier:#d2e5f1}.tier1{--tier:#63d0ff}.tier2{--tier:#cc91ff}.tier3{--tier:#ffd45e}
+.catalogGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:.3rem}
+.catalogCard{border:1px solid var(--tier);border-left:4px solid var(--tier);border-radius:.45rem;background:#173d5c;display:grid;grid-template-columns:2.35rem minmax(0,1fr) auto;align-items:start;gap:.24rem;padding:.35rem;color:#fff4d7}
+.catalogCard>.art{width:2.1rem;height:2.1rem;align-self:center}.catalogCard b{display:block;font-size:.84rem;line-height:1.1}.catalogCard small{font-size:.59rem;display:block;color:var(--tier)}.catalogCard p{font:600 .72rem/1.25 Body,sans-serif;color:#eaf5ff;margin:.12rem 0 0}.catalogCard strong{font-size:.69rem;color:var(--tier);white-space:nowrap}
+.catalogDrops{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr));gap:.25rem}.catalogDrops article{background:#173d5c;border:1px solid #80c6e9;border-radius:.45rem;padding:.3rem;display:flex;gap:.3rem;align-items:center}.catalogDrops .art{width:1.9rem;height:1.9rem}.catalogDrops b{font-size:.83rem}.catalogDrops p{font:600 .69rem/1.2 Body,sans-serif}
+@media(min-aspect-ratio:118/100){
+ .homeGear{inset:27% max(12%,calc((100% - 39rem)/2)) 24%}
+ .heroGearShop{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);grid-template-rows:auto minmax(0,1fr);column-gap:.6rem}
+ .heroGearShop .gearTop{grid-column:1;grid-row:1/3;min-height:0;height:100%}
+ .heroGearShop .heroModelStage{flex:1;height:auto;max-height:none}
+ .heroGearShop .gearOverview{max-height:18dvh}
+ .heroGearShop .gearTools{grid-column:2;grid-row:1}
+ .heroGearShop .gearLower{grid-column:2;grid-row:2}
+ .heroGearShop .gearInventory{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .heroHubScreen{background:linear-gradient(90deg,#12578374 0%,#1c8ac222 25%,#144f80ef 54%,#0a325c 100%)}
+}
+@media(max-width:370px){.heroGearShop .gearLower{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.heroGearShop .gearInventory{grid-template-columns:repeat(2,minmax(0,1fr))}.heroModelStage .gearSlot small{font-size:.48rem}.homeGear .gearSlot{width:3rem;min-height:3rem}}
+/* Make the inventory a full-width collection grid; item details open over it. */
+.heroGearShop .gearLower{display:block;padding:.3rem;overflow:auto}
+.heroGearShop .gearInventory{grid-template-columns:repeat(5,minmax(0,1fr))}
+.heroGearShop .gearItem{min-height:4.25rem}
+.heroGearShop .gearItem small{font-size:.54rem}
+.heroGearShop .gearItem b{font-size:.49rem}
+.emptyInventoryCTA{padding:.6rem;display:flex;justify-content:center}
+.gearModal{max-width:min(92vw,22rem);width:100%;max-height:85dvh;overflow:auto;touch-action:pan-y}
+.gearModal .gearDetail{width:100%;padding:.6rem;gap:.35rem}
+.gearModal .gearDetail h3{font-size:1.06rem}
+.gearModal .gearDetail small,.gearModal .gearStatGrid span{font-size:.72rem}
+.gearModal .gearDetailActions .action,.gearModal .gearDetailActions .small{min-width:0;min-height:2.3rem;font-size:.83rem}
+.gearModal .gearDetailActions .art{width:1.2rem;height:1.2rem}
+.gearModal .gearDetailTitle .art{width:3rem;height:3rem}
+.heroGearShop .emptyGearIcon,.homeGear .emptyGearIcon{filter:grayscale(1);opacity:.50}
+@media(max-width:370px){.heroGearShop .gearInventory{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(min-aspect-ratio:118/100){.heroGearShop .gearInventory{grid-template-columns:repeat(5,minmax(0,1fr))}}
+@media(min-aspect-ratio:118/100){
+ .heroGearShop{width:min(96vw,1180px);padding-bottom:max(calc(var(--foot) + 3.7rem),52px);height:0;min-height:0;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:stretch}
+ .heroGearShop .gearLower{align-self:stretch;height:100%;max-height:100%;min-height:0}
+ .heroGearShop .heroModelStage{min-height:0}
+ .heroModelStage .gearBody{width:min(95%,460px);grid-template-columns:minmax(48px,4.2rem) 1fr minmax(48px,4.2rem)}
+ .heroModelStage .gearSlot{max-height:55px}
+ .heroGearShop .gearItem{min-height:65px}.heroGearShop .gearItem .art{width:28px;height:28px}.heroGearShop .gearItem small{font-size:10px}.heroGearShop .gearItem b{font-size:9px}
+ .hubDock{width:min(90vw,600px);min-height:44px}
+ .hubDock button{font-size:11px}
+ .hubScreen{padding-bottom:max(calc(var(--foot) + 3.65rem),54px)}
+}
+@media(min-aspect-ratio:118/100){
+ #ui.hubMenu .top{width:min(96vw,640px);min-height:32px}
+ #ui.hubMenu .top h2{font-size:clamp(15px,2.8dvh,24px)}
+ #ui.hubMenu .top .circle{min-width:30px;min-height:30px}
+ #ui.hubMenu .top .pill{font-size:12px;min-height:24px}
+ .marketTabs .small{font-size:clamp(11px,2.1dvh,16px);min-height:25px;padding:2px 8px}
+ .heroModelName{font-size:12px}
+ .heroModelStage .gearSlot .art{width:30px;height:30px}
+ .heroModelStage .gearSlot small,.heroModelStage .gearSlot b{font-size:9px}
+ .heroPower div{font-size:10px}
+ .heroGearShop .gearTools .small,.heroGearShop .gearTools .pill{font-size:10px;min-height:23px}
+ .heroGearShop .gearItem .art{width:34px;height:34px}
+ .heroGearShop .gearOverview>b{font-size:10px}
+}

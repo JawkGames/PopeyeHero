@@ -107,10 +107,11 @@ export function upgradeDescription(u,rank){
 // Preserve the advancement curve while requiring three times as much XP.
 const XP_COST_MULTIPLIER = 3;
 export const GEM_XP_MULTIPLIER = 1;
+const heartCount=d=>Number.isFinite(d.heartCount)?Math.max(1,d.heartCount):Math.max(1,Math.round(d.value/13)||1);
 export const DRAFT_SIZE=5;
-const legendary = new Set(['dual','evolve','blast']);
-const rare = new Set(['gem','burstfire','stormshot','firebrand','frostbite','venom','nova','siphon','leech','guard','crescent']);
-const uncommon = new Set(['ricochet','pierce','fan','cross','surge','diagonal','double','fury','ember','focus','crit','heavy','range','seek','splash','precision','breaker','shatter','anchor','wave','mine','fish','watch','flame','regain','reserve']);
+const legendary = new Set(['dual','evolve','ricochet','seek','burstfire','double']);
+const rare = new Set(['gem','nova','leech','guard','crescent','cross','surge']);
+const uncommon = new Set(['pierce','fan','diagonal','fury','ember','focus','crit','heavy','range','splash','precision','breaker','shatter','anchor','wave','mine','fish','watch','flame','regain','reserve','firebrand','frostbite','stormshot','venom','siphon','blast']);
 for(const u of upgrades)u.rarity=legendary.has(u.id)?3:rare.has(u.id)?2:uncommon.has(u.id)?1:0;
 for(const skill of ACTIVE_SKILLS)upgrades.push({id:'active_'+skill.id,icon:skill.icon,name:skill.name+' +',desc:'Takılı yeteneğin etkisi ve süresi bu bölümde %10 artar.',cap:2,rarity:1,activeId:skill.id});
 // Standalone legacy rarity roll; draft legends below use exact per-offer marginals.
@@ -128,8 +129,8 @@ export const pityWeight=miss=>Math.min(8,(10+(miss>0?2**Math.min(6,miss-1):0))/1
 // 17.2, 33.2 percent, capped at 33.2%. Luck cannot change these odds.
 export const legendaryOfferChance=miss=>.012+(miss>0?Math.pow(2,Math.min(5,Math.floor(miss)-1))/100:0);
 // Pivotal dependent rounding preserves EACH input marginal in expectation,
-// while the total number selected is floor/ceil(sum). Three capped legends sum
-// to at most .996, so leave room in a five-card offer. A dummy completes an integer
+// while the total number selected is floor/ceil(sum). Six capped legends sum
+// to at most 1.992, so leave room in a five-card offer. A dummy completes an integer
 // probability sum and is discarded. No duplicate and no capacity rerolls.
 export function sampleLegendaryOffers(pool,pity,random=rnd){
  if(!pool.length)return [];
@@ -1175,7 +1176,7 @@ export class Run {
       for (let i = 0; i < count; i++) {
         const a = e.aim + (i - (count - 1) * 0.5) * step + offset;
         this.shot(e, boss ? (Math.floor(this.biome/5)===3?'ice':Math.floor(this.biome/5)===5?'stormshot':'fire') : 'fish', a, velocity*(boss?1.14:1), boss ? 17 : 9, boss ? 0.28 : 0.19, {
-          enemy: true,visual:e.index+e.pattern,
+          enemy: true,sourceSpecies:e.index,sourceCycle:e.cycle||0,visual:e.index+e.pattern,
           life: 4,
         });
       }
@@ -1274,9 +1275,9 @@ export class Run {
         const src={x:e.x+sin(e.aim)*reach,z:e.z+cos(e.aim)*reach,y};
         for(let i=0;i<count;i++){
           const a=e.aim+(i-(count-1)/2)*.14;
-          this.shot(src,spit?'enemySpit':'enemyBolt',a,spit?4.8:6.8,spit?9:7,size,{enemy:true,visual:e.index+e.pattern,life:3.6});
+          this.shot(src,spit?'enemySpit':'enemyBolt',a,spit?4.8:6.8,spit?9:7,size,{enemy:true,sourceSpecies:e.index,sourceCycle:0,visual:e.index+e.pattern,life:3.6});
         }
-        this.emit('enemyShoot',src.x,src.z,{y,spit});
+        this.emit('enemyShoot',src.x,src.z,{y,spit,species:e.index});
         break;
       }
       default:
@@ -1402,15 +1403,15 @@ export class Run {
   drop(e, kind, value) {
     const a = rnd() * TAU,
       r = kind === 'gem' ? 0 : 0.55;
-    const d = { kind, x: e.x + sin(a) * r, z: e.z + cos(a) * r, value, pull: false, age: 0 };
+    const d = { kind, ...(kind==='heart'?{heartCount:1}:{}), x: e.x + sin(a) * r, z: e.z + cos(a) * r, value, pull: false, age: 0 };
     inside(d, this.arenaRadius - 0.4);
     if (this.drops.length >= MAX_DROPS) {
       // Compact nearby same-kind loot without teleporting it to the player.
       const same=this.drops.filter(q=>q.kind===kind).sort((a,b)=>distance(a,d)-distance(b,d))[0];
-      if(same){same.value+=value;return;}
+      if(same){if(kind==='heart')same.heartCount=heartCount(same)+1;same.value+=value;return;}
       // All supported types can still spawn at capacity: merge one existing pair.
       const first=this.drops.find(q=>this.drops.some(t=>t!==q&&t.kind===q.kind));
-      if(first){const other=this.drops.filter(q=>q!==first&&q.kind===first.kind).sort((a,b)=>distance(a,first)-distance(b,first))[0];first.value+=other.value;this.drops.splice(this.drops.indexOf(other),1);}
+      if(first){const other=this.drops.filter(q=>q!==first&&q.kind===first.kind).sort((a,b)=>distance(a,first)-distance(b,first))[0];if(first.kind==='heart')first.heartCount=heartCount(first)+heartCount(other);first.value+=other.value;this.drops.splice(this.drops.indexOf(other),1);}
       else return;
     }
     this.drops.push(d);
@@ -1440,7 +1441,7 @@ export class Run {
         if (!e.baby || rnd() < 0.55) this.drop(e, 'gem', e.elite ? 3 : 1);
         const chance = rnd() / luck;
         if (chance < 0.024 && this.active.equipped('spinach')) this.drop(e, 'spinach', 0.35);
-        else if (chance < 0.052) this.drop(e, 'heart', 13);
+        else if (chance < 0.052) this.drop(e, 'heart', .10);
         else if (chance < 0.235) this.drop(e,'coin',Math.round((2+this.ranks.gold+Math.floor(this.stage/28))*(1+Math.min(.60,this.gear.gold+(this.character.gold||0)))));
         if (this.ranks.ember && e.fire && !e.baby) {
           this.emit('splash', e.x, e.z, 1.65);
@@ -1494,7 +1495,7 @@ export class Run {
         d.z += (p.z - d.z) * f;
         return true;
       }
-      if (d.kind === 'heart') this.heal(d.value);
+      if (d.kind === 'heart') this.heal(p.maxHp*.10*heartCount(d));
       if (d.kind === 'spinach') this.active.spinachPickup(d.value);
       if (d.kind === 'coin') this.gold += d.value;
       if (d.kind === 'gem') this.xp = Math.round((this.xp + d.value * GEM_XP_MULTIPLIER*(1+Math.min(.30,this.gear.xp+(this.character.xp||0)))*(1+.5*this.ranks.gem) * (this.adBuff.xp > 0 ? 2 : 1))*1000)/1000;

@@ -4,7 +4,7 @@ browser(async(p,u)=>{
   await p.route('**/js/main.js',async route=>{const res=await route.fetch();await route.fulfill({response:res,body:(await res.text())+'\nwindow.test={world,get page(){return page},get run(){return run}};'});});
   await p.goto(u);await p.waitForFunction(()=>window.test?.page==='home',null,{timeout:60000});
   const tap=n=>p.evaluate(n=>document.querySelector('[data-cmd="'+n+'"]').click(),n);
-  await tap('shop');await tap('wardrobe');
+  await tap('shop');await tap('marketWardrobe');
   const info=await p.evaluate(async()=>{
     const T=await import('/lib/three.module.js'),h=test.world.hero;
     const shapes=h.userData.forearms.map(f=>{

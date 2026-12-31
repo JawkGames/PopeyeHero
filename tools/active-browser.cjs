@@ -5,7 +5,7 @@ browser(async(p,u)=>{
  await p.goto(u+'/?testads=1');await p.waitForFunction(()=>window.test?.page==='home',null,{timeout:60000});await p.evaluate(()=>{test.save.cleared=20;const now=Date.now.bind(Date);window.adClock=0;Date.now=()=>now()+window.adClock;});
  const tap=n=>p.evaluate(n=>{const e=document.querySelector('[data-cmd="'+n+'"]');if(!e||e.disabled)throw Error(n);e.click();},n);
  await tap('start');await p.waitForSelector('.voyageScreen');await tap('start');await p.waitForSelector('.battle',{timeout:90000});assert.equal(await p.locator('.battleSkill').count(),0);assert.equal(await p.evaluate(()=>test.run.active.equipped('spinach')),false);
- await tap('pause');await tap('quit');await tap('home');await tap('shop');await tap('tab:1');assert.equal(await p.locator('.skillCard').count(),26);
+ await tap('pause');await tap('quit');await tap('discardRun');await tap('shop');await tap('tab:1');assert.equal(await p.locator('.skillCard').count(),26);
  if(process.env.PREVIEW)await p.screenshot({path:'/tmp/hero-skills-shop.png',timeout:20000});
  // A cancelled simulated ad does not give progress; rank 1 needs one, rank 2 two.
  await tap('skillSelect:roll');await tap('skillAd:roll');await tap('adWatch');await tap('testAdCancel');await p.waitForFunction(()=>test.panel==='adOffer');await tap('adSkip');assert.equal(await p.evaluate(()=>test.save.activeLevels.roll),0);
@@ -13,8 +13,9 @@ browser(async(p,u)=>{
  await watch();assert.equal(await p.evaluate(()=>test.save.activeLevels.roll),1);await watch();assert.equal(await p.evaluate(()=>test.save.activeLevels.roll),1);await watch();assert.equal(await p.evaluate(()=>test.save.activeLevels.roll),2);
  await p.evaluate(()=>test.save.coins=100000);
  for(const id of ['dash','sprint','stealth','shield']){await tap('skillSelect:'+id);await tap('skillGold:'+id);}
+ await tap('skillSelect:spinach');await tap('skillGold:spinach');await tap('heroSkills');for(const id of ['roll','dash','sprint','stealth','shield']){await tap('skillSelect:'+id);await tap('skillEquip:'+id);}
  assert.equal(await p.evaluate(()=>test.save.activeSlots.length),5);
- await tap('skillSelect:spinach');await tap('skillGold:spinach');assert.equal(await p.evaluate(()=>test.panel),'replaceSkill');await tap('skillReplace:dash');
+ await tap('skillSelect:spinach');await tap('skillEquip:spinach');assert.equal(await p.evaluate(()=>test.panel),'replaceSkill');await tap('skillReplace:dash');
  assert.equal(await p.evaluate(()=>test.save.activeSlots.length),5);
  assert(await p.evaluate(()=>test.save.activeSlots.some(s=>s.id==='spinach')));
  assert(!(await p.evaluate(()=>test.save.activeSlots.some(s=>s.id==='dash'))));

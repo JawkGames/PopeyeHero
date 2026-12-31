@@ -4,7 +4,7 @@ import * as T from '../lib/three.module.js';
 import { BOSS_NAMES, cycleHues } from './bosses.js';
 
 const templates = [],
-  base = new Map();
+  base = new Map(), sourcePalettes=new Map();
 const clay = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.69, metalness: 0 });
 const ink = 0x23203e,
   milk = 0xfff3db,
@@ -53,6 +53,7 @@ function unit(kind, n) {
 }
 
 function sculpt(id) {
+  const palette=new Set();
   const parts = Array.from({ length: 4 }, () => ({ p: [], n: [], c: [], i: [] }));
   let part = 0;
   const mat = new T.Matrix4(),
@@ -64,7 +65,7 @@ function sculpt(id) {
     const { p, n, i, c: rgb } = parts[part],
       { position, normal } = g.attributes,
       offset = p.length / 3;
-    const color = new T.Color(c);
+    const color = new T.Color(c);palette.add(color.getHex());
     mat.makeRotationFromQuaternion(q.setFromEuler(e.set(rx, ry, rz, 'ZXY')));
     mat.scale(v.set(w, h, d));
     mat.setPosition(x, y, z);
@@ -1321,6 +1322,7 @@ function sculpt(id) {
   for (const g of blocks) if (g) bb.union(g.boundingBox);
   const size = bb.getSize(new T.Vector3());
   const scale = 2.46 / (size.x + size.y);
+  sourcePalettes.set(id,Object.freeze([...palette]));
   return blocks.map((g, k) => {
     if (!g) return null;
     g.translate(0, -bb.min.y, 0.132);
@@ -1426,6 +1428,7 @@ export const creatures = names.map((name, index) => {
 const flyers = new Set([1, 2, 4, 7, 9, 12, 19, 25, 29, 32, 37, 43, 45, 48, 50, 52, 53, 55, 56, 58,61,70,72,74,79,87]);
 const flutter = new Set([4, 12, 19, 25, 28, 37, 43, 45, 47, 48,70,74,79,80,86,87]);
 const paletteTemplates=new Map();
+export function creaturePalette(index){if(!creatures[index])return [];if(!sourcePalettes.has(index))templates[index]??=sculpt(index);return sourcePalettes.get(index)||[];}
 export function makeEnemy(index,cycle=0) {
   const original=(templates[index]??=sculpt(index));
   const hue=cycleHues[cycle%cycleHues.length]||0;

@@ -86,7 +86,7 @@ export function hydrateEquipment(save,day=dayKey()){
  const daily=old?.daily||{},pending=old?.pending;
  const e={version:1,serial,sequence:Math.max(1,int(old?.sequence,1,1e9)),inventory,equipped,discovered,essence:int(old?.essence,0,1e9),
    tokens:newVersion?1+legacyMilestone:int(old.tokens,0,1e9),milestone:newVersion?legacyMilestone:int(old?.milestone,0,1e9),rewardTokens:int(old?.rewardTokens,0,1e9),
-   opened:int(old?.opened,0,1e9),pity:int(old?.pity,0,CHEST_PITY),daily:{day:validDay(daily.day)?daily.day:day,free:!!daily.free,ads:int(daily.ads,0,DAILY_ADS),adIssued:!!daily.adIssued||daily.ads>=DAILY_ADS},
+   opened:int(old?.opened,0,1e9),pity:int(old?.pity,0,CHEST_PITY),daily:{day:validDay(daily.day)?daily.day:day,free:!!daily.free,ads:int(daily.ads,0,1e9),adIssued:!!daily.adIssued||daily.ads>=DAILY_ADS},
    pending:null
  };
  if(pending&&typeof pending.id==='string'&&Array.isArray(pending.candidates)&&pending.candidates.length===3&&pending.candidates.every(validTemplate)){
@@ -98,7 +98,7 @@ export function hydrateEquipment(save,day=dayKey()){
 export function refreshDaily(save,day=dayKey()){
  const e=save.equipment;if(!validDay(day))return false;
  // Local clock rollback never reclaims an earlier daily box.
- if(day>e.daily.day){e.daily={day,free:false,ads:0,adIssued:false};return true;}return false;
+ if(day>e.daily.day){e.daily={day,free:false,ads:e.daily.ads,adIssued:e.daily.adIssued};return true;}return false;
 }
 export function awardMilestone(save,stage){
  const e=save.equipment,n=milestoneCount(stage);if(n<=e.milestone)return 0;
@@ -106,9 +106,9 @@ export function awardMilestone(save,stage){
 }
 export function dailyAdReward(save,rewarded,expectedDay,expectedProgress){
  const e=save.equipment,d=e.daily;
- if(!rewarded||d.day!==expectedDay||d.ads!==expectedProgress||d.ads>=DAILY_ADS)return false;
+ if(!rewarded||d.day!==expectedDay||d.ads!==expectedProgress )return false;
  d.ads++;
- if(d.ads===DAILY_ADS&&!d.adIssued){d.adIssued=true;e.rewardTokens++;}
+ if(d.ads%DAILY_ADS===0){d.adIssued=true;e.rewardTokens++;}
  return true;
 }
 export function candidates(pity,random=Math.random){

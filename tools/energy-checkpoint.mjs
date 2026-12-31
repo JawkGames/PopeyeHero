@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { Run,enemyProgress } from '../www/js/combat.js';
+import { Run,enemyProgress,upgrades } from '../www/js/combat.js';
 import { captureRun,restoreRun,validCheckpoint } from '../www/js/checkpoint.js';
 import { hydrateEnergy,recoverEnergy,spendEnergy,grantEnergy,refillEnergy,nextEnergySeconds,ENERGY_INTERVAL } from '../www/js/energy.js';
 import { SETS,SLOTS,candidates } from '../www/js/equipment.js';
@@ -17,7 +17,7 @@ const boss=r.spawnEnemy(r.bossIndex,2,4,true);r.boss=boss;
 const e=r.spawnEnemy(r.roster[0],4,2);
 r.shot(r.player,'fish',0,8,15,.24,{homing:true,homingTarget:boss,life:1.3});
 r.shots[2].hits.add(e);r.shots[2].bounceTarget=boss;r.useActive('dash');
-r.adUses={all:1};r.adBundles={pack:1};r.offers=[{id:'punch',rank:1,cap:5,rarity:0,name:'Çelik Yumruk',icon:'fist',desc:'Test'}];
+r.adUses={all:1};r.adBundles={pack:1};r.offers=[{...upgrades.find(u=>u.id==='punch'),rank:1}];
 const cp=captureRun(r,2,{next:35,offerId:null});assert(validCheckpoint(cp));const loaded=restoreRun(JSON.parse(JSON.stringify(cp)));
 assert.equal(loaded.stage,5);assert.equal(loaded.time,27.75);assert.equal(loaded.gold,125);assert.equal(loaded.player.hp,56);assert.deepEqual(loaded.offers,r.offers);assert.equal(loaded.shots[0].life,Infinity);assert.equal(loaded.boss,loaded.enemies[0]);assert.equal(loaded.shots[2].homingTarget,loaded.boss);assert(loaded.shots[2].hits.has(loaded.enemies[1]));assert.equal(loaded.shots[2].bounceTarget,loaded.boss);assert.equal(loaded.active.run,loaded);assert.deepEqual(loaded.active.motion,r.active.motion);assert.deepEqual(loaded.active.cooldowns,r.active.cooldowns);assert.deepEqual(loaded.adUses,r.adUses);assert.deepEqual(loaded.adBundles,r.adBundles);assert.deepEqual(enemyProgress(loaded),enemyProgress(r));assert(loaded.choose(0));loaded.step(.1,1,0);assert(loaded.time>r.time);assert(!validCheckpoint({...cp,version:2}));assert.equal(restoreRun({}),null);
 // Sample across the ENTIRE expanded catalog including the final set.

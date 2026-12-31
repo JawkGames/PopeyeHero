@@ -12,9 +12,9 @@ assert.equal(resolveChest(save,p.id,'all',false),null);assert.equal(rerollChest(
 const items=resolveChest(save,p.id,'all',true);assert.equal(items.length,3);assert.equal(resolveChest(save,p.id,'all',true),null);assert.equal(save.equipment.inventory.length,3);
 const first=items[0];assert(equipItem(save,first.uid));assert(!salvageItem(save,first.uid));assert(compareItem(save,first.uid));assert(unequipItem(save,first.slot));assert(salvageItem(save,first.uid));
 p=openChest(save,'dailyFree',day);assert(p);assert(resolveChest(save,p.id,0));assert.equal(openChest(save,'dailyFree',day),null);
-assert(!dailyAdReward(save,false,day,0));assert(dailyAdReward(save,true,day,0));assert(!dailyAdReward(save,true,day,0));assert(dailyAdReward(save,true,day,1));assert(dailyAdReward(save,true,day,2));assert.equal(save.equipment.rewardTokens,1);assert(!dailyAdReward(save,true,day,3));
-refreshDaily(save,'2026-12-31');assert.equal(save.equipment.daily.ads,0);assert.equal(save.equipment.rewardTokens,1);assert(!refreshDaily(save,day));
-p=openChest(save,'dailyReward','2026-12-31');assert(p);assert(resolveChest(save,p.id,0));assert.equal(save.equipment.rewardTokens,0);
+assert(!dailyAdReward(save,false,day,0));assert(dailyAdReward(save,true,day,0));assert(!dailyAdReward(save,true,day,0));assert(dailyAdReward(save,true,day,1));assert(dailyAdReward(save,true,day,2));assert.equal(save.equipment.rewardTokens,1);assert(dailyAdReward(save,true,day,3));assert(dailyAdReward(save,true,day,4));assert(dailyAdReward(save,true,day,5));assert.equal(save.equipment.rewardTokens,2);
+refreshDaily(save,'2026-12-31');assert.equal(save.equipment.daily.ads,6);assert.equal(save.equipment.rewardTokens,2);assert(!refreshDaily(save,day));
+p=openChest(save,'dailyReward','2026-12-31');assert(p);assert(resolveChest(save,p.id,0));assert.equal(save.equipment.rewardTokens,1);
 save.equipment.pity=CHEST_PITY;p=openChest(save,'token','2026-12-31',()=>.01);assert(p.candidates[0].tier>=2);assert.equal(new Set(p.candidates.map(x=>x.set+':'+x.slot+':'+x.tier)).size,3);resolveChest(save,p.id,0);assert.equal(save.equipment.pity,0);
 for(const set of SETS){
  const e=hydrateEquipment({coins:0},day);

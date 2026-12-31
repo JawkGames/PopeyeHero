@@ -11,7 +11,7 @@ browser(async(p,u)=>{
  const get=id=>p.evaluate(id=>test.save.activeSlots.find(s=>s.id===id),id);
  const cdp=await p.context().newCDPSession(p);
  const gesture=async (start,end)=>{await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{...start,id:1}]});for(let i=1;i<=5;i++)await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:start.x+(end.x-start.x)*i/5,y:start.y+(end.y-start.y)*i/5,id:1}]});await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});};
- await tap('shop');await tap('tab:1');await p.waitForSelector('.skillList');
+ await tap('hero');await tap('tab:1');await p.waitForSelector('.skillList');
  for(const [w,h] of (process.env.DESKTOP_ONLY?[[1280,720]]:process.env.WIDE_ONLY?[[844,390],[1280,720]]:[[390,844],[844,390],[1280,720]])){
   await p.setViewportSize({width:w,height:h});
   const list=p.locator('.skillList');await list.evaluate(e=>e.scrollTop=0);const l=await list.boundingBox();
@@ -42,7 +42,7 @@ browser(async(p,u)=>{
   for(const k of ['x','y','width','height'])assert(Math.abs(hud[k]-saved[k])<2,'HUD mismatch '+w+' '+k);
   await p.touchscreen.tap(ctr(hud).x,ctr(hud).y);assert(await p.evaluate(()=>test.run.active.left('dash')>0));assert(!(await p.evaluate(()=>test.stick)));
   console.log(w+'×'+h+': touch + mouse scroll, offset drag across screen, 200%, link/unlink, matching real HUD, touch cast passed');
-  await tap('pause');await tap('quit');await tap('discardRun');await tap('shop');await tap('tab:1');
+  await tap('pause');await tap('quit');await tap('discardRun');await tap('hero');await tap('tab:1');
  }
  assert.deepEqual(errors,[]);console.log('All three responsive input flows passed.');
 },390,844).catch(e=>{console.error(e);process.exitCode=1});

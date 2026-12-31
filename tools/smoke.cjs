@@ -38,7 +38,7 @@ browser(
       }, n);
     await snap('welcome');
     await tap('shop');
-    await tap('wardrobe');
+    await tap('marketWardrobe');
     await tap('try:4');
     await snap('closet');
     await tap('backShop');
@@ -96,12 +96,12 @@ browser(
     await tap('claim:0');
     await tap('home');
     await tap('shop');
-    await tap('buy:damage');
+    await tap('chestOpen:dailyFree');await tap('chestChoose:0');await tap('lootInventory');
     let coins = await p.evaluate(() => test.save.coins);
     await p.reload();
     await p.waitForFunction(() => window.test?.page === 'home');
     assert.equal(await p.evaluate(() => test.save.coins), coins);
-    assert.equal(await p.evaluate(() => test.save.stats.damage), 1);
+    assert.equal(await p.evaluate(() => test.save.equipment.inventory.length), 1);
     await tap('regions');
     await tap('region:5');
     await tap('isle:1');

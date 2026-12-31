@@ -13,9 +13,10 @@ const reload=hydrateActive(JSON.parse(JSON.stringify(base)));assert.equal(reload
 for(let j=0;j<20;j++)resizeSkillSlot(reload.activeSlots,ids[0],.1);assert.equal(reload.activeSlots.find(x=>x.id===ids[0]).size,2);const target=reload.activeSlots.find(x=>x.id===ids[1]);assert.equal(moveSkillSlot(reload.activeSlots,ids[0],target.x,target.y).link,ids[1]);assert.equal(skillGroup(reload.activeSlots,ids[0]).length,2);
 let now=10_000;const data=new Map(),store={getItem:k=>data.get(k)||null,setItem:(k,v)=>data.set(k,v)};
 let g=new RewardGate(store,()=>now);let token=g.begin();assert(token);assert.equal(g.begin(),null);assert(!g.finish(token,{shown:false,rewarded:false}));assert.equal(g.seconds(),0);
-token=g.begin();assert(!g.finish(token,{shown:true,rewarded:false}));assert.equal(g.seconds(),90);assert.equal(g.begin(),null);assert(!g.finish(token,{shown:true,rewarded:true}));
-g=new RewardGate(store,()=>now);assert.equal(g.seconds(),90);now+=REWARD_GAP_MS-1;assert.equal(g.begin(),null);now++;token=g.begin();assert(g.finish(token,{shown:true,rewarded:true}));assert(!g.finish(token,{shown:true,rewarded:true}));now+=REWARD_GAP_MS;assert(g.begin());
-console.log('1–7 permanent slots, lossless old migration, selected replacement, 3 counted opt-in ads, saved progress, 90s cooldown and duplicate/cancel prevention passed.');
+token=g.begin();assert(!g.finish(token,{shown:true,rewarded:false}));assert.equal(g.seconds(),0);assert(!g.finish(token,{shown:true,rewarded:true}));
+g=new RewardGate(store,()=>now);assert.equal(g.seconds(),0);
+for(let i=0;i<100;i++){token=g.begin();assert(token);assert.equal(g.begin(),null);assert(g.finish(token,{shown:true,rewarded:true}));assert(!g.finish(token,{shown:true,rewarded:true}));}
+console.log('1–7 permanent slots, saved progress, 100 immediate voluntary ads, cancellation and duplicate prevention passed.');
 
 // Upgrade preserves actual old screen centers when both anchored dimensions grow.
 const legacy={activeSlots:[{id:'dash',x:.15,y:.85,size:1,link:'roll'},{id:'roll',x:.29,y:.85,size:1,link:'dash'}],pendingActiveSlots:[{id:'shield',x:.66,y:.20,size:2}]};

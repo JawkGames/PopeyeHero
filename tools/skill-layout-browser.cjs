@@ -9,7 +9,7 @@ browser(async(p,u)=>{
  await p.goto(u+'/?testads=1',{waitUntil:'domcontentloaded',timeout:90000});
  const tap=async cmd=>{const l=p.locator('[data-cmd="'+cmd+'"]').first();await l.waitFor({timeout:90000});await l.click({timeout:30000});};
  const measure=()=>p.evaluate(()=>Object.fromEntries(['.skillShop','.skillSide','.skillDetail','.layoutOpen','.skillList','.skillBuy','.skillDetail h3','.skillDetail p','.marketTabs'].map(s=>{const e=document.querySelector(s),r=e.getBoundingClientRect();return[s,{x:r.x,y:r.y,w:r.width,h:r.height,scrollWidth:e.scrollWidth,clientWidth:e.clientWidth,scrollHeight:e.scrollHeight,clientHeight:e.clientHeight,font:parseFloat(getComputedStyle(e).fontSize)}]})));
- await tap('shop');await tap('tab:1');
+ await tap('hero');await tap('tab:1');
  if(process.env.BEFORE){console.log('before',await measure());await p.screenshot({path:'/tmp/hero-before-857.png',timeout:60000});return;}
  await p.waitForFunction(()=>window.test?.page==='shop');
  for(const [w,h] of (process.env.EDITOR_ONLY?[]:widths)){await p.setViewportSize({width:w,height:h});await p.waitForTimeout(200);
@@ -20,13 +20,13 @@ browser(async(p,u)=>{
    assert(m['.skillDetail h3'].h<=m['.skillDetail h3'].font*2.5,'title excessive wraps '+w);
    assert(m['.layoutOpen'].w>=110,'editor button too narrow');
    const list=p.locator('.skillList');assert((await list.boundingBox()).height>=99);
-   await p.locator('[data-cmd="skillGold:bubbletrap"]').scrollIntoViewIfNeeded();
-   assert(await p.locator('[data-cmd="skillGold:bubbletrap"]').isVisible());
+   await p.locator('[data-cmd="marketSkill:bubbletrap"]').scrollIntoViewIfNeeded();
+   assert(await p.locator('[data-cmd="marketSkill:bubbletrap"]').isVisible());
    await p.locator('[data-cmd="layout"]').scrollIntoViewIfNeeded();assert(await p.locator('[data-cmd="layout"]').isVisible());
    if(w===320||w===857||w===1920)await p.screenshot({path:'/tmp/hero-market-'+w+'.png',timeout:60000});
  }
  // Select owned skill, upgrade, and open editor through actual controls after resize.
- for(const [w,h] of [[390,844],[857,718]]){await p.setViewportSize({width:w,height:h});await tap('skillSelect:dash');const before=await p.evaluate(()=>test.save.activeLevels.dash);await tap('skillGold:dash');assert.equal(await p.evaluate(()=>test.save.activeLevels.dash),before+1);await tap('layout');await p.waitForSelector('#skillEditor');console.log('editor open',w);const box=await p.locator('#skillEditor').boundingBox(),root=await p.evaluate(()=>parseFloat(getComputedStyle(document.documentElement).fontSize));
+ for(const [w,h] of [[390,844],[857,718]]){await p.setViewportSize({width:w,height:h});await tap('skillSelect:dash');const before=await p.evaluate(()=>test.save.activeLevels.dash);await tap('marketSkill:dash');await tap('skillGold:dash');await tap('heroSkills');assert.equal(await p.evaluate(()=>test.save.activeLevels.dash),before+1);await tap('layout');await p.waitForSelector('#skillEditor');console.log('editor open',w);const box=await p.locator('#skillEditor').boundingBox(),root=await p.evaluate(()=>parseFloat(getComputedStyle(document.documentElement).fontSize));
    const oldW=Math.min(.47*w,13*root),oldH=Math.min(.43*h,15*root);assert(box.x<w*.03&&box.x+box.width>w*.97);assert(box.height/oldH>1.7);
    if(w===390)assert.equal(await p.evaluate(()=>test.save.skillLayoutVersion),3);
    // Drag beyond old left/top boundary; verify side handle 200% and no element clipping.
@@ -46,7 +46,7 @@ browser(async(p,u)=>{
    assert.equal(await p.locator('.battleSkill').count(),7);
    const empty=await p.evaluate(()=>{const a=document.querySelector('#activeSkills'),r=a.getBoundingClientRect();const x=r.x+r.width*.4,y=r.y+r.height*.4,e=document.elementFromPoint(x,y);return {x,y,intercepts:e===a};});assert(!empty.intercepts);
    await p.mouse.click(hud.x+hud.width/2,hud.y+hud.height/2);assert(await p.evaluate(()=>test.run.active.left('dash')>0));assert(!(await p.evaluate(()=>test.stick)));console.log('actual HUD location and input passed',w);
-   await tap('pause');await tap('quit');await tap('discardRun');await tap('shop');await tap('tab:1');
+   await tap('pause');await tap('quit');await tap('discardRun');await tap('hero');await tap('tab:1');
  }
  assert.deepEqual(errors,[]);console.log('Responsive viewport layout, full-width editor, migration, 200%, pair/unpair, HUD geometry and real combat button verified.');
 },857,718).catch(e=>{console.error(e);process.exitCode=1});

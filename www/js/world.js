@@ -500,6 +500,13 @@ export class World {
       let angle = 0.307 + 0.023 * sin(t * 0.28);
       c.position.set(sin(angle) * z, 1.77 + 0.182 * z, z * cos(angle));
       c.lookAt(0, 1.77, 0);
+      if(this.heroHub){
+        const w=this.r.domElement.clientWidth,h=this.r.domElement.clientHeight;
+        const wide=a>=1.18;
+        if(w&&h){c.setViewOffset(w,h,wide?w*.255:0,wide?0:h*.24,w,h);}
+        // The real model stays between the two rails of physical equipment slots.
+        this.hero.scale.setScalar(wide?1.04:.67);
+      }else if(c.view?.enabled)c.clearViewOffset();
     } else {
       let w = map ? Math.max(24.5, 29.5 * a) : mob ? Math.max(4.55, 5 * a) : Math.max(CAMERA_WIDTH, 23 * a);
       if (map || mob) w *= 1 + zoom * 0.85;

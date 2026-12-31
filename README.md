@@ -4,6 +4,14 @@
 
 Türkçe, dikey, tek oyunculu 3B aksiyon oyunu. Popeye ile sonsuz deniz seferinde 30 biyomu keşfet. Her biyomda dört normal ada ve bir kaptan adası var. Dalgalardan sağ çıkıp bir sonraki bölümü aç.
 
+## v1.8.13 — Hero merkezi, ayrı Tersane ve güç rehberi
+
+- Ana ekranda altı tılsım yuvası; Hero merkezinde gerçek 3B kuşanılmış kahraman, atk/can, envanter, set bonusları, kostüm seçimi ve aktif yetenek/tuş düzeni. Tersane yalnız sandık, kostüm ve aktif yetenek satın alma/geliştirme işlemlerini barındırır; satın alınan beceri veya kostüm kendiliğinden kuşanılmaz.
+- 50 güncel pasif kart, gerçek ikonları, rütbe açıklamaları, nadirlikler ve beşli teklif olasılıkları ile oyun içi Pasifler sayfasında. Normal oranlar 100.000 gerçek seçim simülasyonundan, efsane oranları gerçek marjinalden gelir. Sekme, İz Sürücü, Ardışık Yaylım ve Yan Yana Atış efsane; Yan Ateş ve Fırtına nadir; element mermileri, Girdap, Alev İzi ve Zincir Tepkisi ender; Arka Atış klasik. Efsanelerin bağımsız kaçırma sayaçları korunur.
+- Tüm 26 aktif yetenek altın fiyatları her rütbede 2×. Her kalp azami canın %10'unu verir; eski kayıt kalpleri ve birleştirilmiş düşüşler de desteklenir.
+- 47 uzak atan tür/kaptan için kendi 3B modelinin gerçek malzeme paletinden organik mermi: diken, kaktüs parçası, kabarcık, inci, salyangoz kabuğu, zehir, tüy, buz, köz, kristal, tohum, çark ve farklı şekiller. Kaptan renk döngüsü mermilerine de yansır. Mermi hızı, hasarı ve isabet yarıçapı korunur. Eski kayıtlar güvenli yedek görsel kullanır.
+- İsteğe bağlı ödüllü reklamlar arasında oyun kaynaklı 90 saniye bekleme ve bölüm başına kart reklam kotası kaldırıldı. Üç tamamlanan reklamla tekrar tekrar sandık alınır; tamamlanmamış ilerleme gün değişiminde korunur. Aynı reklamın iki kere ödül vermesi önlenir; zorunlu normal geçiş reklamlarının doğal aralıkları korunur. Gerçek cihaz reklam sunumu henüz doğrulanmadı.
+
 ## v1.8.12 — Takla, döner çapalar ve serbest tuş yerleşimi
 
 - Denizci Taklası başlangıçta 2,8 yerine 5,6 metre yuvarlanır; beş rütbenin artışı ve dokunulmazlığı korunur.

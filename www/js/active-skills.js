@@ -1,6 +1,6 @@
 // Common skills for every costume. Permanent upgrades are separate from small
 // improvements drafted during a run; no starting spinach is granted.
-const s=(id,name,desc,price,cooldown,duration=0,kind='power')=>({id,name,desc,price,cooldown,duration,kind,icon:'active-'+id});
+const s=(id,name,desc,price,cooldown,duration=0,kind='power')=>({id,name,desc,price:price*2,cooldown,duration,kind,icon:'active-'+id});
 export const ACTIVE_SKILLS=[
  s('dash','Rüzgâr Atılışı','Baktığın yöne hızla atıl; kısa süre darbelerden korun.',240,9,.28,'hareket'),
  s('roll','Denizci Taklası','5,6 metre öne yuvarlan; takla boyunca dokunulmaz ol ve küçük düşmanları it.',300,12,.48,'hareket'),

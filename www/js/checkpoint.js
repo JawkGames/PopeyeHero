@@ -45,6 +45,7 @@ export function restoreRun(c,emit=()=>{}){
  for(const [k,v] of Object.entries(s))if(!skip.has(k)&&safeKey(k)&&typeof r[k]!=='function')r[k]=v;
  // New card ranks are merged into existing checkpoints without losing previous picks.
  r.ranks={...Object.fromEntries(upgrades.map(u=>[u.id,0])),...r.ranks};
+ if(r.offers)r.offers=r.offers.map(o=>({...o,...upgrades.find(u=>u.id===o.id),rank:o.rank}));
  r.draftPicks=Math.max(1,Math.min(r.offers?.length||1,r.draftPicks||1));
  const ref=i=>Number.isInteger(i)?r.enemies[i]||null:null;
  r.boss=ref(s.boss);

@@ -19,7 +19,7 @@ const max=new Run(1);for(const c of upgrades)max.ranks[c.id]=c.cap;max.player.hp
 // each legendary marginal is preserved despite the hard 5-card capacity.
 assert.deepEqual([0,1,2,3,4,5,6,7,100].map(n=>Math.round(legendaryOfferChance(n)*1000)),[12,22,32,52,92,172,332,332,332]);
 const legends=upgrades.filter(c=>c.rarity===3),ids=legends.map(c=>c.id);
-assert.equal(legends.length,3);assert(legends.every(c=>offensiveCard(c.id)));
+assert.equal(legends.length,6);assert(legends.every(c=>offensiveCard(c.id)));
 for(const misses of [0,6]){
  const sample=new Run(1);sample.level=6;const counts=Object.fromEntries(ids.map(id=>[id,0])),N=100000;
  for(let i=0;i<N;i++){
@@ -43,6 +43,6 @@ for(let i=0;i<70;i++){
  for(const id of ids)assert.equal(mixed.pity[id],shown.has(id)?0:Math.min(6,(prev[id]||0)+1));
 }
 const locked=new Run(1);locked.level=2;locked.pity.dual=4;locked.pity.evolve=3;locked.rollOffers();assert.equal(locked.pity.dual,4);assert.equal(locked.pity.evolve,3);assert(!locked.offers.some(c=>c.id==='dual'||c.id==='evolve'));
-const sparse=new Run(1);sparse.level=6;for(const c of upgrades)if(c.rarity<3)sparse.ranks[c.id]=c.cap;sparse.rollOffers();assert(sparse.legendaryForced);assert.equal(sparse.offers.length,3);assert.equal(new Set(sparse.offers.map(c=>c.id)).size,3);
+const sparse=new Run(1);sparse.level=6;for(const c of upgrades)if(c.rarity<3)sparse.ranks[c.id]=c.cap;sparse.rollOffers();assert(sparse.legendaryForced);assert.equal(sparse.offers.length,5);assert.equal(new Set(sparse.offers.map(c=>c.id)).size,5);
 Math.random=prior;
 console.log('Guaranteed offensive choice, explicit fallback, exact legendary marginal and bounded ordinary pity, reset on display, no locked/maxed accumulation or duplicate cards passed.');

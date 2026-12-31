@@ -14,10 +14,10 @@ browser(async(p,u)=>{
  async function tap(n){await p.evaluate(n=>{const b=document.querySelector('[data-cmd="'+n+'"]');if(!b||b.disabled)throw Error('Unavailable '+n);b.click();},n);}
  async function page(x){await p.waitForFunction(x=>test.page===x,x,{timeout:100000});}
  async function panel(x){await p.waitForFunction(x=>test.panel===x,x,{timeout:100000});}
- await tap('shop');await tap('tab:1');await tap('layout');await page('layout');
+ await tap('hero');await tap('tab:1');await tap('layout');await page('layout');
  assert.equal(await p.locator('.fullEditor').count(),1);
  assert.equal(await p.locator('.slotGhost').count(),desktop?0:fast?5:6);
- const layout=await p.locator('.battleLayout').boundingBox();assert(layout.x>width*.5&&layout.y>height*.48);
+ const layout=await p.locator('.battleLayout').boundingBox();assert(layout.x<width*.03&&layout.y>height*.35);
  const initial=await p.locator('.editorSkill').boundingBox();
  await cmd('sizeSkill:1').click({timeout:30000});
  assert.equal(await p.evaluate(()=>test.save.activeSlots[0].size),1.1);
@@ -28,17 +28,17 @@ browser(async(p,u)=>{
  await p.mouse.move(big.x+big.width/2,big.y+big.height/2);await p.mouse.down();await p.mouse.move(layout.x+layout.width*.35,layout.y+layout.height*.34,{steps:5});await p.mouse.up();
  const moved=await p.evaluate(()=>test.save.activeSlots[0]);assert(moved.x<.6&&moved.y<.6&&moved.size===2);
  if(!desktop&&!fast){
-   await tap('slotAd');await panel('adOffer');assert((await p.locator('.adPanel').innerText()).includes('0 / 3'));
+   await tap('marketSlot');await tap('slotAd');await panel('adOffer');assert((await p.locator('.adPanel').innerText()).includes('0 / 3'));
    await tap('adWatch');await panel('testAd');await tap('testAdCancel');await panel('adOffer');
-   assert.equal(await p.evaluate(()=>test.save.slotAdProgress),0);assert(await cmd('adWatch').isDisabled());
+   assert.equal(await p.evaluate(()=>test.save.slotAdProgress),0);assert(!(await cmd('adWatch').isDisabled()));
    const stepClock=()=>p.evaluate(()=>window.testClockOffset+=91_000);
    await stepClock();await p.waitForFunction(()=>!document.querySelector('[data-cmd="adWatch"]').disabled);
    await tap('adWatch');await panel('testAd');await p.waitForFunction(()=>!document.querySelector('[data-cmd="testAdComplete"]').disabled);await tap('testAdComplete');await panel('adOffer');
-   assert.equal(await p.evaluate(()=>test.save.slotAdProgress),1);await tap('adSkip');await page('layout');
+   assert.equal(await p.evaluate(()=>test.save.slotAdProgress),1);await tap('adSkip');await page('shop');
    assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('popeye-hero-v1')).slotAdProgress),1);
    await tap('slotAd');await panel('adOffer');assert((await p.locator('.adPanel').innerText()).includes('1 / 3'));
    for(let i=0;i<2;i++){await stepClock();await p.waitForFunction(()=>!document.querySelector('[data-cmd="adWatch"]').disabled);await tap('adWatch');await panel('testAd');await p.waitForFunction(()=>!document.querySelector('[data-cmd="testAdComplete"]').disabled);await tap('testAdComplete');if(i===0)await panel('adOffer');}
-   await page('layout');assert.equal(await p.evaluate(()=>test.save.slotAdProgress),3);assert.equal(await p.evaluate(()=>test.capacity()),2);console.log('3 voluntarily completed slot adverts, cancel and persistent 90s countdown passed.');
+   await page('shop');await tap('heroSkills');await tap('layout');await page('layout');assert.equal(await p.evaluate(()=>test.save.slotAdProgress),3);assert.equal(await p.evaluate(()=>test.capacity()),2);console.log('3 voluntarily completed slot adverts, cancel and persistent progress without countdown passed.');
  }
  await tap('layoutDone');await page('shop');await tap('skillSelect:rage');await tap('skillEquip:rage');assert.equal(await p.evaluate(()=>test.save.activeSlots.length),2);
  await tap('layout');await page('layout');const a=p.locator('[data-slot="rage"]'),b=p.locator('[data-slot="shield"]'),ab=await a.boundingBox(),bb=await b.boundingBox();

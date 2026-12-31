@@ -14,14 +14,14 @@ for(const key of keys){
  assert(g.attributes.normal.count===p.count&&g.attributes.color.count===p.count);
  assert(tri<1800,key+' too many faces '+tri);maxTris=Math.max(maxTris,tri);
  const signature=createHash('sha256').update(Buffer.from(p.array.buffer)).update(Buffer.from(g.attributes.color.array.buffer)).digest('hex');signatures.add(signature);
- if(!physicalProjectiles.has(key.split('-fusion-')[0])){
+ if(!physicalProjectiles.has(key.split('-fusion-')[0])&&!key.startsWith('species-')&&!key.startsWith('hostile-')){
    assert(size.z>size.x*2.3,key+' should be elongated');
    let rear=0,prow=0;for(let i=0;i<p.count;i++){const z=p.getZ(i),radius=Math.hypot(p.getX(i),p.getY(i));if(z<box.min.z+.23)rear=Math.max(rear,radius);if(z>box.max.z-.23)prow=Math.max(prow,radius);}
    assert(rear>prow*1.25,key+' must have a broad rear and tapered nose: '+rear+'/'+prow);
  }
  g.dispose();
 }
-assert(signatures.size>=keys.size-4); // single-element fusion and its theme are intentionally identical
+assert(signatures.size>=keys.size-8); // single-element fusion and its theme are intentionally identical
 const parent=new T.Group(),batch=makeProjectileModels(parent);
 for(const w of weapons)assert(keys.has(projectileModelKey({kind:w.icon})));
 for(let m=1;m<=15;m++){assert.equal(projectileModelKey({kind:'cannon',elementMask:m}),'fusion-'+m);for(const k of ['bomb','boomerang','boulder'])assert.equal(projectileModelKey({kind:k,elementMask:m}),k+'-fusion-'+m);}

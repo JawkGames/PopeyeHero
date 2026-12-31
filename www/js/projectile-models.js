@@ -5,6 +5,8 @@ import * as T from '../lib/three.module.js';
 import { mergeGeometries,mergeVertices } from '../lib/BufferGeometryUtils.js';
 import { MAX_SHOTS } from './arena.js';
 import { fusionElements } from './elements.js';
+import { ENEMY_PROJECTILES,enemyProjectileTheme } from './enemy-projectiles.js';
+import {cycleHues} from './bosses.js';
 const TAU=Math.PI*2;
 const GOLD=0xe3a82a,BRASS=0x985323,INK=0x18334f,WHITE=0xffefd1;
 const THEMES={
@@ -39,11 +41,11 @@ const THEMES={
 export const physicalProjectiles=new Set(['anchor','boomerang','bomb','boulder']);
 const physicalBase=key=>key.split('-fusion-')[0];
 const isPhysical=key=>physicalProjectiles.has(physicalBase(key));
-export const PROJECTILE_KEYS=Object.freeze([...Object.keys(THEMES),...physicalProjectiles,...Array.from({length:15},(_,i)=>'fusion-'+(i+1)),...['bomb','boomerang','boulder'].flatMap(k=>Array.from({length:15},(_,i)=>k+'-fusion-'+(i+1)))]);
+export const PROJECTILE_KEYS=Object.freeze([...Object.keys(THEMES),...Object.keys(ENEMY_PROJECTILES).map(i=>'species-'+i+'-0'),...physicalProjectiles,...Array.from({length:15},(_,i)=>'fusion-'+(i+1)),...['bomb','boomerang','boulder'].flatMap(k=>Array.from({length:15},(_,i)=>k+'-fusion-'+(i+1)))]);
 const hostileBolts=['hostile-bolt','hostile-prism','hostile-shadow','hostile-spark','hostile-ruby'];
 const hostileFire=['hostile-ember','hostile-magma','hostile-orbit'];
 export function projectileModelKey(a){
- if(a.enemy){const v=Math.abs(Math.floor(a.visual||0));if(a.kind==='enemyBolt')return hostileBolts[v%hostileBolts.length];
+ if(a.enemy){if(Number.isInteger(a.sourceSpecies)&&Object.hasOwn(ENEMY_PROJECTILES,a.sourceSpecies))return 'species-'+a.sourceSpecies+'-'+((Math.abs(a.sourceCycle||0))%cycleHues.length);const v=Math.abs(Math.floor(a.visual||0));if(a.kind==='enemyBolt')return hostileBolts[v%hostileBolts.length];
   if(a.kind==='enemySpit'||a.kind==='fish')return v%2?'hostile-venom':'hostile-spit';
   if(a.kind==='ice')return 'hostile-frost';if(a.kind==='stormshot'||a.kind==='thunder')return 'hostile-storm';
   return hostileFire[v%hostileFire.length];}
@@ -164,8 +166,62 @@ function buildPhysical(s,key,colors=null){
  }
 }
 const fusionColors={firebrand:0xf45e20,frostbite:0x3ccef7,stormshot:0xffd42b,venom:0x7acb2c};
+// Hostile attacks are organic, not reskinned rockets. Each has its own shape
+// with bounded volume, real geometry, and a silhouette appropriate to the source.
+function natural(s,t){
+ const {form,body,accent,light}=t;
+ const orb=(x,y,z,a,b,c,color,n=12)=>s.orb(x,y,z,a,b,c,color,n);
+ const spike=(x,y,z,w,len,color,rx=0,ry=0)=>s.add(new T.ConeGeometry(w,len,7).rotateX(Math.PI/2),color,{x,y,z,rx,ry,faceted:true});
+ switch(form){
+ case 'cactus':
+   orb(0,0,0,.42,.39,.65,body);for(let j=0;j<6;j++){let a=j*TAU/6;orb(Math.cos(a)*.36,Math.sin(a)*.36,0,.13,.13,.52,accent,8);
+     for(let k=-1;k<=1;k++)spike(Math.cos(a)*.44,Math.sin(a)*.44,k*.34,.075,.24,light,-Math.sin(a)*1.18,Math.cos(a)*1.18);}
+   spike(0,0,.77,.13,.48,light);break;
+ case 'spines':
+   orb(0,0,0,.52,.50,.53,body);for(let j=0;j<7;j++){let a=j*TAU/7;spike(Math.cos(a)*.47,Math.sin(a)*.47,.12,.12,.59,j%2?accent:light,-Math.sin(a)*1.4,Math.cos(a)*1.4);}
+   spike(0,0,.62,.17,.64,light);break;
+ case 'bubble':case 'pearl':
+   orb(0,0,0,.64,.64,.64,body,20);s.torus(.12,.55,.06,accent);
+   orb(-.27,.29,.42,.16,.10,.055,light);orb(-.42,.11,.35,.055,.05,.035,light,8);
+   if(form==='pearl')s.tube([[-.45,-.24,-.24],[-.25,-.38,-.43],[0,-.44,-.49],[.26,-.33,-.43],[.44,-.18,-.24]],.095,accent);break;
+ case 'venom':case 'honey':
+   orb(0,0,.14,.52,.49,.59,body);s.lathe([[0,-1.0],[.12,-.74],[.31,-.33],[.48,.03],[.44,.47],[.19,.69],[0,.74]],accent,12);
+   orb(-.22,.27,.43,.13,.10,.10,light);orb(.32,-.18,-.31,.13,.12,.18,body);break;
+ case 'snow':
+   orb(0,0,0,.63,.60,.65,light,14);for(let j=0;j<7;j++){let a=j*TAU/7;orb(Math.cos(a)*.46,Math.sin(a)*.44,.10*Math.sin(j*3),.19,.18,.22,j%2?accent:body,8);}break;
+ case 'shard':
+   s.crystal(0,0,0,.47,2.2,body,6);s.crystal(.27,.12,.08,.24,1.25,accent,5,.2);s.crystal(-.22,-.12,.38,.22,1.28,light,5,-.3);break;
+ case 'magma':case 'coal':case 'pebble':
+   s.add(new T.IcosahedronGeometry(.66,1),(x,y,z)=>Math.sin(x*16+y*8+z*12)>.68?light:Math.cos(x*8-z*9)>.35?accent:body,{sx:.98,sy:.88,sz:1.16,faceted:true});
+   if(form!=='pebble')for(let j=0;j<4;j++){let a=j*TAU/4;s.tube([[Math.cos(a)*.40,Math.sin(a)*.40,-.43],[Math.cos(a+.3)*.60,Math.sin(a+.3)*.60,0],[Math.cos(a-.2)*.39,Math.sin(a-.2)*.39,.48]],.052,light,5);}break;
+ case 'feather':case 'ember':case 'twig':
+   s.tube([[0,0,-1.0],[.12,.02,-.55],[.09,0,.10],[0,0,.93]],.105,accent,7);
+   for(let j=0;j<4;j++){for(let side of [-1,1])s.add(new T.SphereGeometry(1,10,6),j%2?body:light,{x:side*(.19-j*.028),y:0,z:-.43+j*.32,sx:.22-j*.020,sy:.105,sz:.52-j*.055,ry:side*.38});}
+   spike(0,0,.86,.115,.48,form==='twig'?body:light);break;
+ case 'bamboo':
+   s.lathe([[0,-.85],[.31,-.85],[.34,-.71],[.34,.72],[.29,.82],[0,.82]],body,9);s.band(-.44,.36,.12,light);s.band(.35,.36,.12,light);orb(.26,.12,.16,.33,.11,.49,accent);break;
+ case 'seed':case 'spore':
+   orb(0,0,0,.48,.42,.69,body,12);for(let j=0;j<5;j++){let a=j*TAU/5;orb(Math.cos(a)*.36,Math.sin(a)*.33,.22,.16,.13,.31,j%2?light:accent,8);}
+   if(form==='seed')s.tube([[0,0,-.26],[.10,0,-.61],[.25,0,-.95]],.075,accent);else orb(0,0,.34,.54,.50,.31,accent);break;
+ case 'shell':case 'cog':case 'scarab':
+   orb(0,0,0,.55,.40,.56,body,14);
+   for(let j=0;j<9;j++){let a=j*TAU/9;if(form==='cog')s.add(new T.BoxGeometry(.22,.23,.23),accent,{x:Math.cos(a)*.57,y:Math.sin(a)*.57,ry:a});else orb(Math.cos(a)*.39,Math.sin(a)*.30,.23,.15,.13,.29,j%2?light:accent,8);}
+   s.torus(.28,.31,.065,light);break;
+ case 'coral':
+   orb(0,0,0,.39,.38,.46,body);
+   for(let j=0;j<5;j++){let a=j*TAU/5;s.tube([[Math.cos(a)*.18,Math.sin(a)*.18,-.20],[Math.cos(a)*.49,Math.sin(a)*.49,.14],[Math.cos(a)*.40,Math.sin(a)*.40,.68]],.12,j%2?accent:body,5);orb(Math.cos(a)*.4,Math.sin(a)*.4,.68,.15,.15,.15,light,8);}break;
+ default: // wind vortices, ghost wisps, stars, electrical rings
+   orb(0,0,0,.42,.42,.44,body,12);
+   if(form==='star'||form==='spark'){for(let j=0;j<5;j++){let a=j*TAU/5;spike(Math.cos(a)*.45,Math.sin(a)*.45,.08,.22,.61,light,-Math.sin(a)*1.57,Math.cos(a)*1.57);}}
+   else for(let j=0;j<2;j++){let a=j*Math.PI;s.tube(Array.from({length:8},(_,k)=>{let f=k/7,d=a+f*TAU*.87,r=.51*(1-.43*f);return [Math.cos(d)*r,Math.sin(d)*r,-.62+f*1.29];}),.10,j?light:accent,8);}
+   if(form==='ring')s.torus(0,.64,.095,accent);break;
+ }
+ return s.finish();
+}
 export function buildProjectileGeometry(key){
  const s=sculpt();
+ if(key.startsWith('species-')){const [,species,cycle]=key.split('-');return natural(s,enemyProjectileTheme(+species,+cycle));}
+ if(key.startsWith('hostile-')){const t=THEMES[key]||THEMES.cannon;return natural(s,{form:t.form==='crystal'?'shard':t.form==='flame'||t.form==='magma'?'magma':t.form==='water'?'bubble':t.form==='toxic'?'venom':'pebble',body:t.body,accent:t.trim,light:t.tip});}
  if(isPhysical(key)){const suffix=key.split('-fusion-')[1],colors=suffix?fusionElements(+suffix).map(n=>fusionColors[n]):null;buildPhysical(s,physicalBase(key),colors);return s.finish();}
  if(key.startsWith('fusion-')){
   const mask=Number(key.split('-')[1]),names=fusionElements(mask);
@@ -185,6 +241,8 @@ export function makeProjectileModels(parent){
  // Instanced allocation is lazy: only types actually spawned consume buffers.
  function get(key){
   if(!models.has(key)){
+   // Infinite voyages rotate boss palettes; evict only an inactive batch.
+   if(models.size>=64){const old=[...models].find(([k,m])=>!m.count);if(old){parent.remove(old[1]);old[1].geometry.dispose();old[1].dispose();models.delete(old[0]);}}
    const geo=buildProjectileGeometry(key),mesh=new T.InstancedMesh(geo,material,MAX_SHOTS);
    mesh.name='projectile-3d-'+key;mesh.count=0;mesh.visible=false;mesh.frustumCulled=false;mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);parent.add(mesh);models.set(key,mesh);
   }return models.get(key);
@@ -196,7 +254,7 @@ export function makeProjectileModels(parent){
   obj.rotation.set(0,physicalBase(key)==='boomerang'?t*15:a.yaw,0,'YXZ');
   if(physicalBase(key)==='boulder')obj.rotateX(a.age*a.speed/Math.max(.2,a.size));
   else if(!isPhysical(key))obj.rotateZ(.2*Math.sin(a.age*4)); // roll about the flight axis only
-  const scale=a.size*(isPhysical(key)?1.12:a.enemy?1.18:1.24);
+  const scale=a.size*(isPhysical(key)?1.12:a.enemy?1.45:1.24);
   obj.scale.setScalar(scale);obj.updateMatrix();m.setMatrixAt(m.count++,obj.matrix);m.visible=true;return true;
  },flush(){for(const m of models.values())if(m.count)m.instanceMatrix.needsUpdate=true;},get count(){let n=0;for(const m of models.values())n+=m.count;return n;}};
 }

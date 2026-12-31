@@ -5,7 +5,7 @@ const ids=ACTIVE_SKILLS.map(s=>s.id);assert.equal(new Set(ids).size,26);assert.e
 const save=hydrateActive({coins:100000,cleared:20});
 assert.equal(save.activeSlots.length,0);assert.equal(save.activeLevels.spinach,0);
 for(let i=0;i<5;i++){
- const price=skillGold('dash',i);assert.equal(price,240*2**i);assert.equal(skillAdCount(i),2**i);
+ const price=skillGold('dash',i);assert.equal(price,480*2**i);assert.equal(skillAdCount(i),2**i);
  const before=save.coins;assert(buySkillRank(save,'dash'));assert.equal(save.coins,before-price);
 }assert(!buySkillRank(save,'dash'));
 for(let level=0;level<5;level++){
