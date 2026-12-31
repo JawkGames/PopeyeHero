@@ -4,6 +4,12 @@
 
 Türkçe, dikey, tek oyunculu 3B aksiyon oyunu. Popeye ile sonsuz deniz seferinde 30 biyomu keşfet. Her biyomda dört normal ada ve bir kaptan adası var. Dalgalardan sağ çıkıp bir sonraki bölümü aç.
 
+## v1.8.10 — Doğrudan uzak saldırılar
+
+- Normal tükürük ve seri/yelpaze atışı yapan düşmanlar menzile girdiğinde hedef çizgisi çizmeden güncel konuma ateş eder. Normal atış aralığı korunur; yürüyüş ve yana kaçma devam eder.
+- Normal kaptan yelpaze, çark ve spiral mermileri de doğrudan çıkar. Hızlı ışın, ani hücum, patlama, meteor, iniş ve hasarlı alanlar kaçılabilir uyarılarını korur. Hasarsız yana kaçış artık kırmızı tehlike işareti çizmez.
+- Eski kayıtların sıradan atış hazırlığı yeni kural ile doğrudan tamamlanır. Mermi hızları, hasarlar, adetler ve düşman sayısı korunur.
+
 ## v1.8.9 — İz Sürücü ve uyarlanan dalga temposu
 
 - 1. rütbe ilk hedefi izler; hedef ölürse son yönde düz devam eder. 2. rütbe hedef öldüğünde mermi başına en fazla bir kez, ilerleme yönündeki yakın canlı hedefe yönelir. Gerçek isabetle öldürme ve havada hedef kaybı desteklenir.

@@ -174,6 +174,13 @@ const roles = {
 
 export const enemyAgeSpeed=age=>1+Math.floor(Math.max(0,age)/30+1e-8)*.01;
 export const speciesSpeed=index=>.90+((index*37+13)%23)/100;
+// Readable travelling shots do not need a ground warning. Keep telegraphs
+// for rushes, fast beams, meteor/area effects and landings.
+export const instantEnemyPattern=pattern=>['shot','fan','wheel','spiral','sidestep'].includes(pattern);
+export function rangedInterval(jitter=rnd()){
+ // Existing repeat interval; remove the additional wind-up, not attack speed.
+ return 2.7+.85*jitter;
+}
 export function bossForStage(stage){return bossAt(Math.max(1,Math.floor(stage)));}
 export const TIMED_WAVES=3,WAVE_DURATION_MULTIPLIER=2;
 export function timedWaveSeconds(wave,local,region){return WAVE_DURATION_MULTIPLIER*(22+wave*3+local+Math.min(4,region));}
@@ -449,7 +456,7 @@ export class Run {
       wind: 0,
       charge: 0,
       pattern: 0,
-      cd: boss ? 1.9 : 1.3 + rnd() * 1.6,
+      cd: boss ? 1.9 : role==='shoot' ? 0 : 1.3 + rnd() * 1.6,
       armorTime:0,
       side: rnd() < 0.5 ? -1 : 1,
       age: 0,specialCd:2.8+rnd()*2.4,motion:null,air:0,rollPose:0,phaseHidden:false,
@@ -1114,6 +1121,10 @@ export class Run {
       if(pattern==='blinkdash'){end.x=p.x+sin(e.aim+e.side*Math.PI/2)*(e.boss?3.5:2.5);end.z=p.z+cos(e.aim+e.side*Math.PI/2)*(e.boss?3.5:2.5);}
       inside(end,this.arenaRadius-e.r);e.landX=end.x;e.landZ=end.z;e.length=distance(e,end);
     }
+    if(instantEnemyPattern(pattern)){
+      e.wind=0;e.windTotal=0;e.tell=0;
+      this.release(e);
+    }
   }
   startEnemyMotion(e,type){
     const to={x:Number.isFinite(e.landX)?e.landX:e.x+sin(e.aim)*e.length,z:Number.isFinite(e.landZ)?e.landZ:e.z+cos(e.aim)*e.length};inside(to,this.arenaRadius-e.r);
@@ -1140,7 +1151,11 @@ export class Run {
   release(e) {
     const p = this.player,
       boss = e.boss;
-    e.cd = boss ? Math.max(.64,(1.38 - this.region * 0.08)/bossProfile(e.index).tempo) : e.role==='shoot'?2.7+rnd()*.85:3.25 + rnd() * 0.8;
+    if(boss)e.cd=Math.max(.64,(1.38-this.region*.08)/bossProfile(e.index).tempo);
+    else if(e.role==='shoot'){
+      // A harmless sidestep does not restart the firing timer.
+      if(e.move==='shot')e.cd=rangedInterval();
+    }else e.cd=3.25+rnd()*.8;
     const profile = e.index<60?Math.floor(e.index/6):(e.index-60)%10;
     const volley = (count, step, offset = 0, velocity = 3.7) => {
       for (let i = 0; i < count; i++) {
@@ -1281,13 +1296,16 @@ export class Run {
       e.tell = 0;
       if (e.frozen > 0) continue;
       if(this.advanceEnemyMotion(e,dt))continue;
+      // Old checkpoints can contain an ordinary shot already winding up.
+      // Release it immediately in the current direction, without red marks.
+      if(e.wind>0&&instantEnemyPattern(e.move)){this.windUp(e,e.move,0);if(e.motion)continue;}
       if (e.wind > 0) {
         speed = 0;
         e.wind = Math.max(0, e.wind - dt);
         if (e.wind === 0) this.release(e);
         else {
           e.tell = clamp(1 - e.wind / e.windTotal, 0.01, 1);
-          const line = ['rush','stampede','fan','shot','beam','slam','magma'].includes(e.move);
+          const line = ['rush','stampede','beam','slam','magma'].includes(e.move);
           const landing=['pounce','blinkdash','rollrush','sidestep'].includes(e.move);
           if(e.move==='rollrush')this.warnings.push({x:e.x,z:e.z,yaw:bearing(e,{x:e.landX,z:e.landZ}),length:e.length,r:e.r*.85,progress:e.tell});
           this.warnings.push({
@@ -1317,15 +1335,16 @@ export class Run {
             if(close){move=a+e.side*(e.hp<e.maxHp*.5?1.42:1.08);speed*=1.18;}
             if(e.hp<e.maxHp*.5){e.cd=Math.max(0,e.cd-dt*.40);speed*=1.25;}
           }
-        } else if(!e.baby&&creatures[e.index].special&&!e.specialCd&&d>1.8&&d<(e.role==='shoot'?8.5:6.1)){
+        } else if(!e.baby&&creatures[e.index].special&&!e.specialCd&&d>1.8&&d<(e.role==='shoot'?8.5:6.1)&&!(e.role==='shoot'&&!e.cd&&d<9)){
           const special=creatures[e.index].special;e.specialCd=5.8+(e.index%4)*.7;
           this.windUp(e,special,special==='brace'?.38:.55);speed=0;
         } else if (e.role === 'shoot') {
           if (!e.cd && d < 9.0) {
-            if(creatures[e.index].ranged==='spit'){e.aim=a;e.move='shot';this.release(e);} // lighter projectile: no long warning
-            else {this.windUp(e,'shot',.63);speed=0;} // powerful burst telegraphed
-
-          } else if (d < 7.0) {
+            // Both mouth spit and normal spread bolt fire at the current aim
+            // instantly, rather than freezing and painting a target line.
+            this.windUp(e,'shot',0);
+          }
+          if (d < 7.0) {
             move = a + e.side * (d < 4.7 ? 2.55 : 1.57);
             speed *= 0.76;
           }

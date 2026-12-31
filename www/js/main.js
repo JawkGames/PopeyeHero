@@ -33,7 +33,7 @@ const roles = {
   chase: ['Takipçi', 'Seni doğrudan takip eder. Açık alanda etrafında dön.'],
   dash: ['Hücumcu', 'Kırmızı çizgi belirdiğinde yana kaç.'],
   tank: ['Muhafız', 'Yavaş ve dayanıklı. Mesafeni koruyarak ateş et.'],
-  shoot: ['Nişancı', 'Uzaktan atış yapar. Hareket ederek kırmızı mermilerden sıyrıl.'],
+  shoot: ['Nişancı', 'Menzile girince beklemeden ateş eder. Mermi geldiğinde hareket ederek sıyrıl.'],
   orbit: ['Avcı', 'Çevrende dolanır. Yön değiştirerek sıkışmaktan kaçın.'],
   split: ['Bölünen', 'Yenildiğinde küçük parçalara ayrılır. Geri çekilmek için yer bırak.'],
   boss: ['Kaptan', 'Alan saldırılarından kaç ve kırmızı mermilere dikkat et. Takılı yeteneklerini en tehlikeli ana sakla.'],
@@ -220,7 +220,7 @@ function goHome() {
       btn('shop', img('harbor-market') + 'Tersane') +
       btn('book', img('book') + 'Günlük') +
       btn('tasks', img('chest') + 'Görevler', goals().some((g) => g.ready) ? 'notice' : '') +
-      '</nav><small class="build-label">v1.8.9</small>',
+      '</nav><small class="build-label">v1.8.10</small>',
     'home',
   );
 }
@@ -566,7 +566,7 @@ function renderSettings(){
       (!adsNative()&&location.hostname!=='appassets.androidplatform.net'&&location.protocol!=='file:'?btn('fullscreen',img('ui-fullscreen','uiGlyph')+' Tam ekran · O','option'):'')+
       btn('help', 'Nasıl oynanır?', 'option yellow') +
       btn('applySettings', img('ui-check','uiGlyph')+' Tamam', 'action go') +
-      btn('cancelSettings',img('ui-back','uiGlyph')+' Geri','option')+'<small>Jawk · Popeye Hero 1.8.9</small>',
+      btn('cancelSettings',img('ui-back','uiGlyph')+' Geri','option')+'<small>Jawk · Popeye Hero 1.8.10</small>',
   );
 }
 function help() {

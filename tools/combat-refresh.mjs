@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {Run,upgrades,enemyAgeSpeed,speciesSpeed,DRAFT_SIZE,GEM_XP_MULTIPLIER,offensiveCard} from '../www/js/combat.js';
+import {Run,upgrades,enemyAgeSpeed,speciesSpeed,instantEnemyPattern,DRAFT_SIZE,GEM_XP_MULTIPLIER,offensiveCard} from '../www/js/combat.js';
 import {MAX_DROPS} from '../www/js/arena.js';
 import {captureRun,restoreRun} from '../www/js/checkpoint.js';
 import {makeArchipelago} from '../www/js/archipelago.js';
@@ -40,7 +40,8 @@ const signatures=new Set();
 for(const id of BOSS_ORDER){
  const run=new Run(5),boss=run.spawnEnemy(id,0,11,true);run.boss=boss;boss.cd=0;
  assert.equal(boss.maxHp,Math.round(11.2*Math.round((660+run.local*50)*run.difficulty)));
- run.advanceEnemies(.016);assert(boss.wind>0);assert(bossProfile(id).patterns.includes(bossProfile(id).mobility));
+ run.advanceEnemies(.016);if(instantEnemyPattern(bossProfile(id).patterns[0])){assert.equal(boss.wind,0);assert(run.shots.length>0);}else assert(boss.wind>0);
+ assert(bossProfile(id).patterns.includes(bossProfile(id).mobility));
  signatures.add(bossProfile(id).patterns.join(','));
  const special=bossProfile(id).mobility;run.windUp(boss,special,.01);run.advanceEnemies(.02);
  if(boss.motion){let peak=0,hidden=false,rolled=false;for(let i=0;i<100&&boss.motion;i++){run.advanceEnemies(.017);peak=Math.max(peak,boss.air);hidden ||= boss.phaseHidden;rolled ||=boss.rollPose>0;}
