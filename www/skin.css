@@ -1500,3 +1500,25 @@ h2 {
 .pauseSkillDetail .art{width:3rem;height:3rem;flex:none;}
 .pauseSkillDetail h3{font-size:1rem;margin:0;}
 .pauseSkillDetail p{font-size:.82rem;margin:.25rem 0 0;}
+
+/* v1.8.12: actual safe-width control canvas, shared without any invisible
+   touch-blocking panel. Native touch scrolling in the market is independent. */
+html:has(#ui.skillMarket),body:has(#ui.skillMarket),#ui.skillMarket,#ui.skillMarket>.fill{touch-action:pan-y}
+.skillMarket .skillList,.skillMarket .skillList *,.skillMarket .skillSide,.skillMarket .skillSide *{touch-action:none}
+.skillMarket .skillList,.skillMarket .skillSide{overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch}
+.skillMarket .skillList{cursor:grab}
+.battleLayout,#skillEditor.fullEditor{
+ left:max(1.3%,env(safe-area-inset-left));right:max(1.3%,env(safe-area-inset-right));width:calc(100% - max(1.3%,env(safe-area-inset-left)) - max(1.3%,env(safe-area-inset-right)));aspect-ratio:auto;
+ --skill-diameter:min(14.1vw,3.9rem);--skill-pad:8px;
+}
+.battleSkill,.fullEditor .editorSkill,.slotHandles,.slotGhost{
+ --skill-edge:calc(var(--skill-diameter) * var(--slot-size,1) / 2 + var(--skill-pad));
+ width:calc(var(--skill-diameter) * var(--slot-size,1));max-width:none;
+ left:clamp(var(--skill-edge),var(--slot-x),calc(100% - var(--skill-edge)));
+ top:clamp(var(--skill-edge),var(--slot-y),calc(100% - var(--skill-edge)));
+}
+#skillEditor.draggingSlot .slotHandles{visibility:hidden}
+#skillEditor .editorSkill:active{transform:translate(-50%,-50%)}
+#skillEditor .editorSkill{cursor:grab}
+#skillEditor.draggingSlot .editorSkill{cursor:grabbing}
+.battleSkill:active:not(:disabled){transform:translate(-50%,-50%) scale(.96)}

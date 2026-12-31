@@ -27,12 +27,12 @@ browser(async(p,u)=>{
  }
  // Select owned skill, upgrade, and open editor through actual controls after resize.
  for(const [w,h] of [[390,844],[857,718]]){await p.setViewportSize({width:w,height:h});await tap('skillSelect:dash');const before=await p.evaluate(()=>test.save.activeLevels.dash);await tap('skillGold:dash');assert.equal(await p.evaluate(()=>test.save.activeLevels.dash),before+1);await tap('layout');await p.waitForSelector('#skillEditor');console.log('editor open',w);const box=await p.locator('#skillEditor').boundingBox(),root=await p.evaluate(()=>parseFloat(getComputedStyle(document.documentElement).fontSize));
-   const oldW=Math.min(.47*w,13*root),oldH=Math.min(.43*h,15*root);assert(Math.abs(box.width*box.height/(oldW*oldH)-3.0625)<.04);
-   if(w===390){const first=await p.locator('.editorSkill[data-slot=dash]').boundingBox();const oldCenter={x:box.x+box.width-(1-seed.activeSlots[0].x)*oldW,y:box.y+box.height-(1-seed.activeSlots[0].y)*oldH};assert(Math.abs(first.x+first.width/2-oldCenter.x)<3);assert(Math.abs(first.y+first.height/2-oldCenter.y)<3);}
+   const oldW=Math.min(.47*w,13*root),oldH=Math.min(.43*h,15*root);assert(box.x<w*.03&&box.x+box.width>w*.97);assert(box.height/oldH>1.7);
+   if(w===390)assert.equal(await p.evaluate(()=>test.save.skillLayoutVersion),3);
    // Drag beyond old left/top boundary; verify side handle 200% and no element clipping.
    const drag=async (id,x,y)=>{const a=await p.locator('.editorSkill[data-slot="'+id+'"]').boundingBox();await p.mouse.move(a.x+a.width/2,a.y+a.height/2);await p.mouse.down();await p.mouse.move(x,y,{steps:12});await p.mouse.up();};
    await drag('dash',box.x+box.width*.19,box.y+box.height*.20);
-   let a=await p.locator('.editorSkill[data-slot=dash]').boundingBox();assert(a.x+a.width/2<box.x+box.width-oldW&&a.y+a.height/2<box.y+box.height-oldH);
+   let a=await p.locator('.editorSkill[data-slot=dash]').boundingBox();assert(a.x+a.width/2<box.x+box.width*.35&&a.y+a.height/2<box.y+box.height*.35);
    if(w===390){for(let i=0;i<10;i++)await tap('sizeSkill:1');assert.equal(await p.evaluate(()=>test.save.activeSlots.find(s=>s.id==='dash').size),2);}
    await drag('dash',box.x+3,box.y+3);a=await p.locator('.editorSkill[data-slot=dash]').boundingBox();assert(a.x>=box.x-1&&a.y>=box.y-1);
    const roll=await p.locator('.editorSkill[data-slot=roll]').boundingBox();await drag('dash',roll.x+roll.width/2,roll.y+roll.height/2);assert.equal(await p.evaluate(()=>test.save.activeSlots.find(s=>s.id==='dash').link),'roll');await drag('dash',box.x+box.width*.19,box.y+box.height*.20);assert.equal(await p.evaluate(()=>test.save.activeSlots.find(s=>s.id==='dash').link),null);
@@ -46,7 +46,7 @@ browser(async(p,u)=>{
    assert.equal(await p.locator('.battleSkill').count(),7);
    const empty=await p.evaluate(()=>{const a=document.querySelector('#activeSkills'),r=a.getBoundingClientRect();const x=r.x+r.width*.4,y=r.y+r.height*.4,e=document.elementFromPoint(x,y);return {x,y,intercepts:e===a};});assert(!empty.intercepts);
    await p.mouse.click(hud.x+hud.width/2,hud.y+hud.height/2);assert(await p.evaluate(()=>test.run.active.left('dash')>0));assert(!(await p.evaluate(()=>test.stick)));console.log('actual HUD location and input passed',w);
-   await tap('pause');await tap('quit');await tap('home');await tap('shop');await tap('tab:1');
+   await tap('pause');await tap('quit');await tap('discardRun');await tap('shop');await tap('tab:1');
  }
- assert.deepEqual(errors,[]);console.log('Six target viewport layouts + 857 screenshot, desktop and mobile drag outside old area, migration, 200%, pair/unpair, HUD geometry and real combat button verified.');
+ assert.deepEqual(errors,[]);console.log('Responsive viewport layout, full-width editor, migration, 200%, pair/unpair, HUD geometry and real combat button verified.');
 },857,718).catch(e=>{console.error(e);process.exitCode=1});

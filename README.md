@@ -4,6 +4,13 @@
 
 Türkçe, dikey, tek oyunculu 3B aksiyon oyunu. Popeye ile sonsuz deniz seferinde 30 biyomu keşfet. Her biyomda dört normal ada ve bir kaptan adası var. Dalgalardan sağ çıkıp bir sonraki bölümü aç.
 
+## v1.8.12 — Takla, döner çapalar ve serbest tuş yerleşimi
+
+- Denizci Taklası başlangıçta 2,8 yerine 5,6 metre yuvarlanır; beş rütbenin artışı ve dokunulmazlığı korunur.
+- Döner Çapa ilk rütbede karşılıklı iki adet, devamında birer ek çapa verir; model yönü 180° çevrilmiştir. Eski seferlerde mevcut çapa rütbesi korunur.
+- İz Sürücü, ön/arka/yan/çapraz ve çember atışlarını seçilen hedefe yönlendirir; hızlı eğri dönüşler, iki elin bağımsız kilitleri ve ikinci rütbenin tek transfer hakkı korunur.
+- Yetenek düzenleme alanı güvenli ekran genişliğine uzanır; sürükleme başlanan parmak temasını korur, kenarlarda fiziksel boyuta göre sınırlanır, birleştirme yalnız bırakıldığında gerçekleşir. Market kaydırma ve ekran altı gerçek HUD konumu aynıdır.
+
 ## v1.8.11 — Kesintisiz boyun ve yaka
 
 - İçe aktarılan kafanın kendi boyun dokusu korunur; üst üste binen ikinci deri geometrisi kaldırıldı.

@@ -56,7 +56,7 @@ export const upgrades = [
   ['freeze', 'ice', 'Buz Kırığı', 'Vuruşların yavaşlatma ihtimali 28 puan artar.', 3],
   ['focus', 'compass', 'Keskin Nişan', 'Mermi hızı %20, hasar %15 artar.', 3],
   ['gold', 'coin', 'Ganimet', 'Şimdi 15 altın kazan. Düşen altınlar +1 verir.', 3],
-  ['anchor', 'anchor', 'Döner Çapa', 'Çevrende dönen bir çapa daha kazanırsın.', 4, 1],
+  ['anchor', 'anchor', 'Döner Çapa', 'İlk seviyede karşılıklı iki çapa, sonraki seviyelerde birer ek çapa.', 4, 1],
   ['flame', 'fire', 'Köz', 'Vuruşların 3 saniye boyunca yakar.', 3, 1],
   ['wave', 'wave', 'Gelgit', 'Belirli aralıklarla isabet eden mermi düşmanın üzerinde itici gelgit patlaması yaratır.', 3, 1],
   ['watch', 'clock', 'Hızlı Saat', 'Ispanak gücü %35 hızlı dolar.', 3, 1],
@@ -98,8 +98,9 @@ export const upgrades = [
 ].map(([id, icon, name, desc, cap, rarity = 0]) => ({ id, icon, name, desc, cap, rarity }));
 // The selection previews the offered rank; pause describes the acquired rank.
 export function upgradeDescription(u,rank){
+  if(u.id==='anchor')return rank<=1?'Karşılıklı iki döner çapa açar.':'Bir çapa daha ekler; toplam '+(rank+1)+' çapa eşit aralıklarla döner.';
   if(u.id!=='seek')return u.desc;
-  return rank>=2?'İlk hedef ölürse mermi bir kez daha gittiği yöndeki yakın bir düşmana yönelir.':'Mermi ilk hedefini takip eder. Hedef ölürse son yönünde düz ilerler.';
+  return rank>=2?'Tüm yönlerden atışlar hedefi takip eder. İlk hedef ölürse mermi bir kez daha gittiği yöndeki yakın bir düşmana yönelir.':'Her yönde atılan mermiler ilk hedefini takip eder. Hedef ölürse son yönünde düz ilerler.';
 }
 
 
@@ -627,6 +628,10 @@ export class Run {
   shot(src, kind, yaw, speed, damage, size, extra = {}) {
     if (this.shots.length >= MAX_SHOTS) return;
     const elements=extra.enemy||extra.orbit?[]:Array.from(new Set([...activeElements(this.ranks),...(extra.element?[extra.element]:[])]));
+    const seek=!!this.ranks.seek&&!extra.enemy&&!extra.orbit&&speed>0;
+    const homing=seek||!!extra.homing;
+    const target=homing?(Object.hasOwn(extra,'homingTarget')?extra.homingTarget:this.nearest(src)):null;
+    const life=extra.life??1.5;
     this.shots.push({
       kind,
       x: src.x,
@@ -644,13 +649,21 @@ export class Run {
       bounce: extra.enemy || extra.orbit ? 0 : this.ranks.ricochet,
       hits: new Set(),
       ...extra,
-      homingTarget:extra.homing?(Object.hasOwn(extra,'homingTarget')?extra.homingTarget:this.nearest(src)):null,
-      seekRemaining:extra.homing&&!extra.enemy&&!extra.orbit&&this.ranks.seek>=2?1:0,
+      homing,homingTarget:target,
+      // Enough travel time for a visibly curved side/rear launch; no target switching at rank 1.
+      life:seek&&target?Math.max(life,distance(src,target)/Math.max(.1,speed)+.55):life,
+      seekRemaining:homing&&!extra.enemy&&!extra.orbit&&this.ranks.seek>=2?1:0,
       elements,elementMask:elementMask(elements),element:elements[0]||'',
     });
   }
   addAnchor() {
-    this.shot(this.player, 'anchor', 0, 0, 0, 0.27, { life: Infinity, orbit: this.ranks.anchor });
+    const count=this.ranks.anchor?this.ranks.anchor+1:0;
+    const existing=this.shots.filter(s=>s.orbit);
+    for(let i=existing.length;i<count;i++){
+      if(this.shots.length>=MAX_SHOTS){const index=this.shots.findIndex(s=>!s.orbit&&!s.enemy);if(index<0)break;this.shots.splice(index,1);}
+      this.shot(this.player,'anchor',0,0,0,.27,{life:Infinity,orbit:i+1});
+    }
+    for(const [i,s] of this.shots.filter(s=>s.orbit).entries())s.orbit=i+1;
   }
   fireVolley(target, power = 1) {
     const p = this.player, r = this.ranks, w = weapons[this.weapon], dmg = this.damage() / 16;
@@ -699,7 +712,7 @@ export class Run {
           life: lifetime,
           pierce: this.weapon === 2 || this.weapon === 3 ? 0 : (this.weapon === 1 ? 3 : 0) + r.pierce,
           bounce: r.ricochet,
-          homing: Boolean(r.seek) && this.weapon !== 2,
+          homing: Boolean(r.seek),
           homingTarget:enemy,
           turnRate: 2.2 + 1.7 * r.seek,
           range: Math.max(1, distance(enemy, src)),
@@ -721,7 +734,7 @@ export class Run {
     if(r.diagonal)for(let k=0;k<4;k++)for(let j=0;j<r.diagonal;j++)extra(a+Math.PI/4+k*Math.PI/2,(j-(r.diagonal-1)/2)*.22,.58);
     if(r.crescent&&volleyNumber%3===0){const count=3+2*r.crescent;for(let i=0;i<count;i++)extra(a+(i-(count-1)/2)*Math.PI*.88/(count-1),0,.54);}
     if (r.surge && volleyNumber % 4 === 0){const count=4+4*r.surge;
-      for (let i = 0; i < count; i++) this.shot(p, 'fire', a + i * TAU / count, 13, 19 * dmg, 0.16, { element: 'firebrand', life: 2.25 });
+      for (let i = 0; i < count; i++) this.shot(p, 'fire', a + i * TAU / count, 13, 19 * dmg, 0.16, { element: 'firebrand', life: 2.25, homingTarget:target });
     }
   }
   attackPlayer() {
@@ -769,7 +782,7 @@ export class Run {
           n = hits;
         }
       }
-      this.shot(p, 'bomb', bearing(p, best), 8, 37 * dmg, 0.26, { range: distance(p, best) });
+      this.shot(p, 'bomb', bearing(p, best), 8, 37 * dmg, 0.26, { range: distance(p, best),homingTarget:best });
     }
     if (r.fish && !this.clock.fish) {
       this.clock.fish = 2;
@@ -969,10 +982,10 @@ export class Run {
       s.age += dt;
       s.life -= dt;
       if (s.orbit) {
-        const a = 3.75 * this.time + (TAU * s.orbit) / this.ranks.anchor;
+        const a = 3.75 * this.time + (TAU * (s.orbit-1)) / (this.ranks.anchor+1);
         s.x = p.x + sin(a) * 1.8;
         s.z = p.z + cos(a) * 1.8;
-        s.yaw = a;
+        s.yaw = a+Math.PI;
         s.damage = this.damage() * 0.87;
         if (s.age > 0.36) {
           s.age = 0;
@@ -986,7 +999,7 @@ export class Run {
         }
         if (s.bounceTarget) {
           s.yaw = bearing(s, s.bounceTarget);
-        } else if (s.homing && s.age > 0.14 && !s.didBounce) {
+        } else if (s.homing && s.age > (this.ranks.seek ? .04 : .14) && !s.didBounce && !s.returning) {
           // Rank 1 retains its heading on target death. Rank 2 gets one
           // forward, local transfer; ordinary ricochet remains independent.
           const target = s.homingTarget;
@@ -995,11 +1008,12 @@ export class Run {
             if(target.hp<=0)this.transferSeek(s,target);
           }
           if(s.homingTarget){
-            const delta = bearing(s, target) - s.yaw;
-            s.yaw += clamp(Math.atan2(sin(delta), cos(delta)), -dt * (s.turnRate || 9), dt * (s.turnRate || 9));
+            const lock=s.homingTarget,delta=bearing(s,lock)-s.yaw;
+            const turn=this.ranks.seek?Math.max(19,s.turnRate||0,2.4*s.speed/Math.max(.15,distance(s,lock))):s.turnRate||9;
+            s.yaw += clamp(Math.atan2(sin(delta), cos(delta)), -dt*turn, dt*turn);
           }
         }
-        if (s.kind === 'boomerang' && !s.bounceTarget && (s.returning || s.age >= 0.79 * (1 + 0.15 * this.ranks.range) || hypot(s.x, s.z) > this.arenaRadius + 0.5)) {
+        if (s.kind === 'boomerang' && !s.bounceTarget && (s.returning || s.age >= 0.79 * (1 + 0.15 * this.ranks.range) && !(this.ranks.seek&&s.homingTarget?.hp>0&&!s.hits.has(s.homingTarget)&&s.life>.45) || hypot(s.x, s.z) > this.arenaRadius + 0.5)) {
           if (!s.returning) {
             s.hits.clear();
             s.returning = true;
@@ -1016,7 +1030,7 @@ export class Run {
         if (s.kind === 'bomb') {
           const f = Math.min(1, (s.age * s.speed) / Math.max(0.01, s.range));
           s.y = (1-f)*s.originY + 0.25*f + sin(f * Math.PI) * 1.3;
-          if (f === 1 && !s.bounceTarget) {
+          if (f === 1 && !s.bounceTarget && !(this.ranks.seek&&s.homingTarget?.hp>0&&!s.hits.has(s.homingTarget)&&s.life>dt)) {
             this.impactBomb(s);
             continue;
           }

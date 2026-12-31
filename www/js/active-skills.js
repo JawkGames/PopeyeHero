@@ -3,7 +3,7 @@
 const s=(id,name,desc,price,cooldown,duration=0,kind='power')=>({id,name,desc,price,cooldown,duration,kind,icon:'active-'+id});
 export const ACTIVE_SKILLS=[
  s('dash','Rüzgâr Atılışı','Baktığın yöne hızla atıl; kısa süre darbelerden korun.',240,9,.28,'hareket'),
- s('roll','Denizci Taklası','Yerde öne yuvarlan, küçük düşmanları it.',300,12,.48,'hareket'),
+ s('roll','Denizci Taklası','5,6 metre öne yuvarlan; takla boyunca dokunulmaz ol ve küçük düşmanları it.',300,12,.48,'hareket'),
  s('spinach','Ispanak Gücü','Güçlen, bağışıklık kazan ve düşmanları it.',480,20,4,'güç'),
  s('sprint','Yelken Koşusu','Kısa süre hareketin hızlanır; atılış mesafesi artar.',280,14,4,'hareket'),
  s('stealth','Sis Pelerini','Görünmez ol; düşmanlar durup seni arar.',520,24,2.8,'savunma'),
@@ -40,40 +40,45 @@ export const skillDef=id=>ACTIVE_SKILLS.find(x=>x.id===id);
 export const skillGold=(id,level)=>Math.round((skillDef(id)?.price||0)*2**Math.max(0,level));
 export const skillAdCount=level=>2**Math.max(0,level);
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
-// The editor and battle HUD share an anchored area 1.75× in each dimension.
-// Transform the former normalized coordinates about the fixed bottom-right
-// corner; existing buttons retain their exact screen centers and footprint.
-export const SKILL_REGION_SCALE=1.75, SKILL_LAYOUT_VERSION=2;
-export function migrateSkillLayout(save){
- if(save.skillLayoutVersion>=SKILL_LAYOUT_VERSION)return false;
- for(const key of ['activeSlots','pendingActiveSlots']){
-  if(!Array.isArray(save[key]))continue;
-  save[key]=save[key].map(s=>s&&typeof s==='object'?{...s,
-   x:Number.isFinite(s.x)?1-(1-s.x)/SKILL_REGION_SCALE:s.x,
-   y:Number.isFinite(s.y)?1-(1-s.y)/SKILL_REGION_SCALE:s.y
-  }:s);
- }
+// v3 spans the full safe width. v1→v2 was a right-anchored 1.75×
+// expansion; preserve the old right-anchored position when expanding again.
+export const SKILL_REGION_SCALE=1.75, SKILL_LAYOUT_VERSION=3;
+export function migrateSkillLayout(save,widthRatio=1){
+ const version=+save.skillLayoutVersion||0;
+ if(version>=SKILL_LAYOUT_VERSION)return false;
+ const migrate=list=>Array.isArray(list)?list.map(s=>s&&typeof s==='object'?{...s,
+   x:Number.isFinite(s.x)?1-(1-s.x)/(version<2?SKILL_REGION_SCALE:1)/widthRatio:s.x,
+   y:Number.isFinite(s.y)?1-(1-s.y)/(version<2?SKILL_REGION_SCALE:1):s.y
+ }:s):list;
+ for(const key of ['activeSlots','pendingActiveSlots'])save[key]=migrate(save[key]);
+ if(save.runCheckpoint?.active?.slots)save.runCheckpoint.active.slots=migrate(save.runCheckpoint.active.slots);
  save.skillLayoutVersion=SKILL_LAYOUT_VERSION;return true;
 }
-export const SLOT_SPOTS=[[.85,.86],[.54,.69],[.85,.48],[.54,.31],[.85,.13],[.22,.85],[.22,.46]];
+export const SLOT_SPOTS=[[.86,.84],[.64,.67],[.86,.48],[.64,.29],[.86,.14],[.42,.84],[.42,.46]];
 const SLOT_EDGE=.15/SKILL_REGION_SCALE;
 const spots=SLOT_SPOTS;
 const scaleOf=s=>clamp(Number.isFinite(+s.size)?+s.size:1,.5,2);
-function positionSlot(s,x=s.x,y=s.y){
-  s.size=scaleOf(s);const margin=SLOT_EDGE*s.size,vertical=margin;
-  s.x=clamp(x,margin,1-margin);s.y=clamp(y,vertical,1-vertical);return s;
+// The viewport's physical dimensions are used for collision/snap distance,
+// never the stretched normalized coordinate plane.
+const defaultGeometry={width:1,height:1,diameter:2*SLOT_EDGE,padding:0};
+const edges=(s,g)=>[Math.min(.49,(g.diameter*scaleOf(s)/2+g.padding)/g.width),Math.min(.49,(g.diameter*scaleOf(s)/2+g.padding)/g.height)];
+function positionSlot(s,x=s.x,y=s.y,g=null){
+ s.size=scaleOf(s);const [mx,my]=g?edges(s,g):[0,0];
+ s.x=clamp(x,mx,1-mx);s.y=clamp(y,my,1-my);return s;
 }
-function placePair(a,b){
-  const offset=.14/SKILL_REGION_SCALE*(scaleOf(a)+scaleOf(b))/2;
-  const roomL=b.x-SLOT_EDGE*scaleOf(a),roomR=1-SLOT_EDGE*scaleOf(a)-b.x;
-  const sign=a.x<b.x&&roomL>=offset?-1:a.x>b.x&&roomR>=offset?1:roomR>=roomL?1:-1;
-  positionSlot(a,b.x+sign*offset,b.y);
+const separation=(a,b,g)=>Math.hypot((a.x-b.x)*g.width,(a.y-b.y)*g.height);
+function placePair(a,b,g=defaultGeometry){
+ const offset=g.diameter*.47*(scaleOf(a)+scaleOf(b))/2/g.width;
+ const [mx]=edges(a,g);
+ const roomL=b.x-mx,roomR=1-mx-b.x;
+ const sign=a.x<b.x&&roomL>=offset?-1:a.x>b.x&&roomR>=offset?1:roomR>=roomL?1:-1;
+ positionSlot(a,b.x+sign*offset,b.y,g);
 }
-export function resizeSkillSlot(slots,id,delta){
+export function resizeSkillSlot(slots,id,delta,g=defaultGeometry){
  const s=slots.find(x=>x.id===id);if(!s)return false;
- s.size=clamp(Math.round((scaleOf(s)+delta)*100)/100,.5,2);positionSlot(s);
+ s.size=clamp(Math.round((scaleOf(s)+delta)*100)/100,.5,2);positionSlot(s,s.x,s.y,g);
  const other=slots.find(a=>a.id===s.link&&a.link===s.id);
- if(other)placePair(s,other);
+ if(other){positionSlot(other,other.x,other.y,g);placePair(s,other,g);}
  return s.size;
 }
 
@@ -132,12 +137,12 @@ export function unequipSkill(save,id){
  save.pendingActiveSlots=[...(save.pendingActiveSlots||[]).filter(s=>s.id!==id),{...slot,link:null}];
  save.activeSlots=save.activeSlots.filter(s=>s.id!==id);
 }
-export function moveSkillSlot(slots,id,x,y,snap=true){
+export function moveSkillSlot(slots,id,x,y,snap=true,g=defaultGeometry){
  const a=slots.find(s=>s.id===id);if(!a)return {link:null};
- const was=unpair(slots,id);positionSlot(a,x,y);
- if(snap){const target=slots.filter(s=>s!==a).sort((b,c)=>Math.hypot(b.x-a.x,b.y-a.y)-Math.hypot(c.x-a.x,c.y-a.y))[0];
-   if(target&&Math.hypot(target.x-a.x,target.y-a.y)<.17/SKILL_REGION_SCALE*(scaleOf(a)+scaleOf(target))/2){
-     unpair(slots,target.id);placePair(a,target);a.link=target.id;target.link=a.id;
+ const was=unpair(slots,id);positionSlot(a,x,y,g);
+ if(snap){const candidate=slots.filter(s=>s!==a).map(s=>({slot:s,at:positionSlot({...s},s.x,s.y,g)})).sort((b,c)=>separation(b.at,a,g)-separation(c.at,a,g))[0];
+   if(candidate&&separation(candidate.at,a,g)<g.diameter*.53*(scaleOf(a)+scaleOf(candidate.slot))/2){
+     const target=candidate.slot;positionSlot(target,target.x,target.y,g);unpair(slots,target.id);placePair(a,target,g);a.link=target.id;target.link=a.id;
    }
  }
  return {link:a.link,unlinked:was&&!a.link};
@@ -203,7 +208,7 @@ export class ActiveSkills {
    r.emit('activeSkill',p.x,p.z,{id,rank:this.levels[id]});
    switch(id){
     case 'dash':this.motionStart(id,2.3*f,v.duration);p.invul=Math.max(p.invul,v.duration+.10);break;
-    case 'roll':this.motionStart(id,2.8*f,v.duration);p.invul=Math.max(p.invul,v.duration+.10);r.explode(p.x,p.z,1.4*f,damage*.55,true,'blast');break;
+    case 'roll':this.motionStart(id,5.6*f,v.duration);p.invul=Math.max(p.invul,v.duration+.10);r.explode(p.x,p.z,1.4*f,damage*.55,true,'blast');break;
     case 'spinach':
       p.power=v.duration+(r.ranks.fury||0)*2;p.invul=Math.max(p.invul,p.power);
       r.emit('skill',p.x,p.z,p.power);r.explode(p.x,p.z,3.5*f,damage*2.2*f,true);

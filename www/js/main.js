@@ -60,7 +60,14 @@ const save = {
 };
 save.graphicsTier=graphicsLevel(save.graphicsTier);
 hydrateClasses(save);
-migrateSkillLayout(save);hydrateActive(save);hydrateEquipment(save);hydrateEnergy(save);
+// Resolve the real safe-width region once so older layouts keep their
+// screen position rather than jumping when switching to full-width placement.
+function skillWidthRatio(){
+ const probe=document.createElement('div');probe.className='battleLayout';probe.style.visibility='hidden';
+ ui.appendChild(probe);const width=probe.getBoundingClientRect().width;probe.remove();
+ return Math.max(1,width/Math.max(1,Math.min(innerWidth*.8225,parseFloat(getComputedStyle(document.documentElement).fontSize)*22.75)));
+}
+migrateSkillLayout(save,skillWidthRatio());hydrateActive(save);hydrateEquipment(save);hydrateEnergy(save);
 if(!validCheckpoint(save.runCheckpoint))delete save.runCheckpoint;
 const previewUnlock=createPreviewUnlock({hostname:location.hostname,native:!!window.Capacitor?.isNativePlatform?.(),storage:sessionStorage});
 const hasClass=id=>previewUnlock.active||save.classOwned.includes(id);
@@ -148,9 +155,12 @@ function releaseStick() {
 }
 function release() { held.clear(); releaseStick(); }
 function display(id, body, cls = 'backdrop') {
+  if(skillDrag){save.activeSlots=skillDrag.oldSlots;skillDrag=null;}
+  listDrag=null;cancelAnimationFrame(scrollMomentum);
   page = id;
   panel = '';
   release();
+  ui.classList.toggle('skillMarket',id==='shop'&&body.includes('class="skillShop"'));
   ui.innerHTML = '<section class="fill ' + cls + '">' + body + '</section>';
   $('#toast').classList.remove('on');
 }
@@ -220,7 +230,7 @@ function goHome() {
       btn('shop', img('harbor-market') + 'Tersane') +
       btn('book', img('book') + 'Günlük') +
       btn('tasks', img('chest') + 'Görevler', goals().some((g) => g.ready) ? 'notice' : '') +
-      '</nav><small class="build-label">v1.8.11</small>',
+      '</nav><small class="build-label">v1.8.12</small>',
     'home',
   );
 }
@@ -331,21 +341,27 @@ function colors(i=save.outfit) {
     'shade',
   );
 }
-let selectedSkill='dash', skillDrag=null, pendingSkillReward=null, pendingReplace=null,selectedLayout=null,layoutScroll=0;
+let selectedSkill='dash', skillDrag=null, listDrag=null, scrollMomentum=0, suppressSkillClick=false, pendingSkillReward=null, pendingReplace=null,selectedLayout=null,layoutScroll=0;
 const activeLevel=id=>skillLevel(save,id,previewUnlock.active);
+const slotPosition=(x,y,size=1)=>'--slot-x:'+x*100+'%;--slot-y:'+y*100+'%;--slot-size:'+size;
+function slotGeometry(box,node=box.querySelector('.editorSkill')){
+ const r=box.getBoundingClientRect(),style=getComputedStyle(box);
+ const size=Number(node?.style.getPropertyValue('--slot-size'))||1;
+ return {width:r.width,height:r.height,diameter:node?node.getBoundingClientRect().width/size:Math.min(innerWidth*.141,parseFloat(getComputedStyle(document.documentElement).fontSize)*3.9),padding:parseFloat(style.getPropertyValue('--skill-pad'))||8};
+}
 function slotMarkup(slots,editor=false){
   return slots.map((slot,i)=>{
     const skill=skillDef(slot.id),level=editor?activeLevel(slot.id):run.active.levels[slot.id];
     const linked=!!slot.link, label=skill.name+' · '+level+'/5'+(linked?' · Birlikte çalışır':'');
     return '<button class="activeSlot '+(editor?'editorSkill':'battleSkill')+(linked?' linked':'')+(editor&&selectedLayout===slot.id?' chosenSlot':'')+'" data-slot="'+slot.id+'" '+
-      (editor?'':'data-cmd="skillUse:'+slot.id+'"')+' style="left:'+slot.x*100+'%;top:'+slot.y*100+'%;--slot-size:'+(slot.size||1)+';--charge:100%" aria-label="'+label+'" title="'+label+'">'+
+      (editor?'':'data-cmd="skillUse:'+slot.id+'"')+' style="'+slotPosition(slot.x,slot.y,slot.size||1)+';--charge:100%" aria-label="'+label+'" title="'+label+'">'+
       img(skill.icon)+'<b>'+(editor?level:'')+'</b>'+(linked?'<em>↔</em>':'')+'</button>';
   }).join('');
 }
 const capacity=()=>slotCapacity(save,previewUnlock.active);
 function slotGhosts(){
  const labels=['Başlangıç',...SLOT_MILESTONES.map(n=>String(n)), 'Reklam'];
- return SLOT_SPOTS.map(([x,y],i)=>{const open=previewUnlock.active||i===0||(i===6?save.slotAdProgress>=3:save.cleared>=SLOT_MILESTONES[i-1]);if(open)return '';const style='style="left:'+x*100+'%;top:'+y*100+'%"';return i===6?btn('slotAd',img('chest')+'<small>'+save.slotAdProgress+'/3</small>','slotGhost adGhost',style+' aria-label="Üç ödüllü reklam ile ek tuş"'):'<div class="slotGhost" '+style+' title="'+labels[i]+'. bölümü tamamla">'+img('lock')+'<small>'+labels[i]+'</small></div>';}).join('');
+ return SLOT_SPOTS.map(([x,y],i)=>{const open=previewUnlock.active||i===0||(i===6?save.slotAdProgress>=3:save.cleared>=SLOT_MILESTONES[i-1]);if(open)return '';const style='style="'+slotPosition(x,y)+'"';return i===6?btn('slotAd',img('chest')+'<small>'+save.slotAdProgress+'/3</small>','slotGhost adGhost',style+' aria-label="Üç ödüllü reklam ile ek tuş"'):'<div class="slotGhost" '+style+' title="'+labels[i]+'. bölümü tamamla">'+img('lock')+'<small>'+labels[i]+'</small></div>';}).join('');
 }
 function skillShopMarkup(){
   const def=skillDef(selectedSkill)||ACTIVE_SKILLS[0], lv=activeLevel(def.id),own=lv>0,equipped=save.activeSlots.some(s=>s.id===def.id),max=lv>=5,pending=save.pendingActiveSlots.some(s=>s.id===def.id);
@@ -368,11 +384,11 @@ function skillShopMarkup(){
 function layoutEditor(open=true){
   if(open){layoutScroll=$('.skillList')?.scrollTop||0;selectedLayout=save.activeSlots.some(s=>s.id===selectedLayout)?selectedLayout:save.activeSlots[0]?.id;playfield('play',isle,equippedWeapon());world.hero.position.set(0,.012,0);world.hero.scale.setScalar(.56);world.hero.rotation.y=0;}
   const selected=save.activeSlots.find(s=>s.id===selectedLayout);
-  const handles=selected?'<div class="slotHandles" style="left:'+selected.x*100+'%;top:'+selected.y*100+'%;--slot-size:'+(selected.size||1)+'">'+
+  const handles=selected?'<div class="slotHandles" style="'+slotPosition(selected.x,selected.y,selected.size||1)+'">'+
     btn('sizeSkill:-1',img('ui-minus','uiGlyph'),'sizeHandle minus','aria-label="Seçili yeteneği küçült"')+
     btn('sizeSkill:1',img('ui-plus','uiGlyph'),'sizeHandle plus','aria-label="Seçili yeteneği büyüt"')+'</div>':'';
   display('layout',header('Tuş yerleşimi','layoutDone',btn('layoutDone',img('ui-check','uiGlyph')+' Tamam','small yellow'))+
-     '<div class="layoutInstruction"><h2>Tuşları istediğiniz gibi ayarlayın</h2><p>Bir tuşu seç ve + / − ile boyutunu ayarla. Basılı tutup sürükle. İki tuşu birbirine yaklaştırarak birlikte çalıştır.</p>'+
+     '<div class="layoutInstruction"><h2>Tuşları istediğiniz gibi ayarlayın</h2><p>Bir tuşu seç ve + / − ile boyutunu ayarla. Alt alanın tamamında basılı tutup sürükle. İki tuşu üst üste getirerek birlikte çalıştır.</p>'+
      (selected?'<b>'+skillDef(selected.id).name+' · '+Math.round((selected.size||1)*100)+'%</b>':'<b>Önce Tersanede bir yetenek tak.</b>')+'</div>'+
      '<div id="skillEditor" class="skillLayout battleLayout fullEditor">'+slotGhosts()+slotMarkup(save.activeSlots,true)+handles+'</div>','layoutScreen');
 }
@@ -566,7 +582,7 @@ function renderSettings(){
       (!adsNative()&&location.hostname!=='appassets.androidplatform.net'&&location.protocol!=='file:'?btn('fullscreen',img('ui-fullscreen','uiGlyph')+' Tam ekran · O','option'):'')+
       btn('help', 'Nasıl oynanır?', 'option yellow') +
       btn('applySettings', img('ui-check','uiGlyph')+' Tamam', 'action go') +
-      btn('cancelSettings',img('ui-back','uiGlyph')+' Geri','option')+'<small>Jawk · Popeye Hero 1.8.11</small>',
+      btn('cancelSettings',img('ui-back','uiGlyph')+' Geri','option')+'<small>Jawk · Popeye Hero 1.8.12</small>',
   );
 }
 function help() {
@@ -1085,7 +1101,7 @@ Object.assign(actions, {
   },
   layout:()=>layoutEditor(true),
   layoutDone:endLayout,
-  sizeSkill:k=>{if(selectedLayout){resizeSkillSlot(save.activeSlots,selectedLayout,k*.1);store();layoutEditor(false);}},
+  sizeSkill:k=>{if(selectedLayout){resizeSkillSlot(save.activeSlots,selectedLayout,k*.1,slotGeometry($('#skillEditor'),document.querySelector('.chosenSlot')));store();layoutEditor(false);}},
   skillSelect:id=>{if(skillDef(id)){selectedSkill=id;refreshSkills();}},
   skillGold:id=>{
     if(adPending||previewUnlock.active)return;
@@ -1256,6 +1272,7 @@ function bind() {
   ui.addEventListener('click', (e) => {
     let b = e.target.closest('[data-cmd]');
     if (!b || b.disabled) return;
+    if(suppressSkillClick&&b.closest('.skillList,.skillSide')){suppressSkillClick=false;return;}
     let [name, v] = b.dataset.cmd.split(':');
     // Battle abilities are consumed on pointerdown, and keyboard/programmatic
     // activation still arrives as a detail=0 click. Never cast twice.
@@ -1279,9 +1296,16 @@ function bind() {
     const node=e.target.closest('.editorSkill');
     if(node&&!panel&&page==='layout'){
       const slot=save.activeSlots.find(s=>s.id===node.dataset.slot),box=$('#skillEditor');
-      if(!slot||!box)return;
+      if(!slot||!box||skillDrag)return;
       e.preventDefault();try{node.setPointerCapture(e.pointerId);}catch{}
-      selectedLayout=slot.id;skillDrag={id:e.pointerId,slot:slot.id,node,box,x:e.clientX,y:e.clientY,moved:false,original:slot.link,oldSlots:save.activeSlots.map(s=>({...s}))};return;
+      const rect=node.getBoundingClientRect();
+      selectedLayout=slot.id;skillDrag={id:e.pointerId,slot:slot.id,node,box,x:e.clientX,y:e.clientY,dx:e.clientX-(rect.left+rect.width/2),dy:e.clientY-(rect.top+rect.height/2),g:slotGeometry(box,node),moved:false,original:slot.link,oldSlots:save.activeSlots.map(s=>({...s}))};return;
+    }
+    const list=e.target.closest('.skillList,.skillSide');
+    if(list&&page==='shop'&&tab===1&&!panel){
+      if(listDrag)return;
+      cancelAnimationFrame(scrollMomentum);suppressSkillClick=false;
+      listDrag={id:e.pointerId,list,y:e.clientY,top:list.scrollTop,moved:false,touch:e.pointerType==='touch',lastY:e.clientY,lastTime:performance.now(),velocity:0};return;
     }
     if (e.target.closest('button') || panel) return;
     if (page === 'play' && !stick) {
@@ -1290,31 +1314,55 @@ function bind() {
       move(e);
     } else if (['map', 'mob'].includes(page)) swipe = { x: e.clientX, id: e.pointerId };
   });
+  const dragSlot=(e,d)=>{
+    const rect=d.box.getBoundingClientRect();
+    if(!d.moved&&Math.hypot(e.clientX-d.x,e.clientY-d.y)<3)return;
+    if(!d.moved){d.moved=true;unpair(save.activeSlots,d.slot);d.box.classList.add('draggingSlot');}
+    moveSkillSlot(save.activeSlots,d.slot,(e.clientX-d.dx-rect.left)/rect.width,(e.clientY-d.dy-rect.top)/rect.height,false,d.g);
+    const slot=save.activeSlots.find(s=>s.id===d.slot);
+    d.node.style.setProperty('--slot-x',slot.x*100+'%');d.node.style.setProperty('--slot-y',slot.y*100+'%');d.node.style.zIndex=10;
+  };
   addEventListener('pointermove',e=>{
-    if(skillDrag?.id===e.pointerId){
-      const d=skillDrag,rect=d.box.getBoundingClientRect();
-      if(!d.moved&&Math.hypot(e.clientX-d.x,e.clientY-d.y)<6)return;
-      if(!d.moved){d.moved=true;unpair(save.activeSlots,d.slot);}
-      moveSkillSlot(save.activeSlots,d.slot,(e.clientX-rect.left)/rect.width,(e.clientY-rect.top)/rect.height,false);
-      const slot=save.activeSlots.find(s=>s.id===d.slot);
-      d.node.style.left=slot.x*100+'%';d.node.style.top=slot.y*100+'%';d.node.style.zIndex=9;return;
+    if(skillDrag?.id===e.pointerId){dragSlot(e,skillDrag);return;}
+    if(listDrag?.id===e.pointerId){
+      const d=listDrag;
+      if(!d.moved&&Math.abs(e.clientY-d.y)<5)return;
+      if(!d.moved){d.moved=true;suppressSkillClick=true;try{d.list.setPointerCapture(e.pointerId);}catch{}}
+      const now=performance.now(),elapsed=Math.max(8,now-d.lastTime);
+      d.velocity=.45*d.velocity+.55*(d.lastY-e.clientY)/elapsed;d.lastY=e.clientY;d.lastTime=now;
+      d.list.scrollTop=d.top+d.y-e.clientY;e.preventDefault();return;
     }
     move(e);
   });
-  for (let name of ['pointerup', 'pointercancel'])
+  for (let name of ['pointerup', 'pointercancel','lostpointercapture'])
     addEventListener(name, (e) => {
       if(skillDrag?.id===e.pointerId){
         const d=skillDrag;skillDrag=null;
-        if(name==='pointercancel'){save.activeSlots=d.oldSlots;layoutEditor(false);return;}
+        if(name!=='pointerup'){save.activeSlots=d.oldSlots;layoutEditor(false);return;}
+        dragSlot(e,d);
         if(d.moved){
           const slot=save.activeSlots.find(s=>s.id===d.slot);
-          const result=moveSkillSlot(save.activeSlots,d.slot,slot.x,slot.y,name==='pointerup');
+          const result=moveSkillSlot(save.activeSlots,d.slot,slot.x,slot.y,true,d.g);
           store();layoutEditor(false);
           if(result.link)toast('Bu iki tuş artık birlikte çalışır.');
           else if(d.original)toast('Tuşlar ayrıldı.');
         }else layoutEditor(false);
         return;
       }
+      if(listDrag?.id===e.pointerId){
+        const d=listDrag;
+        // Transferring implicit touch capture from a card to its scroll panel
+        // emits lostpointercapture on the CARD; that does not end the drag.
+        if(name==='lostpointercapture'&&e.target!==d.list)return;
+        listDrag=null;
+        if(name==='pointerup'&&d.moved&&d.touch&&performance.now()-d.lastTime<100){
+          let speed=Math.max(-1.8,Math.min(1.8,d.velocity)),last=performance.now();
+          const coast=now=>{if(!d.list.isConnected||listDrag)return;const dt=Math.min(34,now-last);last=now;const before=d.list.scrollTop;d.list.scrollTop+=speed*dt;speed*=Math.pow(.90,dt/16);if(Math.abs(speed)>.035&&Math.abs(d.list.scrollTop-before)>.1)scrollMomentum=requestAnimationFrame(coast);};
+          scrollMomentum=requestAnimationFrame(coast);
+        }
+        return;
+      }
+      if(name==='lostpointercapture')return;
       if (stick?.id === e.pointerId) releaseStick();
       if (swipe?.id === e.pointerId) {
         if (page === 'map' && name === 'pointerup' && Math.abs(e.clientX - swipe.x) > 55)
