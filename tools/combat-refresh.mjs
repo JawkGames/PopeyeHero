@@ -1,3 +1,4 @@
+import { BOSS_BALANCE } from '../www/js/bosses.js';
 import assert from 'node:assert/strict';
 import {Run,upgrades,enemyAgeSpeed,speciesSpeed,instantEnemyPattern,DRAFT_SIZE,GEM_XP_MULTIPLIER,offensiveCard} from '../www/js/combat.js';
 import {MAX_DROPS} from '../www/js/arena.js';
@@ -39,7 +40,7 @@ import {creatures} from '../www/js/creatures.js';
 const signatures=new Set();
 for(const id of BOSS_ORDER){
  const run=new Run(5),boss=run.spawnEnemy(id,0,11,true);run.boss=boss;boss.cd=0;
- assert.equal(boss.maxHp,Math.round(11.2*Math.round((660+run.local*50)*run.difficulty)));
+ assert.equal(boss.maxHp,Math.round(11.2*BOSS_BALANCE.health*Math.round((660+run.local*50)*run.difficulty)));
  run.advanceEnemies(.016);if(instantEnemyPattern(bossProfile(id).patterns[0])){assert.equal(boss.wind,0);assert(run.shots.length>0);}else assert(boss.wind>0);
  assert(bossProfile(id).patterns.includes(bossProfile(id).mobility));
  signatures.add(bossProfile(id).patterns.join(','));
@@ -50,4 +51,4 @@ for(const id of BOSS_ORDER){
 }
 assert(signatures.size>=30);
 const roles=new Set(creatures.filter(c=>!c.boss&&c.special).map(c=>c.special));assert(roles.has('blinkdash')&&roles.has('pounce')&&roles.has('rollrush')&&roles.has('brace')&&roles.has('sidestep'));
-console.log('33 captains doubled health and unique attack books, jump/roll/phase/meteor/shockwave coverage; enemy roster abilities verified.');
+console.log('33 captains reinforced health and unique attack books, jump/roll/phase/meteor/shockwave coverage; enemy roster abilities verified.');

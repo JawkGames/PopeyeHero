@@ -15,10 +15,10 @@ browser(async(p,u)=>{
  await p.keyboard.down('KeyD');await p.waitForTimeout(600);await p.keyboard.up('KeyD');await p.waitForFunction(()=>JSON.parse(localStorage.getItem('popeye-hero-v1')).runCheckpoint.state.time>0,null,{timeout:15000});await tap('pause');await panel('pause');
  // Controlled scenario, then actual page reload from persisted sync write.
  const old=await p.evaluate(()=>{const r=test.run;r.time=33.25;r.player.hp=63;r.player.x=2.4;r.player.z=-3;r.gold=91;r.level=4;r.ranks.punch=2;r.xp=2.6;test.store();return JSON.parse(localStorage.getItem('popeye-hero-v1')).runCheckpoint;});
- await p.reload({waitUntil:'domcontentloaded',timeout:90000});await page('home');assert.equal(await energy(),0);await tap('resumeRun');await page('play');await panel('pause');
+ await p.reload({waitUntil:'domcontentloaded',timeout:90000});await page('home');assert.equal(await energy(),0);await tap('savedRunChoice');await panel('savedRunChoice');await tap('resumeRun');await page('play');await panel('pause');
  const resumed=await p.evaluate(()=>{const r=test.run;return {stage:r.stage,time:r.time,hp:r.player.hp,x:r.player.x,z:r.player.z,gold:r.gold,level:r.level,punch:r.ranks.punch,xp:r.xp}});
  assert.deepEqual(resumed,{stage:old.stage,time:33.25,hp:63,x:2.4,z:-3,gold:91,level:4,punch:2,xp:2.6});assert.equal(await energy(),0);console.log('Paid attempt restored from a full page reload, no extra energy.');
- await tap('quit');await tap('saveAndHome');await page('home');await tap('resumeRun');await panel('pause');assert.equal(await energy(),0);
+ await tap('quit');await tap('saveAndHome');await page('home');await tap('savedRunChoice');await panel('savedRunChoice');await tap('resumeRun');await panel('pause');assert.equal(await energy(),0);
  await tap('quit');await tap('discardRun');await page('home');assert.equal(await p.evaluate(()=>!!test.save.runCheckpoint),false);
  await tap('energy');await panel('energy');await tap('energyAd:1');await panel('adOffer');await watch('Ödüllü geçiş',false);await panel('adOffer');assert.equal(await energy(),0);await tap('adSkip');await panel('energy');
  await tap('energyAd:1');await panel('adOffer');await advance();await watch('Ödüllü geçiş',true);await panel('energy');assert.equal(await energy(),1);

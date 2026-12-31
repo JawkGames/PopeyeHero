@@ -1,3 +1,4 @@
+import { BOSS_BALANCE } from '../www/js/bosses.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {classes,classById,hydrateClasses,unlockClass,finishReward} from '../www/js/classes.js';
@@ -31,7 +32,7 @@ for(let stage=1;stage<=450;stage++){
  const x=new Run(stage);
  if(stage%5!==0){assert.equal(bossForStage(stage),null);continue;}
  const boss=x.spawnEnemy(bossForStage(stage),0,5,true);
- assert.equal(boss.maxHp,Math.round(11.2*Math.round((660+x.local*50)*x.difficulty)));
+ assert.equal(boss.maxHp,Math.round(11.2*BOSS_BALANCE.health*Math.round((660+x.local*50)*x.difficulty)));
 }
 const bins=[0,0,0,0];for(let i=0;i<10000;i++)bins[rollTier((i+.5)/10000)]++;
 assert.deepEqual(bins,[6000,2800,1000,200]);

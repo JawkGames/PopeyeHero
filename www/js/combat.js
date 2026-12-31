@@ -3,7 +3,7 @@
 import { creatures } from './creatures.js';
 import { classById } from './classes.js';
 import { neutralGear } from './equipment.js';
-import { bossAt, bossProfile, bossCycle } from './bosses.js';
+import { bossAt, bossProfile, bossCycle, BOSS_BALANCE } from './bosses.js';
 import { safeStage,biomeFor,progressionRegion,stopFor,isBossStage,stageRoster,stageDifficulty,stageSpeed } from './voyage.js';
 import { activeElements, elementMask } from './elements.js';
 import { ACTIVE_SKILLS, ActiveSkills } from './active-skills.js';
@@ -441,7 +441,7 @@ export class Run {
     const role = baby ? 'chase' : creatures[index].role;
     const [hp, move, size] = roles[role] || roles.chase;
     const elite = !baby && !boss && this.local === 3 && rnd() < 0.19;
-    const maxHp = (boss ? 11.2 : 1) * Math.round(
+    const maxHp = (boss ? 11.2*BOSS_BALANCE.health : 1) * Math.round(
       (boss ? 660 + this.local * 50 : (15 + this.wave * 3) * hp * (elite ? 1.8 : baby ? 0.38 : 1)) * this.difficulty,
     );
     const o = {
@@ -471,7 +471,7 @@ export class Run {
       wind: 0,
       charge: 0,
       pattern: 0,
-      cd: boss ? 1.9 : role==='shoot' ? 0 : 1.3 + rnd() * 1.6,
+      cd: boss ? 1.9/BOSS_BALANCE.attack : role==='shoot' ? 0 : 1.3 + rnd() * 1.6,
       armorTime:0,
       side: rnd() < 0.5 ? -1 : 1,
       age: 0,specialCd:2.8+rnd()*2.4,motion:null,air:0,rollPose:0,phaseHidden:false,
@@ -532,7 +532,7 @@ export class Run {
       if(!boss&&planned<0)continue;
       const e = this.spawnEnemy(index, pos.x, pos.z, boss,false,planned);
       if (boss) {
-        this.boss=e;this.bossIntro=2.35;e.cd=1.5;
+        this.boss=e;this.bossIntro=2.35;e.cd=1.5/BOSS_BALANCE.attack;
         this.emit('boss',e.x,e.z,index);
       }
     }
@@ -1060,7 +1060,17 @@ export class Run {
         }
       }
       if (s.enemy) {
-        if (distance(s, p) < 0.39 + s.size) {
+        const radius=.39+s.size;
+        let hit=distance(s,p)<radius;
+        if(!hit&&creatures[s.sourceSpecies]?.boss){
+          // Fast captain volleys must not skip a player between two simulation steps.
+          const dx=s.x-oldX,dz=s.z-oldZ,len=dx*dx+dz*dz;
+          if(len>0){
+            const t=clamp(((p.x-oldX)*dx+(p.z-oldZ)*dz)/len,0,1);
+            hit=hypot(oldX+t*dx-p.x,oldZ+t*dz-p.z)<radius;
+          }
+        }
+        if(hit) {
           this.hurt(s.damage);
           s.life = 0;
         }
@@ -1156,8 +1166,9 @@ export class Run {
     this.zones = this.zones.filter((z) => z.remaining > 0);
   }
   windUp(e, pattern, duration) {
-    e.wind = duration;
-    e.windTotal = duration;
+    const castTime=e.boss?duration/BOSS_BALANCE.attack:duration;
+    e.wind = castTime;
+    e.windTotal = castTime;
     e.move = pattern;
     e.aim = e.yaw = bearing(e, e.boss?this.player:this.active.target(this.player));
     e.length = (pattern === 'rush'||pattern==='stampede') ? Math.min(e.boss ? 12 : 11.8, distance(this.player, e) + 1.2) : e.role==='shoot'?9.2:6;
@@ -1175,7 +1186,7 @@ export class Run {
   startEnemyMotion(e,type){
     const to={x:Number.isFinite(e.landX)?e.landX:e.x+sin(e.aim)*e.length,z:Number.isFinite(e.landZ)?e.landZ:e.z+cos(e.aim)*e.length};inside(to,this.arenaRadius-e.r);
     const d=distance(e,to),speed=type==='rollrush'?(e.boss?12:8.5):type==='pounce'?(e.boss?11:7.2):12;
-    e.motion={type,fromX:e.x,fromZ:e.z,toX:to.x,toZ:to.z,t:0,duration:clamp(d/speed,.35,1.32),height:type==='pounce'?(e.boss?2.6:1.1):0};
+    e.motion={type,fromX:e.x,fromZ:e.z,toX:to.x,toZ:to.z,t:0,duration:clamp(d/speed,.35,1.32)/(e.boss?BOSS_BALANCE.attack:1),height:type==='pounce'?(e.boss?2.6:1.1):0};
     e.aim=bearing(e,to);e.yaw=e.aim;this.emit(type==='blinkdash'?'purge':'splash',e.x,e.z,e.r*.8);
   }
   advanceEnemyMotion(e,dt){
@@ -1190,14 +1201,14 @@ export class Run {
       if(m.type!=='sidestep'){
         const radius=e.boss?2.45:1.02;
         this.emit('boom',e.x,e.z,radius);
-        if(!this.active.invisible()&&distance(e,this.player)<radius+.2)this.hurt(e.boss?20:11);
+        if(!this.active.invisible()&&distance(e,this.player)<radius+.2)this.hurt(e.boss?20*BOSS_BALANCE.damage:11);
       }
     }return true;
   }
   release(e) {
     const p = this.player,
       boss = e.boss;
-    if(boss)e.cd=Math.max(.64,(1.38-this.region*.08)/bossProfile(e.index).tempo);
+    if(boss)e.cd=Math.max(.64,(1.38-this.region*.08)/bossProfile(e.index).tempo)/BOSS_BALANCE.attack;
     else if(e.role==='shoot'){
       // A harmless sidestep does not restart the firing timer.
       if(e.move==='shot')e.cd=rangedInterval();
@@ -1206,13 +1217,13 @@ export class Run {
     const volley = (count, step, offset = 0, velocity = 3.7) => {
       for (let i = 0; i < count; i++) {
         const a = e.aim + (i - (count - 1) * 0.5) * step + offset;
-        this.shot(e, boss ? (Math.floor(this.biome/5)===3?'ice':Math.floor(this.biome/5)===5?'stormshot':'fire') : 'fish', a, velocity*(boss?1.14:1), boss ? 17 : 9, boss ? 0.28 : 0.19, {
+        this.shot(e, boss ? (Math.floor(this.biome/5)===3?'ice':Math.floor(this.biome/5)===5?'stormshot':'fire') : 'fish', a, velocity*(boss?1.14*BOSS_BALANCE.attack:1), boss ? 17*BOSS_BALANCE.damage : 9, boss ? 0.28 : 0.19, {
           enemy: true,sourceSpecies:e.index,sourceCycle:e.cycle||0,visual:e.index+e.pattern,
-          life: 4,
+          life: boss?4/BOSS_BALANCE.attack:4,
         });
       }
     };
-    const zone=(x,z,r,delay,kind='zone')=>this.addZone(x,z,r,delay,boss?16:13,kind);
+    const zone=(x,z,r,delay,kind='zone')=>this.addZone(x,z,r,boss?delay/BOSS_BALANCE.attack:delay,boss?16*BOSS_BALANCE.damage:13,kind);
     const zoneRing=(x,z,n,rad,delay=1.05,size=.9,spin=0)=>{
       for(let i=0;i<n;i++){const a=spin+i*TAU/n;zone(x+sin(a)*rad,z+cos(a)*rad,size,delay+i*.045);}
     };
@@ -1338,7 +1349,7 @@ export class Run {
       const a = bearing(e, target),
         d = distance(e, target);
       let move = a,
-        speed = e.speed * enemyAgeSpeed(e.age) * this.active.enemySpeed() * (e.poison ? 0.83 : 1) * (e.slow > 0 ? (e.boss ? 0.68 : 0.42) : 1);
+        speed = e.speed * (e.boss?BOSS_BALANCE.move:1) * enemyAgeSpeed(e.age) * this.active.enemySpeed() * (e.poison ? 0.83 : 1) * (e.slow > 0 ? (e.boss ? 0.68 : 0.42) : 1);
       e.tell = 0;
       if (e.frozen > 0) continue;
       if(this.advanceEnemyMotion(e,dt))continue;
@@ -1365,7 +1376,7 @@ export class Run {
         }
       } else if (e.charge > 0) {
         move = e.aim;
-        speed = Math.min((e.boss ? 12.0 : creatures[e.index].surprise?9.7:8)*enemyAgeSpeed(e.age), e.charge / dt)*this.active.enemySpeed();
+        speed = Math.min((e.boss ? 12.0*BOSS_BALANCE.attack : creatures[e.index].surprise?9.7:8)*enemyAgeSpeed(e.age), e.charge / dt)*this.active.enemySpeed();
         e.charge = Math.max(0, e.charge - speed * dt);
       } else {
         e.yaw = a;
@@ -1428,7 +1439,7 @@ export class Run {
       }
       inside(e, this.arenaRadius-e.r);
       const k=key(x,z); if(!cells.has(k)) cells.set(k,[]); cells.get(k).push(e);
-      if (e.role!=='bomb' && distance(e,p)<e.r+0.36 && e.age>0.36) this.hurt(e.boss?19:e.role==='tank'?15:9);
+      if (e.role!=='bomb' && distance(e,p)<e.r+0.36 && e.age>0.36) this.hurt(e.boss?19*BOSS_BALANCE.damage:e.role==='tank'?15:9);
     }
   }
 

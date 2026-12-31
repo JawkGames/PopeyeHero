@@ -14,7 +14,20 @@ function direction(r,t){
    for(const s of r.shots)if(s.enemy){const dis=Math.hypot(x-s.x,z-s.z);if(dis<3)score-=1.6/Math.max(.1,dis)**1.8;}
    for(const w of r.warnings){const dist=Math.hypot(x-w.x,z-w.z);if(dist<(w.r||.8)+1)score-=3;}
    for(const q of r.drops){const dis=Math.hypot(x-q.x,z-q.z);if(dis<4&&q.kind==='gem')score+=.09/Math.max(.4,dis);if(dis<5&&q.kind==='heart'&&p.hp<p.maxHp*.8)score+=1.2/Math.max(.4,dis);}
-   if(r.boss&&r.enemies.length<4){const dist=Math.hypot(x-r.boss.x,z-r.boss.z)-r.boss.r,goal=r.weapon===6?3.8:5.2;score-=Math.abs(dist-goal)*.27;}
+   if(r.boss){
+     // Captain bolts now travel twice as quickly. Evaluate real future
+     // path crossings and their timed landing circles, not merely current
+     // projectile coordinates. This is only the QA bot, not player assist.
+     const speed=4.1*(1+.02*r.stats.speed)*(1+.15*r.ranks.speed)*(r.character.speed||1)*(1+r.gear.speed)*r.active.speed();
+     for(const s of r.shots)if(s.enemy){
+       const ux=s.x-p.x,uz=s.z-p.z,vx=Math.sin(s.yaw)*s.speed-dx*speed,vz=Math.cos(s.yaw)*s.speed-dz*speed;
+       const vv=vx*vx+vz*vz,hit=vv?Math.max(0,Math.min(.62,s.life,-(ux*vx+uz*vz)/vv)):0;
+       const gap=Math.hypot(ux+hit*vx,uz+hit*vz)-s.size;
+       if(gap<1.3)score-=9/Math.max(.18,gap)**1.5;
+     }
+     for(const q of r.zones){const t=Math.min(.65,q.remaining),gap=Math.hypot(p.x+dx*speed*t-q.x,p.z+dz*speed*t-q.z)-q.r;if(q.remaining<.9&&gap<1.1)score-=8/Math.max(.15,gap)**1.4;}
+     if(r.enemies.length<4){const dist=Math.hypot(x-r.boss.x,z-r.boss.z)-r.boss.r,goal=r.weapon===6?3.8:5.2;score-=Math.abs(dist-goal)*.27;}
+   }
    // prefer traversing the arena instead of standing against its edge
    score+=.15*Math.cos(a-t*.35);
    if(score>best){best=score;vec=[dx,dz];}
@@ -34,10 +47,15 @@ for(const [stage,c] of cases){
     if(r.offers){r.choose(r.offers.reduce((a,v,j)=>priority.indexOf(v.id)<priority.indexOf(r.offers[a].id)?j:a,0));}
     if(r.active.ready('spinach'))r.skill();
     if(r.active.ready('heal')&&r.player.hp<r.player.maxHp*.65)r.useActive('heal');
-    if(r.active.ready('rage')&&r.enemies.length>4)r.useActive('rage');
-    if(r.active.ready('lightning')&&r.enemies.length>4)r.useActive('lightning');
+    if(r.active.ready('rage')&&(r.boss||r.enemies.length>4))r.useActive('rage');
+    if(r.active.ready('lightning')&&(r.boss||r.enemies.length>4))r.useActive('lightning');
     if(r.active.ready('wave')&&r.enemies.some(e=>Math.hypot(e.x-r.player.x,e.z-r.player.z)<2))r.useActive('wave');
-    if(i%6===0)dir=direction(r,r.time);
+    if(i%6===0){
+     dir=direction(r,r.time);
+     if(r.boss&&r.active.ready('dash')&&(r.zones.some(q=>q.remaining<.35&&Math.hypot(q.x-r.player.x,q.z-r.player.z)<q.r+.8)||r.shots.some(s=>s.enemy&&Math.hypot(s.x-r.player.x,s.z-r.player.z)<2))){
+       r.player.moveYaw=Math.atan2(dir[0],dir[1]);r.useActive('dash');
+     }
+    }
     r.step(1/30,...dir);
   }
   result=r.result;console.log({stage,c,attempt,result,hp:r.player.hp,t:Math.round(r.time),lv:r.level,kills:r.kills,bossHp:r.boss?.hp});

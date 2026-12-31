@@ -1,11 +1,11 @@
 {
   "name": "popeyehero",
   "private": true,
-  "version": "1.8.15",
+  "version": "1.8.16",
   "type": "module",
   "scripts": {
     "start": "python3 -m http.server --directory www 8080",
-    "test": "node tools/verify.mjs && node tools/chaos.mjs && node tools/classes.mjs && node tools/bosses.mjs && node tools/preview-unlock.mjs && node tools/active-skills.mjs && node tools/wave-timeline.mjs && node tools/enemy-clearance.mjs && node tools/graphics.mjs && node tools/voyage.mjs && node tools/reward-slots.mjs && node tools/draft-pity.mjs && node tools/equipment.mjs && node tools/new-classes.mjs && node tools/playthrough.mjs && node tools/energy-checkpoint.mjs && node tools/hero-rig.mjs && node tools/combat-refresh.mjs && node tools/projectile-models.mjs && node tools/dual-targets.mjs && node tools/seek-ranks.mjs && node tools/adaptive-spawns.mjs && node tools/ranged-pace.mjs && node tools/neck-rig.mjs && node tools/skill-controls-v3.mjs && node tools/hero-hub.mjs && node tools/chest-market.mjs",
+    "test": "node tools/verify.mjs && node tools/chaos.mjs && node tools/classes.mjs && node tools/bosses.mjs && node tools/boss-balance.mjs && node tools/preview-unlock.mjs && node tools/active-skills.mjs && node tools/wave-timeline.mjs && node tools/enemy-clearance.mjs && node tools/graphics.mjs && node tools/voyage.mjs && node tools/reward-slots.mjs && node tools/draft-pity.mjs && node tools/equipment.mjs && node tools/new-classes.mjs && node tools/playthrough.mjs && node tools/energy-checkpoint.mjs && node tools/hero-rig.mjs && node tools/combat-refresh.mjs && node tools/projectile-models.mjs && node tools/dual-targets.mjs && node tools/seek-ranks.mjs && node tools/adaptive-spawns.mjs && node tools/ranged-pace.mjs && node tools/neck-rig.mjs && node tools/skill-controls-v3.mjs && node tools/hero-hub.mjs && node tools/chest-market.mjs",
     "smoke": "node tools/smoke.cjs",
     "android": "bash mobile/build.sh"
   },

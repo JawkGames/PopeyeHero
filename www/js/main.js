@@ -234,14 +234,14 @@ function goHome() {
       logo + '<div class="homeGear">'+gearSlots(true)+'</div>' +
       '<div class="col homeFoot">' +
       btn('map', img('map') + islands[isle].name + ' · Bölüm ' + stage + ' ›', 'place') +
-      (save.runCheckpoint?btn('resumeRun',img('ui-play','uiGlyph')+' Bölüm '+save.runCheckpoint.stage+' · Devam et','action go'):btn('start', img('ui-play','uiGlyph')+(save.cleared ? 'DEVAM ET' : 'OYNA'), 'action go')) +
+      (save.runCheckpoint?btn('savedRunChoice',img('ui-play','uiGlyph')+' Bölüm '+save.runCheckpoint.stage+' · OYNA','action go'):btn('start', img('ui-play','uiGlyph')+(save.cleared ? 'DEVAM ET' : 'OYNA'), 'action go')) +
       '</div><nav class="dock">' +
       btn('regions', img('compass') + 'Harita') +
       btn('hero', img('equipment') + 'Hero') +
       btn('shop', img('harbor-market') + 'Tersane') +
       btn('book', img('book') + 'Günlük') +
       btn('tasks', img('chest') + 'Görevler', goals().some((g) => g.ready) ? 'notice' : '') +
-      '</nav><small class="build-label">v1.8.15</small>',
+      '</nav><small class="build-label">v1.8.16</small>',
     'home',
   );
 }
@@ -281,7 +281,7 @@ function map(g=voyageGroup,n){
     '<div class="voyageFoot"><div class="voyageCard"><div class="voyageStage"><div><h3>Bölüm '+stage+' · '+stopName(stage)+'</h3><small>'+(bossIsland?'Kaptan adası · '+roster.length+' destek türü':'Hayatta kal · '+roster.length+' düşman türü')+'</small></div>'+btn('loadout',img('harbor-market'),'circle','aria-label="Yetenek seç"')+'</div>'+
       (bossIsland?'<div class="captainCard">'+mob(boss)+'<div><b>'+creatures[boss].name+'</b><small>XP 1,5× hızlı · özel savaş senaryosu</small></div></div>':'')+
       '<div class="voyageEnemies">'+roster.map(i=>'<span title="'+creatures[i].name+'">'+mob(i)+'<small>'+creatures[i].name+'</small></span>').join('')+'</div></div>'+
-      (locked?btn('latest',img('lock')+' Açık bölüme dön','action yellow'):btn('start',save.runCheckpoint?.stage===stage?'KALDIĞIN YERDEN DEVAM ET':world.voyage?.arrived?'ADAYA ÇIK · 1 ENERJİ':'YELKEN AÇ','action go','id="sailAction"'))+
+      (locked?btn('latest',img('lock')+' Açık bölüme dön','action yellow'):btn('start',save.runCheckpoint?.stage===stage?'DEVAM ET / BAŞTAN BAŞLA':world.voyage?.arrived?'ADAYA ÇIK · 1 ENERJİ':'YELKEN AÇ','action go','id="sailAction"'))+
       '<div class="sailStatus" id="sailStatus">'+(locked?'Bu ada henüz kilitli':world.voyage?.arrived?'Gemi limanda':'Gemi ada yolunda…')+'</div></div>','voyageScreen');
 }
 let shoppingFromMap = false, hubMode='hero', wardrobeMode='hero';
@@ -726,9 +726,24 @@ function energyPanel(){
   (n<MAX_ENERGY&&!rewardSupported('rewarded')?'<small>Reklam kullanılamıyor; enerji zamanla ücretsiz yenilenir.</small>':'')+
   btn('close','Geri','option'),'energyPanel');
 }
+function savedRunChoice(){
+ const snapshot=save.runCheckpoint;
+ if(!validCheckpoint(snapshot)){delete save.runCheckpoint;store();goHome();return;}
+ const price=previewUnlock.active?'TEST · ücretsiz':'1 enerji';
+ modal('savedRunChoice','<h2>Bölüm '+snapshot.stage+' kaydedildi</h2><p>Nasıl başlamak istersin?</p><small>Devam et ücretsizdir. Baştan başlamak yalnız bu denemeyi sıfırlar; hesabın, altınların, ekipmanların ve açtığın bölümler korunur.</small>'+
+  btn('resumeRun','Devam et · ücretsiz','action go')+
+  btn('restartSaved','Baştan başla · '+price,'action yellow')+
+  btn('close','Vazgeç','option'));
+}
+function confirmRestart(){
+ if(!run||res||page!=='play')return;
+ const price=previewUnlock.active?'TEST · ücretsiz':'1 enerji';
+ modal('restartRun','<h2>Bu bölüme baştan başla?</h2><p>Bu denemedeki dalga, can ve geçici yetenekler sıfırlanır. Kalıcı hesabın korunur.</p>'+
+  btn('restartRunConfirm','Baştan başla · '+price,'action yellow')+btn('cancelRestart','Vazgeç','option'));
+}
 function requestLaunch(){
  if(save.runCheckpoint){
-  if(save.runCheckpoint.stage===stage){launch(true);return;}
+  if(save.runCheckpoint.stage===stage){savedRunChoice();return;}
   modal('replaceRun','<h2>Yarım kalan bölüm var</h2><p>Bölüm '+save.runCheckpoint.stage+' kaydedildi. Yeni bölüme başlarsan o deneme silinir ve 1 enerji harcanır.</p>'+btn('resumeRun','Kaldığın yerden devam et','action go')+btn('replaceRunConfirm','Yeni bölüm başlat','option red')+btn('close','Vazgeç','option'));return;
  }
  launch();
@@ -934,6 +949,7 @@ function pause() {
         (run.active.slots.length?'<small>Takılı aktif yetenekler</small><div class="build-list">'+run.active.slots.map(s=>{const d=skillDef(s.id);return btn('pauseActive:'+s.id,img(d.icon)+'<b>'+run.active.levels[s.id]+'</b><small>'+d.name+'</small>','pauseSkillCard');}).join('')+'</div>':'')+
         '<div id="pauseSkillDetail" class="pauseSkillDetail" hidden></div>'+
         btn('close', 'Devam et', 'action go') +
+        btn('restartRun','Baştan başla','option') +
         btn('sound', img(['ui-music','ui-effects','ui-mute'][save.sound],'uiGlyph')+' '+['Müzik ve efekt', 'Yalnız efekt', 'Ses kapalı'][save.sound], 'option') +
         btn('settings','Ayarlar','option') +
         btn('quit', 'Limana dön', 'option red'),
@@ -1150,12 +1166,23 @@ Object.assign(actions, {
   stage:k=>map(groupFor(k),k),
   start:()=>{
     if(stage>next())return;
-    if(save.runCheckpoint?.stage===stage){launch(true);return;}
+    if(save.runCheckpoint?.stage===stage){savedRunChoice();return;}
     if(page==='home'){map(groupFor(stage),stage);return;}
     if(page==='map'&&!world.voyage?.arrived){launchSailing=true;$('#sailStatus').textContent='Gemi limana yaklaşınca bölüm başlayacak.';return;}
     requestLaunch();
   },
+  savedRunChoice,
   resumeRun:()=>{if(save.runCheckpoint)launch(true);},
+  restartSaved:()=>{
+    if(panel!=='savedRunChoice'||!validCheckpoint(save.runCheckpoint))return;
+    stage=save.runCheckpoint.stage;
+    // A new attempt costs energy, but the previous checkpoint remains
+    // intact when payment or the replacement profile write cannot succeed.
+    launch(false,true);
+  },
+  restartRun:confirmRestart,
+  restartRunConfirm:()=>{if(panel==='restartRun'&&run&&!res){stage=run.stage;launch(false,true);}},
+  cancelRestart:()=>{if(panel==='restartRun'){close();pause();}},
   replaceRunConfirm:()=>{close();launch(false,true);},
   energy:energyPanel,
   energyAd:n=>{
@@ -1350,7 +1377,8 @@ function back() {
   if (panel === 'adOffer') { actions.adSkip(); return; }
   if (panel === 'adWait') return;
 
-  if(panel==='energy'||panel==='replaceRun'){close();return;}
+  if(panel==='restartRun'){actions.cancelRestart();return;}
+  if(panel==='energy'||panel==='replaceRun'||panel==='savedRunChoice'){close();return;}
   if(panel==='settings'){actions.cancelSettings();return;}
   if(panel==='lootReveal'){actions.skipLootReveal();return;}
   if(panel==='chestConfirm'||panel==='chestInfo'){actions.chestInfoClose();return;}
@@ -1584,7 +1612,7 @@ function frame(now) {
       if(world.voyage.arrived&&launchSailing){launchSailing=false;requestLaunch();return;}
       if(world.voyage.arrived&&stage<=next()){
         const label=$('#sailAction'),status=$('#sailStatus');
-        const caption=save.runCheckpoint?.stage===stage?'KALDIĞIN YERDEN DEVAM ET':'ADAYA ÇIK · 1 ENERJİ';
+        const caption=save.runCheckpoint?.stage===stage?'DEVAM ET / BAŞTAN BAŞLA':'ADAYA ÇIK · 1 ENERJİ';
         if(label&&label.textContent!==caption)label.textContent=caption;
         if(status&&status.textContent!=='Gemi limanda')status.textContent='Gemi limanda';
       }

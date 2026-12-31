@@ -1,6 +1,8 @@
 // A dedicated final island per biome; earlier unique bosses are retained.
 // The first eight encounters mix legacy and new captains; nothing is removed.
 import { voyageBoss,cycleFor } from './voyage.js';
+// Single balance source for all 33 captains and every voyage cycle.
+export const BOSS_BALANCE=Object.freeze({move:1.5,attack:2,health:1.25,damage:1.30});
 const mobility={
  fan:'pounce',slam:'shockwave',rain:'pounce',beam:'blinkdash',roar:'shockwave',garden:'meteor',rush:'rollrush',cross:'shockwave',summon:'blinkdash',spiral:'rollrush',ice:'meteor',stampede:'rollrush',volcano:'meteor',venom:'blinkdash',dragon:'pounce',tail:'rollrush',dream:'blinkdash',magma:'rollrush',sun:'meteor',clock:'blinkdash',eclipse:'pounce',voltage:'shockwave',phantom:'blinkdash',armor:'shockwave',cosmic:'meteor',swarm:'pounce',stag:'rollrush',bamboo:'shockwave',lion:'pounce',penguin:'rollrush',walrus:'shockwave',frostdragon:'pounce',phoenix:'meteor'
 };

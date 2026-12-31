@@ -4,6 +4,12 @@
 
 Türkçe, dikey, tek oyunculu 3B aksiyon oyunu. Popeye ile sonsuz deniz seferinde 30 biyomu keşfet. Her biyomda dört normal ada ve bir kaptan adası var. Dalgalardan sağ çıkıp bir sonraki bölümü aç.
 
+## v1.8.16 — Daha güçlü kaptanlar, kayıttan başlangıç seçimi
+
+- 33 kaptanın yürüyüşü ve normal hareketi 1,5×; saldırıya hazırlık, saldırılar arası bekleme, atılma, sıçrama, yuvarlanma, mermi uçuşu ve gökten düşen/işaretli alan saldırısı 2× hızlı. Mermi ömrü aynı menzili koruyacak şekilde ayarlanır; hızlı kaptan mermisi için süpürme çarpışması. Yeni kaptanların canı 1,25×, saldırı hasarı 1,30×. Normal düşmanlar, boss animasyonları ve saldırı desenleri korunur.
+- Devam edilen bir kayıt varsa ana menü ve haritada “Devam et” (ücretsiz, tam kayıt) veya “Baştan başla” (yeni deneme, 1 enerji) seçimi sunulur. Mola menüsü de yeniden başlatabilir. Yalnız geçici bölüm ilerlemesi sıfırlanır; kalıcı hesap/ekipman/para korunur. Enerji yetersizken veya kayıt yazılamadığında eski deneme silinmez.
+- Test: node tools/boss-balance.mjs (600 kaptan saldırı örneği); CHROME=/path/to/chromium node tools/restart-browser.cjs (gerçek tarayıcı akışı, ekran boyutu WIDTH/HEIGHT ile ayarlanabilir).
+
 ## v1.8.15 — Bütün oyun performans turu
 
 - Harita: aynı orijinal 3B modelleri ve bağımsız animasyonlarını geometrilerine göre GPU instance gruplarında birleştirir. Köz Tapınağı 85 → 47 çizim çağrısı, aynı 161.761 üçgen. 30 harita toplamında statik geometri ve tekrarlanan model vertex depolaması 3.704.354 → 1.276.987; üçgen toplamı değişmedi (3.137.476).

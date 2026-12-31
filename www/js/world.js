@@ -10,6 +10,7 @@ import { makeProjectileModels } from './projectile-models.js';
 import { CombatFX } from './combat-fx.js';
 import { makeArchipelago } from './archipelago.js';
 import { mapStops } from './voyage.js';
+import { BOSS_BALANCE } from './bosses.js';
 
 // Positive effective healing must never round to +0; show a compact amount.
 export function healPopupLabel(amount){
@@ -393,7 +394,7 @@ export class World {
       const roll=e.rollPose||0,pivot=k*.56;
       m.position.set(e.x-pivot*sin(roll)*sin(e.yaw),.01+(e.air||0)+pivot*(1-cos(roll)),e.z-pivot*sin(roll)*cos(e.yaw));
       m.rotation.set(roll,e.yaw,0,'YXZ');
-      m.userData.animate(t + e.index * 0.17 + e.age * 0.4, !a.invisible() && !e.wind && !(e.frozen>0), e.slow > 0, e.charge > 0||!!e.motion);
+      m.userData.animate((t + e.index * 0.17 + e.age * 0.4)*(e.boss?BOSS_BALANCE.move:1), !a.invisible() && !e.wind && !(e.frozen>0), e.slow > 0, e.charge > 0||!!e.motion);
       m.updateMatrixWorld(true);
       const tint=e.frozen>0?0x77dfff:e.slow>0?0xc1eaff:e.poison>0?0xd9ffb8:e.flash>0?0xffedcf:0xffffff;
       batchColor.setHex(tint);
