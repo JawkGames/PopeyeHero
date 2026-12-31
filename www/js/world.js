@@ -25,17 +25,20 @@ const tau = Math.PI * 2,
 const point = new T.Vector3(),
   dummy = new T.Object3D(), batchColor=new T.Color();
 const plane = new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+function uploadInstances(obj) {
+  if (!obj.count) return;
+  for (const [attr,stride] of [[obj.instanceMatrix,16],[obj.instanceColor,3]]) if(attr){attr.clearUpdateRanges();attr.addUpdateRange(0,obj.count*stride);attr.needsUpdate=true;}
+}
 function batch(root, geom, mat, count) {
   const obj = new T.InstancedMesh(geom, mat, count);
   obj.frustumCulled = false;
   obj.count = 0;
   obj.instanceMatrix.setUsage(T.DynamicDrawUsage);
   root.add(obj);
-  return (x, y, z, w, d, h, color, yaw = 0, tilt = 0) => {
+  const draw = (x, y, z, w, d, h, color, yaw = 0, tilt = 0) => {
     if (x === undefined) {
       obj.count = 0;
-      obj.instanceMatrix.needsUpdate = true;
-      if (obj.instanceColor) obj.instanceColor.needsUpdate = true;
+      obj.visible=false;
       return;
     }
     if (obj.count >= count) return;
@@ -45,8 +48,9 @@ function batch(root, geom, mat, count) {
     dummy.updateMatrix();
     obj.setMatrixAt(obj.count, dummy.matrix);
     if (color!==undefined) obj.setColorAt(obj.count,batchColor.set(color));
-    obj.count++;
+    obj.count++;obj.visible=true;
   };
+  obj.visible=false;draw.flush=()=>uploadInstances(obj);return draw;
 }
 function softShadow() {
   const data = new Uint8Array(64 * 64 * 4);
@@ -135,12 +139,14 @@ export class World {
     this.actors = new Map();
     this.pool = new Map();
     this.actorBatches = new Map();
+    this.landCache=new Map();this.landKey=null;this.mapOverlayKey=null;
     this.mode = 'home';
     this.clock = 0;
     const shadowBudget=MAX_ENEMIES + MAX_DROPS + 64,map=softShadow();
     const material=(color,opacity)=>new T.MeshBasicMaterial({map,color,transparent:true,opacity,depthWrite:false});
     this.shadowMaterials=[material(0x532139,.39),material(0x42405a,0),material(0x372c40,0)];
     const shadowBatches=this.shadowMaterials.map(m=>batch(scene,plane,m,shadowBudget));
+    this.flushShadow=()=>shadowBatches.forEach(f=>f.flush());
     this.shadow=(x,y,z,w,d,h)=>{
       if(x===undefined){shadowBatches.forEach(f=>f());return;}
       shadowBatches[0](x,y,z,w,d,h);
@@ -185,13 +191,25 @@ export class World {
     if(changed)this.r.setPixelRatio(ratio);
     if(this.width!==innerWidth||this.height!==innerHeight){this.r.setSize(innerWidth,innerHeight,false);this.width=innerWidth;this.height=innerHeight;}
   }
+  disposeLand(land){
+    if(land.userData.archipelago)land.userData.dispose();
+    else{const mats=new Set();land.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material)mats.add(o.material);});mats.forEach(m=>m.dispose());}
+  }
   removeLand(){
     if(!this.land)return;
     this.scene.remove(this.land);
-    if(this.land.userData.archipelago)this.land.userData.dispose();
-    else{const mats=new Set();this.land.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material)mats.add(o.material);});mats.forEach(m=>m.dispose());}
-    this.land=null;
+    const key=this.landKey;
+    if(key){
+      this.landCache.set(key,{land:this.land,voyage:this.voyage});
+      const group=key.split(':')[0],keys=[...this.landCache.keys()].filter(k=>k.startsWith(group+':'));
+      while(keys.length>2){const old=keys.shift();this.disposeLand(this.landCache.get(old).land);this.landCache.delete(old);}
+    }else this.disposeLand(this.land);
+    this.land=null;this.landKey=null;
   }
+  takeLand(key){
+    const cached=this.landCache.get(key);this.landCache.delete(key);this.landKey=key;return cached;
+  }
+  invalidateMapOverlay(){this.mapOverlayKey=null;this.mapOverlayNodes=null;}
   setSky(i){
     const hue=new T.Color(islands[i].sky);
     this.fog=new T.Fog(hue,14,44);
@@ -200,12 +218,12 @@ export class World {
   site(i,variation=0,battle=false){
     if(!this.voyage&&this.islandIndex===i&&this.variation===variation&&this.largeArena===battle)return;
     this.removeLand();this.voyage=null;this.largeArena=battle;this.variation=variation;
-    this.land=makeIsland(i,variation,battle);this.land.userData.qualityDetail?.(this.graphics.current.light);
+    const cached=this.takeLand("land:"+i+":"+variation+":"+battle);this.land=cached?.land||makeIsland(i,variation,battle);this.land.userData.qualityDetail?.(this.graphics.current.light);
     this.islandIndex=i;this.scene.add(this.land);this.setSky(i);this.arrive=.7;
   }
   siteVoyage(i,group){
     if(this.voyage?.group===group)return;
-    this.removeLand();this.voyage=makeArchipelago(i,group);this.land=this.voyage.root;
+    this.removeLand();const cached=this.takeLand("map:"+i+":"+group);this.voyage=cached?.voyage||makeArchipelago(i,group);if(cached)this.voyage.reset();this.land=this.voyage.root;this.invalidateMapOverlay();
     this.land.userData.qualityDetail?.(this.graphics.current.light);this.islandIndex=i;this.scene.add(this.land);this.setSky(i);
   }
   selectVoyage(stop){this.voyage?.select(stop);}
@@ -317,11 +335,12 @@ export class World {
       this.sphere(q.x,.19,q.z,.25,.15,.25,0x394552);
       this.bits(q.x,.32,q.z,.09,.08,.09,0xffc74a);
     }
+    const chosen=['firebrand','frostbite','stormshot','venom'].filter(k=>run.ranks[k]);
     this.guns.forEach((hand, i) => hand.forEach((g,j) => {
       g.visible = j===run.weapon && (i===1 || !!run.ranks.dual);
+      if(!g.visible)return;
       g.scale.setScalar(1 + 0.10*run.ranks.evolve);
       g.userData.evolution.forEach((a,k) => a.visible=run.ranks.evolve>k);
-      const chosen=['firebrand','frostbite','stormshot','venom'].filter(k=>run.ranks[k]);
       const energy=g.userData.energy;
       energy.visible=chosen.length>0;
       if(chosen.length)energy.material.color.setHex(colors[chosen[Math.floor(t*4)%chosen.length]]);
@@ -338,11 +357,10 @@ export class World {
     this.lastMovePos={x:p.x,z:p.z};
 
     // Each flashed weapon uses its real rig muzzle, not the character origin.
-    h.updateMatrixWorld(true);
     this.guns.forEach((hand, i) => {
       const fire=i===0?p.firingLeft:p.firingRight;
       if (fire <= 0.075 || !hand[run.weapon].visible) return;
-      const q = hand[run.weapon].userData.muzzle.getWorldPosition(new T.Vector3());
+      const q = hand[run.weapon].userData.muzzle.getWorldPosition(point);
       const r=0.13+0.08*fire/0.16, color=run.ranks.firebrand?0xff6e24:run.ranks.frostbite?0x80eaff:run.ranks.venom?0xa3ed36:0xffdf69;
       this.fx.muzzle(q.x,q.y,q.z,r,color,run.ranks.dual?(i===0?p.aimLeft:p.aimRight)??p.yaw:p.yaw);
     });
@@ -351,7 +369,7 @@ export class World {
     if (p.guard || p.power) this.ring(p.x, 0.18, p.z, 0.93, 0.93, 1, p.guard ? 0x7eedff : 0xbdff39);
     // All enemy parts sharing a sculpt/geometry are GPU-instanced. Each figure
     // still has its own animated pose; only the draw calls are consolidated.
-    for (const b of this.actorBatches.values()) b.count=0;
+    for (const b of this.actorBatches.values()){b.count=0;b.visible=false;}
     const live=new Set(enemies);
     const visible=e => Math.abs(e.x-p.x)<this.viewWidth/2+4 && Math.abs(e.z-p.z)<this.viewDepth/2+6;
     for (let [a, m] of this.actors)
@@ -377,8 +395,9 @@ export class World {
       m.rotation.set(roll,e.yaw,0,'YXZ');
       m.userData.animate(t + e.index * 0.17 + e.age * 0.4, !a.invisible() && !e.wind && !(e.frozen>0), e.slow > 0, e.charge > 0||!!e.motion);
       m.updateMatrixWorld(true);
-      m.traverse(part => {
-        if(!part.isMesh) return;
+      const tint=e.frozen>0?0x77dfff:e.slow>0?0xc1eaff:e.poison>0?0xd9ffb8:e.flash>0?0xffedcf:0xffffff;
+      batchColor.setHex(tint);
+      for(const part of m.previewParts){
         let b=this.actorBatches.get(part.geometry);
         if(!b) {
           b=new T.InstancedMesh(part.geometry,part.material,MAX_ENEMIES+8);
@@ -386,12 +405,11 @@ export class World {
           b.instanceMatrix.setUsage(T.DynamicDrawUsage);
           this.actorBatches.set(part.geometry,b);this.play.add(b);
         }
-        if(b.count>=MAX_ENEMIES+8)return;
+        if(b.count>=MAX_ENEMIES+8)continue;
         b.setMatrixAt(b.count,part.matrixWorld);
         // Tint is part of the instance only, leaving the shared source colors intact.
-        const tint=e.frozen>0?0x77dfff:e.slow>0?0xc1eaff:e.poison>0?0xd9ffb8:e.flash>0?0xffedcf:0xffffff;
-        b.setColorAt(b.count,new T.Color(tint));b.count++;
-      });
+        b.setColorAt(b.count,batchColor);b.count++;b.visible=true;
+      }
       this.shadow(e.x, 0.028, e.z, k * 1.61, k * 1.25, 1);
       if(e.armorTime>0)this.ring(e.x,.56,e.z,e.r*1.3,e.r*1.3,1,0xffdf59);
       if (e.slow || e.fire || e.poison || e.elite || e.boss)
@@ -399,7 +417,7 @@ export class World {
       this.fx.status(e,k,t);
       if (e.tell) this.spark(e.x, k * 1.49, e.z, 0.1, 0.1, 0.18, 0xff2632);
     }
-    for(const b of this.actorBatches.values()) {b.instanceMatrix.needsUpdate=true;if(b.instanceColor)b.instanceColor.needsUpdate=true;}
+    for(const b of this.actorBatches.values())uploadInstances(b);
     for(const meteor of run.zones)if(meteor.kind==='meteor'&&visible(meteor)){
       const u=1-meteor.remaining/meteor.period,y=5.4*Math.max(0,1-u)+.22;
       this.bits(meteor.x,y,meteor.z,.24,.24,.36,0xff8f51,t*3);
@@ -503,7 +521,7 @@ export class World {
       if(this.heroHub){
         const w=this.r.domElement.clientWidth,h=this.r.domElement.clientHeight;
         const wide=a>=1.18;
-        if(w&&h){c.setViewOffset(w,h,wide?w*.255:0,wide?0:h*.24,w,h);}
+        if(w&&h){const ox=wide?w*.255:0,oy=wide?0:h*.24,v=c.view;if(!v?.enabled||v.fullWidth!==w||v.fullHeight!==h||v.offsetX!==ox||v.offsetY!==oy)c.setViewOffset(w,h,ox,oy,w,h);}
         // The real model stays between the two rails of physical equipment slots.
         this.hero.scale.setScalar(wide?1.04:.67);
       }else if(c.view?.enabled)c.clearViewOffset();
@@ -542,10 +560,19 @@ export class World {
       c.position.set(x, y + 42 * sin(tilt), z + 42 * cos(tilt));
       c.lookAt(x, y, z);
     }
-    c.updateProjectionMatrix();
+    const key=home?a+':'+(c.view?.enabled?c.view.offsetX+':'+c.view.offsetY:'none'):c.left+':'+c.top;
+    if(c.userData.projectionKey!==key){c.updateProjectionMatrix();c.userData.projectionKey=key;}
     c.updateMatrixWorld();
-    if(map){for(let j=0;j<mapStops.length;j++){const el=document.querySelector('[data-stop="'+j+'"]');if(el){const p=mapStops[j],q=this.project(p.x,.15,p.z);el.style.left=q[0]+'px';el.style.top=q[1]+'px';el.style.width=(p.r*2/this.viewWidth*innerWidth)+'px';el.style.height=(p.r*1.55/this.viewWidth*innerWidth)+'px';}}}
-    if (run) this.battle(run, dt);
+    if(map){
+      const key=this.viewWidth+':'+innerWidth+':'+innerHeight;
+      if(this.mapOverlayKey!==key){
+        this.mapOverlayKey=key;
+        if(!this.mapOverlayNodes)this.mapOverlayNodes=mapStops.map((_,j)=>document.querySelector('[data-stop="'+j+'"]'));
+        for(let j=0;j<mapStops.length;j++){const el=this.mapOverlayNodes[j];if(el){const p=mapStops[j],q=this.project(p.x,.15,p.z);el.style.left=q[0]+'px';el.style.top=q[1]+'px';el.style.width=(p.r*2/this.viewWidth*innerWidth)+'px';el.style.height=(p.r*1.55/this.viewWidth*innerWidth)+'px';}}
+      }
+    }
+    if (run) {this.battle(run, dt);for(const f of [this.sphere,this.bits,this.ring,this.disc,this.stripe,this.spark])f.flush();}
+    this.flushShadow();
     this.r.render(this.scene, c);
   }
 }

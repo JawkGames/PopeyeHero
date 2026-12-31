@@ -1518,10 +1518,10 @@ html:has(#ui.skillMarket),body:has(#ui.skillMarket),#ui.skillMarket,#ui.skillMar
  top:clamp(var(--skill-edge),var(--slot-y),calc(100% - var(--skill-edge)));
 }
 #skillEditor.draggingSlot .slotHandles{visibility:hidden}
-#skillEditor .editorSkill:active{transform:translate(-50%,-50%)}
+#skillEditor .editorSkill:active{transform:none;translate:-50% -50%;scale:1}
 #skillEditor .editorSkill{cursor:grab}
 #skillEditor.draggingSlot .editorSkill{cursor:grabbing}
-.battleSkill:active:not(:disabled){transform:translate(-50%,-50%) scale(.96)}
+.battleSkill:active:not(:disabled){transform:none;translate:-50% -50%;scale:.96}
 
 /* Hero headquarters: shared game art, real character in the center, six
    permanent sockets, separate shop and equipment views. */

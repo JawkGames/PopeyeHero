@@ -103,7 +103,7 @@ const energyPill=()=>btn('energy',img('bolt')+' <span data-energy-value>'+save.e
 const sumStars = () => Object.values(save.stars).reduce((n, x) => n + x, 0),
   next = () => nextStage(save.cleared);
 const idx = biomeFor,chapter = s=>Math.floor(biomeFor(s)/5);
-const img = (name, cls = '') => '<img class="art ' + cls + '" src="art/' + name + '.webp" alt="">';
+const img = (name, cls = '') => '<img class="art ' + cls + '" decoding="async" src="art/' + name + '.webp" alt="">';
 const mob = (i) => i>=75?img('mob'+i,'mobIndividual'):
   '<span class="mob" style="background-image:url(art/page' +
   Math.floor(i / 10) +
@@ -158,7 +158,9 @@ function releaseStick() {
   $('#joystick').style.display = 'none';
 }
 function release() { held.clear(); releaseStick(); }
+let hudNodes=null;
 function display(id, body, cls = 'backdrop') {
+  hudNodes=null;
   if(skillDrag){save.activeSlots=skillDrag.oldSlots;skillDrag=null;}
   listDrag=null;cancelAnimationFrame(scrollMomentum);
   page = id;
@@ -168,6 +170,7 @@ function display(id, body, cls = 'backdrop') {
   release();
   ui.classList.toggle('skillMarket',id==='shop'&&body.includes('class="skillShop"'));
   ui.innerHTML = '<section class="fill ' + cls + '">' + body + '</section>';
+  if(id==='map')world.invalidateMapOverlay();
   $('#toast').classList.remove('on');
 }
 function modal(id, txt, cls = '') {
@@ -238,7 +241,7 @@ function goHome() {
       btn('shop', img('harbor-market') + 'Tersane') +
       btn('book', img('book') + 'Günlük') +
       btn('tasks', img('chest') + 'Görevler', goals().some((g) => g.ready) ? 'notice' : '') +
-      '</nav><small class="build-label">v1.8.14</small>',
+      '</nav><small class="build-label">v1.8.15</small>',
     'home',
   );
 }
@@ -832,30 +835,32 @@ function launch(resuming=false,replace=false) {
 }
 function updateHud() {
   const { player: p } = run;
+  const node=id=>{if(!hudNodes)hudNodes=new Map();if(!hudNodes.has(id))hudNodes.set(id,$(id));return hudNodes.get(id);};
+  const width=(el,v)=>{if(el.style.width!==v)el.style.width=v;};
   const txt = (id, x) => {
-    let el = $(id);
+    let el = node(id);
     if (el.textContent !== String(x)) el.textContent = x;
   };
-  $('#hp').style.width = (100 * p.hp) / p.maxHp + '%';
+  width(node('#hp'),(100*p.hp)/p.maxHp+'%');
   txt('#hpTxt', Math.ceil(p.hp) + ' / ' + p.maxHp);
-  $('#xp').style.width = Math.min(100, (100 * run.xp) / run.nextXp) + '%';
+  width(node('#xp'),Math.min(100,(100*run.xp)/run.nextXp)+'%');
   txt('#lv', 'Sv. ' + run.level);
   txt('#gold', run.gold);
   txt('#wave',run.boss?'KAPTAN':run.clearing?'SON DÜŞMANLAR':'DALGA '+run.wave+'/3');
   txt('#clock',run.boss?'VS':run.clearing?'—':countdown(run.timeLeft));
-  const w=waveProgress(run),g=enemyProgress(run),progress=$('#waveProgress');
+  const w=waveProgress(run),g=enemyProgress(run),progress=node('#waveProgress');
   if(progress){
-    progress.dataset.phase=w.phase;
-    $('#waveProgressFill').style.width=(g.fraction*100)+'%';
-    progress.querySelector('.waveTrack').setAttribute('aria-valuenow',(g.fraction*100).toFixed(2));
+    if(progress.dataset.phase!==w.phase)progress.dataset.phase=w.phase;
+    width(node('#waveProgressFill'),(g.fraction*100)+'%');
+    const track=node('#waveProgress .waveTrack'),val=(g.fraction*100).toFixed(2);if(track.getAttribute('aria-valuenow')!==val)track.setAttribute('aria-valuenow',val);
     const label=w.phase==='finished'?'Bölüm tamamlandı':w.phase==='defeat'?'Kaptan yenildi!':w.phase==='arrival'?'Kaptan geliyor!':w.phase==='boss'?'Kaptan savaşı':w.phase==='clearing'?(run.bossDefeated?'Kaptan yenildi · Son düşmanları temizle':'Son düşmanları temizle'):run.bossStage?'Kaptana doğru':'Düşmanları temizle';
     txt('#waveProgressLabel',label);
   }
   if(!run.bossIntro)$('.captainIntro')?.remove();
-  if (!run.boss) $('#boss').style.display = 'none';
+  if (!run.boss&&node('#boss').style.display!=='none') node('#boss').style.display='none';
   if (run.boss) {
-    $('#boss').style.display = 'block';
-    $('#boss i').style.width = (100 * run.boss.hp) / run.boss.maxHp + '%';
+    if(node('#boss').style.display!=='block')node('#boss').style.display='block';
+    width(node('#boss i'),(100*run.boss.hp)/run.boss.maxHp+'%');
     txt('#boss b', creatures[run.boss.index].name+(run.bossCycle?' · '+cycleName(stage)+' '+(run.bossCycle+1):''));
   }
   for(const s of run.active.slots){
@@ -1515,9 +1520,9 @@ function bind() {
     else if(page==='play'&&!panel&&/^Digit[1-7]$/.test(e.code)){const id=run.active.slots[+e.key-1]?.id;if(id)actions.skillUse(id);}
   });
   addEventListener('keyup', (e) => held.delete(e.code));
+  let resizeFrame;
   addEventListener('resize', () => {
-    world.resize();
-    world.tick(0, run);
+    cancelAnimationFrame(resizeFrame);resizeFrame=requestAnimationFrame(()=>{world.resize();world.invalidateMapOverlay();world.tick(0,page==='play'?run:undefined);});
   });
   addEventListener('androidback', back);
   function background(hidden) {

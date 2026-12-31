@@ -238,14 +238,26 @@ export function buildProjectileGeometry(key){
 export function makeProjectileModels(parent){
  const material=new T.MeshStandardMaterial({vertexColors:true,roughness:.34,metalness:.08,emissive:0x241a16,emissiveIntensity:.24});
  const models=new Map();
- // Instanced allocation is lazy: only types actually spawned consume buffers.
+ // Instanced allocation is lazy and elastic: a rare effect with one shot
+ // no longer allocates and initializes the entire 720-shot buffer.
+ function allocate(key,geo,capacity){
+   const mesh=new T.InstancedMesh(geo,material,capacity);
+   mesh.name='projectile-3d-'+key;mesh.count=0;mesh.visible=false;mesh.frustumCulled=false;mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+   parent.add(mesh);models.set(key,mesh);return mesh;
+ }
  function get(key){
   if(!models.has(key)){
    // Infinite voyages rotate boss palettes; evict only an inactive batch.
    if(models.size>=64){const old=[...models].find(([k,m])=>!m.count);if(old){parent.remove(old[1]);old[1].geometry.dispose();old[1].dispose();models.delete(old[0]);}}
-   const geo=buildProjectileGeometry(key),mesh=new T.InstancedMesh(geo,material,MAX_SHOTS);
-   mesh.name='projectile-3d-'+key;mesh.count=0;mesh.visible=false;mesh.frustumCulled=false;mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);parent.add(mesh);models.set(key,mesh);
-  }return models.get(key);
+   return allocate(key,buildProjectileGeometry(key),Math.min(24,MAX_SHOTS));
+  }
+  let mesh=models.get(key);
+  if(mesh.count===mesh.instanceMatrix.count&&mesh.count<MAX_SHOTS){
+   const old=mesh;mesh=allocate(key,old.geometry,Math.min(MAX_SHOTS,old.instanceMatrix.count*2));
+   mesh.instanceMatrix.array.set(old.instanceMatrix.array);mesh.count=old.count;mesh.visible=old.visible;
+   parent.remove(old);old.dispose();
+  }
+  return mesh;
  }
  const obj=new T.Object3D();
  return{models,reset(){for(const m of models.values()){m.count=0;m.visible=false;}},draw(a,t){
@@ -256,5 +268,5 @@ export function makeProjectileModels(parent){
   else if(!isPhysical(key))obj.rotateZ(.2*Math.sin(a.age*4)); // roll about the flight axis only
   const scale=a.size*(isPhysical(key)?1.12:a.enemy?1.45:1.24);
   obj.scale.setScalar(scale);obj.updateMatrix();m.setMatrixAt(m.count++,obj.matrix);m.visible=true;return true;
- },flush(){for(const m of models.values())if(m.count)m.instanceMatrix.needsUpdate=true;},get count(){let n=0;for(const m of models.values())n+=m.count;return n;}};
+ },flush(){for(const m of models.values())if(m.count){m.instanceMatrix.clearUpdateRanges();m.instanceMatrix.addUpdateRange(0,m.count*16);m.instanceMatrix.needsUpdate=true;}},get count(){let n=0;for(const m of models.values())n+=m.count;return n;}};
 }

@@ -18,6 +18,19 @@ const rnd = () => Math.random(),
 const distance = (a, b) => hypot(a.x - b.x, a.z - b.z);
 const bearing = (a, b) => Math.atan2(b.x - a.x, b.z - a.z);
 const clamp = (x, min, max) => Math.max(min, Math.min(max, x));
+const enemyTimers=['flash','slow','fire','burnTick','poison','poisonTick','frozen','cd','armorTime','specialCd'];
+// A per-sweep broad phase. Index only enemy centers; expand the swept
+// bounds by the largest radius, preserving the original exact intersection.
+const shotGrid=new WeakMap(),cellSize=3,cellKey=(x,z)=>x*1024+z;
+function indexTargets(run,grid){
+  grid.cells.clear();grid.maxRadius=0;grid.dirty=false;
+  for(let i=0;i<run.enemies.length;i++){
+    const e=run.enemies[i];if(e.hp<=0||e.phaseHidden)continue;
+    grid.maxRadius=Math.max(grid.maxRadius,e.r);
+    const key=cellKey(Math.floor(e.x/cellSize),Math.floor(e.z/cellSize));
+    let bucket=grid.cells.get(key);if(!bucket)grid.cells.set(key,bucket=[]);bucket.push(i);
+  }
+}
 const decay = (o, names, dt) => {
   for (const key of names) if (o[key] > 0) o[key] = Math.max(0, o[key] - dt);
 };
@@ -792,7 +805,8 @@ export class Run {
   }
   impactTide(e,s){
     if(s.enemy||s.orbit)return;
-    const r=this.ranks,dmg=this.damage()/16,x=e.x,z=e.z;
+    const r=this.ranks,x=e.x,z=e.z;
+    const waveDamage=r.wave&&!this.clock.wave?this.damage()/16:0;
     const tideStrength=Math.min(2.65,this.gear.tide+(this.character.tide||0));
     if(tideStrength>0&&this.time>=this.gearClock.tide){
       this.gearClock.tide=this.time+Math.max(3.8,9/Math.max(.85,tideStrength));
@@ -800,7 +814,7 @@ export class Run {
     }
     if(r.wave&&!this.clock.wave){
       this.clock.wave=6-r.wave*.6;
-      this.explode(x,z,2.5+r.wave*.4,dmg*22*r.wave,true);
+      this.explode(x,z,2.5+r.wave*.4,waveDamage*22*r.wave,true);
     }
   }
   heal(amount) {
@@ -853,7 +867,7 @@ export class Run {
       this.gearHeal(inflicted*Math.min(.11,this.gear.lifesteal+(this.character.lifesteal||0)));
       if(this.gear.tempest>0&&this.time>=this.gearClock.tempest){
         this.gearClock.tempest=this.time+Math.max(1.4,4.5/this.gear.tempest);
-        const other=this.enemies.filter(x=>x!==e&&x.hp>0&&distance(e,x)<4.4).sort((a,b)=>distance(e,a)-distance(e,b))[0];
+        let other=null,best=4.4;for(const x of this.enemies)if(x!==e&&x.hp>0){const d=distance(e,x);if(d<best){best=d;other=x;}}
         if(other){this.emit('chain',e.x,e.z,{x:other.x,z:other.z});this.strike(other,this.damage()*.55*this.gear.tempest,'gear');this.emit('electric',other.x,other.z,other.r);}
       }
     }
@@ -869,7 +883,7 @@ export class Run {
   }
   applyShotEffects(e,s) {
     const all=s.elements?.length?s.elements:(s.element?[s.element]:[]);
-    for(const element of all)this.applyElement(e,{...s,element});
+    for(const element of all)this.applyElement(e,s,element);
     const r=this.ranks;
     if (r.splash && !s.orbit && s.kind !== 'bomb') {
       const radius = 0.85 + r.splash * 0.28;
@@ -879,22 +893,22 @@ export class Run {
     }
     if (r.leech && ++this.hitCount % 12 === 0) this.heal(2 * r.leech);
   }
-  applyElement(e, s) {
+  applyElement(e, s, element=s.element) {
     const r = this.ranks;
-    if (s.element === 'firebrand') {
+    if (element === 'firebrand') {
       e.fire = 2.6 + r.firebrand * 0.4;
       e.burnPower = Math.max(e.burnPower, s.damage * (0.13 + r.firebrand * 0.10));
     }
-    if (s.element === 'frostbite') {
+    if (element === 'frostbite') {
       e.slow = 1.5 + r.frostbite * 0.6;
       if (!e.boss) e.frozen = Math.max(e.frozen || 0, 0.18 + r.frostbite * 0.15);
       this.emit('slow', e.x, e.z, 0.8);
     }
-    if (s.element === 'venom') {
+    if (element === 'venom') {
       e.poison = 3 + r.venom;
       e.poisonPower = Math.max(e.poisonPower, s.damage * (0.10 + 0.08 * r.venom));
     }
-    if (s.element === 'stormshot') {
+    if (element === 'stormshot') {
       const near = this.enemies.filter(f => f !== e && f.hp > 0 && distance(e, f) < 3.8)
         .sort((a,b) => distance(e,a)-distance(e,b)).slice(0,r.stormshot+1);
       for (const f of near) {
@@ -907,6 +921,7 @@ export class Run {
   }
   explode(x, z, r, damage, push = false, kind = 'bomb', shot = null) {
     this.emit('boom', x, z, r);
+    if(push){const grid=shotGrid.get(this);if(grid)grid.dirty=true;}
     for (const e of this.enemies) {
       if (e.hp <= 0 || hypot(e.x - x, e.z - z) > r + e.r) continue;
       this.strike(e, damage, kind);
@@ -976,7 +991,10 @@ export class Run {
     s.life=0;
   }
   moveShots(dt) {
-    const p = this.player;
+    const p = this.player, crowded=this.enemies.length>=18&&this.shots.length>=24;
+    let grid=shotGrid.get(this);
+    if(crowded){if(!grid)shotGrid.set(this,grid={cells:new Map(),candidates:[],dirty:true,maxRadius:0});indexTargets(this,grid);}
+    const impacts=[];
     for (const s of this.shots) {
       if (s.life <= 0) continue;
       const oldX = s.x, oldZ = s.z;
@@ -1050,10 +1068,23 @@ export class Run {
       }
       const endX = s.x, endZ = s.z, dx = endX - oldX, dz = endZ - oldZ;
       const length2 = dx * dx + dz * dz;
-      const impacts = [];
-      for (const e of this.enemies) {
+      impacts.length=0;
+      const minX=s.orbit?endX:Math.min(oldX,endX), maxX=s.orbit?endX:Math.max(oldX,endX);
+      const minZ=s.orbit?endZ:Math.min(oldZ,endZ), maxZ=s.orbit?endZ:Math.max(oldZ,endZ);
+      let candidates=null;
+      if(crowded){
+        if(grid.dirty)indexTargets(this,grid);
+        const m=s.size+grid.maxRadius+1e-9,x0=Math.floor((minX-m)/cellSize),x1=Math.floor((maxX+m)/cellSize),z0=Math.floor((minZ-m)/cellSize),z1=Math.floor((maxZ+m)/cellSize);
+        if((x1-x0+1)*(z1-z0+1)<this.enemies.length){
+          candidates=grid.candidates;candidates.length=0;
+          for(let x=x0;x<=x1;x++)for(let z=z0;z<=z1;z++){const bucket=grid.cells.get(cellKey(x,z));if(bucket)for(const idx of bucket)candidates.push(idx);}
+        }
+      }
+      for (let j=0,n=candidates?candidates.length:this.enemies.length;j<n;j++) {
+        const order=candidates?candidates[j]:j,e=this.enemies[order];
         if (e.hp <= 0 || e.phaseHidden || s.hits.has(e)) continue;
         const radius = s.size + e.r, ox = oldX - e.x, oz = oldZ - e.z;
+        if(e.x<minX-radius-1e-9||e.x>maxX+radius+1e-9||e.z<minZ-radius-1e-9||e.z>maxZ+radius+1e-9)continue;
         // Sweep the travelling projectile, but not the teleporting orbiting anchor.
         let entry = 0;
         if (s.orbit || length2 < 1e-12) {
@@ -1068,9 +1099,9 @@ export class Run {
             if (entry < 0 || entry > 1) continue;
           }
         }
-        impacts.push({ e, entry });
+        impacts.push({ e, entry, order });
       }
-      impacts.sort((a, b) => a.entry - b.entry);
+      impacts.sort((a,b)=>a.entry-b.entry||a.order-b.order);
       for (const { e, entry } of impacts) {
         if (e.hp <= 0 || e.phaseHidden || s.hits.has(e)) continue;
         if (!s.orbit) { s.x = oldX + dx * entry; s.z = oldZ + dz * entry; }
@@ -1291,7 +1322,7 @@ export class Run {
     for (const e of this.enemies) {
       if (e.hp <= 0) continue;
       e.age += dt;
-      decay(e, ['flash', 'slow', 'fire', 'burnTick', 'poison', 'poisonTick', 'frozen', 'cd', 'armorTime','specialCd'], dt);
+      decay(e, enemyTimers, dt);
       if (e.fire && !e.burnTick) {
         this.strike(e, Math.max(1, e.burnPower), 'dot');
         e.burnTick = 0.56;
@@ -1383,7 +1414,8 @@ export class Run {
       if (e.hp <= 0||e.phaseHidden||e.air>.35) continue;
       const x = Math.floor(e.x/cellSize), z = Math.floor(e.z/cellSize);
       for (let dx=-1;dx<=1;dx++) for (let dz=-1;dz<=1;dz++) {
-        for (const f of cells.get(key(x+dx,z+dz)) || []) {
+        const bucket=cells.get(key(x+dx,z+dz));if(!bucket)continue;
+        for (const f of bucket) {
           const u=e.x-f.x, v=e.z-f.z, min=e.r+f.r;
           if (Math.abs(u)>=min || Math.abs(v)>=min) continue;
           const d=hypot(u,v);
@@ -1407,7 +1439,7 @@ export class Run {
     inside(d, this.arenaRadius - 0.4);
     if (this.drops.length >= MAX_DROPS) {
       // Compact nearby same-kind loot without teleporting it to the player.
-      const same=this.drops.filter(q=>q.kind===kind).sort((a,b)=>distance(a,d)-distance(b,d))[0];
+      let same=null,best=Infinity;for(const q of this.drops)if(q.kind===kind){const dist=distance(q,d);if(dist<best){best=dist;same=q;}}
       if(same){if(kind==='heart')same.heartCount=heartCount(same)+1;same.value+=value;return;}
       // All supported types can still spawn at capacity: merge one existing pair.
       const first=this.drops.find(q=>this.drops.some(t=>t!==q&&t.kind===q.kind));
@@ -1471,9 +1503,9 @@ export class Run {
     for(const main of gems){
       if(removed.has(main))continue;
       const target=main.value<5?5:main.value<10?10:50;
-      const neighbors=gems.filter(q=>q!==main&&!removed.has(q)&&distance(q,main)<2.25).sort((a,b)=>distance(a,main)-distance(b,main));
+      const neighbors=[];for(const q of gems)if(q!==main&&!removed.has(q)){const d=distance(q,main);if(d<2.25)neighbors.push({q,d});}neighbors.sort((a,b)=>a.d-b.d);
       let value=main.value;const group=[];
-      for(const q of neighbors){group.push(q);value+=q.value;if(value>=target&&group.length)break;}
+      for(const {q} of neighbors){group.push(q);value+=q.value;if(value>=target&&group.length)break;}
       if(!group.length||value<target)continue;
       for(const q of group)removed.add(q);
       main.value=value;main.age=0;

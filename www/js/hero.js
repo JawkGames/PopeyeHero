@@ -50,21 +50,28 @@ export function anchor(g, c = gold) {
   }
 }
 export function bake(g) {
-  const pieces = [];
-  g.updateWorldMatrix(true, true);
-  let inv = g.matrixWorld.clone().invert();
-  g.traverse((m) => {
-    if (!m.isMesh) return;
-    let a = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
-    a.applyMatrix4(new T.Matrix4().multiplyMatrices(inv, m.matrixWorld));
-    a.deleteAttribute('uv');
-    let vs = new Float32Array(a.attributes.position.count * 3);
-    for (let i = 0; i < vs.length; i += 3) m.material.color.toArray(vs, i);
-    a.setAttribute('color', new T.BufferAttribute(vs, 3));
-    pieces.push(a);
+  // Keep the original indexed topology, vertex normals, winding and colors.
+  // Previous baking expanded every indexed triangle into 3 vertices, then
+  // abandoned all temporary geometries and source materials.
+  const pieces=[],ownedGeometry=new Set(),ownedMaterial=new Set();
+  g.updateWorldMatrix(true,true);
+  const inv=g.matrixWorld.clone().invert(),transform=new T.Matrix4();
+  g.traverse(m=>{
+    if(!m.isMesh)return;
+    const a=m.geometry.clone(),p=a.attributes.position;
+    if(!a.index)a.setIndex(Array.from({length:p.count},(_,i)=>i));
+    a.applyMatrix4(transform.multiplyMatrices(inv,m.matrixWorld));a.deleteAttribute('uv');
+    const vs=new Float32Array(p.count*3),color=m.material.color;
+    for(let i=0;i<vs.length;i+=3){vs[i]=color.r;vs[i+1]=color.g;vs[i+2]=color.b;}
+    a.setAttribute('color',new T.BufferAttribute(vs,3));
+    pieces.push(a);ownedGeometry.add(m.geometry);ownedMaterial.add(m.material);
   });
+  const merged=mergeGeometries(pieces);if(!merged)throw Error('Invalid static bake geometry');
   g.clear();
-  g.add(new T.Mesh(mergeGeometries(pieces), new T.MeshStandardMaterial({ roughness: 0.62, vertexColors: true })));
+  for(const a of pieces)a.dispose();for(const a of ownedGeometry)a.dispose();for(const m of ownedMaterial)m.dispose();
+  merged.computeBoundingBox();merged.computeBoundingSphere();
+  const baked=new T.Mesh(merged,new T.MeshStandardMaterial({roughness:.62,vertexColors:true}));
+  baked.matrixAutoUpdate=false;baked.updateMatrix();g.add(baked);
 }
 export const outfits = [
   ['Güverte', 0, dark, blue, red, white],
@@ -152,6 +159,8 @@ export function rigHero(face){
       extP[j+2]+=.608*blend;
       low.push([j,1-ease((y-.08)/.26)]);
     }
+    const ranges=[];
+    for(const [j] of low){const last=ranges.at(-1);if(last&&j-last.start-last.count<=192)last.count=j+3-last.start;else ranges.push({start:j,count:3});}
     p.array.set(fitP);g.computeVertexNormals();const fitN=g.attributes.normal.array.slice();
     p.array.set(extP);g.computeVertexNormals();g.computeBoundingBox();g.computeBoundingSphere();
     const extN=g.attributes.normal.array.slice();
@@ -175,7 +184,8 @@ export function rigHero(face){
         n1.copy(n0).applyQuaternion(q);
         n0.lerp(n1,b).normalize().toArray(g.attributes.normal.array,j);
       }
-      p.needsUpdate=true;g.attributes.normal.needsUpdate=true;
+      // Do not upload an entire high-detail head for only neckline vertices.
+      for(const attr of [p,n]){attr.clearUpdateRanges();for(const range of ranges)attr.addUpdateRange(range.start,range.count);attr.needsUpdate=true;}
     };
   }
 
@@ -222,13 +232,17 @@ export function rigHero(face){
   // Decoy and spectral actors share the same geometry objects. Swap buffers
   // in place and release the previous GPU allocation when changing class.
   let current='';
-  const hands=new Map();
+  const hands=new Map(),costumes=new Map();
   root.userData.costume=(style,dye=0)=>{
     const id=Number.isInteger(style)&&style>=0&&style<=14?style:0;
     const key=id+':'+(id?0:dye);
     if(current===key)return;
-    const model=tailor(id,outfits[dye]||outfits[0]),parts=[model.coat,model.hat];
-    fitHeadwear(model.hat,id);
+    let model=costumes.get(key);
+    if(model){costumes.delete(key);costumes.set(key,model);}else{
+      model=tailor(id,outfits[dye]||outfits[0]);fitHeadwear(model.hat,id);costumes.set(key,model);
+      if(costumes.size>4){const old=costumes.keys().next().value;costumes.delete(old);}
+    }
+    const parts=[model.coat,model.hat];
     for(const [i,s] of sides.entries()){
       const variant=id===13||id===6||((id===11||id===9)&&s>0)?id:0;
       const handKey=variant*2+i;

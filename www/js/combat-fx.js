@@ -18,11 +18,11 @@ const emissive=()=>new T.MeshBasicMaterial({toneMapped:false});
 const solid=()=>new T.MeshStandardMaterial({roughness:.34,metalness:.05});
 function pool(parent,geometry,material,cap){
   const m=new T.InstancedMesh(geometry,material,cap);m.count=0;m.frustumCulled=false;m.instanceMatrix.setUsage(T.DynamicDrawUsage);parent.add(m);
-  return {reset(){m.count=0;},draw(x,y,z,w,h,d,c,yaw=0,tilt=0){
+  return {reset(){m.count=0;m.visible=false;},draw(x,y,z,w,h,d,c,yaw=0,tilt=0){
     if(!(w>0&&h>0&&d>0)||m.count>=cap)return;
     dummy.position.set(x,y,z);dummy.rotation.set(tilt,yaw,0);dummy.scale.set(w,h,d);dummy.updateMatrix();
-    m.setMatrixAt(m.count,dummy.matrix);m.setColorAt(m.count,color.set(c));m.count++;
-  },flush(){m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;},object:m};
+    m.setMatrixAt(m.count,dummy.matrix);m.setColorAt(m.count,color.set(c));m.count++;m.visible=true;
+  },flush(){if(m.count)for(const [a,stride] of [[m.instanceMatrix,16],[m.instanceColor,3]])if(a){a.clearUpdateRanges();a.addUpdateRange(0,m.count*stride);a.needsUpdate=true;}},object:m};
 }
 const palette={
   cannon:0xffd262,harpoon:0xffe79b,bubble:0x47efff,bomb:0xff9c48,fish:0x69dfff,boomerang:0xffca4e,anchor:0x7096ff,scatter:0xffd77c,rapid:0xfff0a1,thunder:0xffe64b,inferno:0xff7b35,boulder:0xcfa477,

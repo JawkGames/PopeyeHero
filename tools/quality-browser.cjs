@@ -29,7 +29,7 @@ browser(async(p,u)=>{
  const start=await p.evaluate(()=>({x:test.run.player.x,z:test.run.player.z}));
  assert.equal(await p.evaluate(({x,y})=>document.elementFromPoint(x,y).closest('button').dataset.slot,{x,y}),'shield');
  await p.mouse.move(x,y);await p.mouse.down();
- const b=await el.boundingBox();assert(Math.abs(a.x-b.x)<1&&Math.abs(a.y-b.y)<1,'skill jumps on press');
+ const b=await el.boundingBox();assert(Math.abs(a.x+a.width/2-b.x-b.width/2)<1&&Math.abs(a.y+a.height/2-b.y-b.height/2)<1,'skill center jumps on press');
  assert(await p.evaluate(()=>test.run.active.left('shield')>0));
  assert.equal(await p.evaluate(()=>!!test.stick),false);
  await p.mouse.up();

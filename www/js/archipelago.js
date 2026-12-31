@@ -80,7 +80,7 @@ function sea(theme){
  const geo=new T.PlaneGeometry(120,120).rotateX(-Math.PI/2);
  const mat=new T.ShaderMaterial({uniforms:{t:{value:0},base:{value:new T.Color(theme.sea)},foam:{value:new T.Color(theme.light)},detail:{value:0}},
   vertexShader:'varying vec2 pos;void main(){pos=position.xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-  fragmentShader:'uniform vec3 base,foam;uniform float t,detail;varying vec2 pos;void main(){float a=sin(pos.y*2.0+t*.70+sin(pos.x*.8));float b=cos(pos.x*3.7-pos.y*1.2-t*.35);float wave=pow(.5+.5*a,9.)*smoothstep(.2,.9,b);vec3 col=base*(.90+.07*a+.034*b);col=mix(col,foam,wave*(.24+.20*detail));gl_FragColor=vec4(col,1.); #include <colorspace_fragment> }'.replace(' #include','\n#include').replace(' }','\n}'),
+  fragmentShader:'uniform vec3 base,foam;uniform float t,detail;varying vec2 pos;void main(){float a=sin(pos.y*2.0+t*.70+sin(pos.x*.8));float b=cos(pos.x*3.7-pos.y*1.2-t*.35);float s=.5+.5*a,s2=s*s,s4=s2*s2;float wave=s4*s4*s*smoothstep(.2,.9,b);vec3 col=base*(.90+.07*a+.034*b);col=mix(col,foam,wave*(.24+.20*detail));gl_FragColor=vec4(col,1.); #include <colorspace_fragment> }'.replace(' #include','\n#include').replace(' }','\n}'),
  });
  const m=new T.Mesh(geo,mat);m.position.y=-.55;return m;
 }
@@ -127,15 +127,46 @@ export function pathPoint(pts,progress){
 export function makeArchipelago(index,group){
  const biome=BIOMES[index],theme=islands[index],root=new T.Group(),water=sea(theme);root.add(water);
  const nodes=mapStops.map((_,j)=>islet(index,j,group,theme,biome));for(const p of nodes)root.add(p.o);
+ // Build only one draw batch per actual shared sculpt part. Original
+ // model rigs remain intact in detached scene graphs so animation and
+ // authored geometry are exactly the same, not substitutes or reduced LODs.
+ const previewGroups=[],previewBatches=new Map();
+ for(const n of nodes){
+   const helper=new T.Group();helper.position.copy(n.o.position);
+   helper.updateMatrixWorld(true);previewGroups.push(helper);
+   for(const model of n.models){
+     helper.add(model);model.updateMatrixWorld(true);
+     for(const part of model.previewParts){
+       let record=previewBatches.get(part.geometry);
+       if(!record){record={parts:[],material:part.material};previewBatches.set(part.geometry,record);}
+       record.parts.push(part);
+     }
+   }
+ }
+ for(const [geometry,record] of previewBatches){
+   const batch=new T.InstancedMesh(geometry,record.material,record.parts.length);
+   batch.instanceMatrix.setUsage(T.DynamicDrawUsage);batch.count=record.parts.length;batch.frustumCulled=false;
+   record.mesh=batch;root.add(batch);
+ }
  const deco=new T.Group();root.add(deco);
  // Buoy trail follows the open center channel.
  for(let j=0;j<17;j++){const z=13-j*1.16;ball(deco,j%3?0xfff6df:0xffcc5e,0,-.43,z,.14,.11,.14);}
  bake(deco);const owned=[water,...nodes.flatMap(n=>n.owned),...deco.children];
+ for(const n of owned){n.matrixAutoUpdate=false;n.updateMatrix();}
  root.userData.qualityDetail=q=>water.material.uniforms.detail.value=q;
- root.userData.animate=t=>{water.material.uniforms.t.value=t;for(const n of nodes)for(const m of n.models)m.userData.animate(t,false);};
- root.userData.dispose=()=>{for(const n of owned){n.geometry.dispose();n.material.dispose();}};
+ root.userData.animate=t=>{
+   water.material.uniforms.t.value=t;
+   for(const n of nodes)for(const m of n.models){m.userData.animate(t,false);m.updateMatrixWorld(true);}
+   for(const {parts,mesh} of previewBatches.values()){
+     for(let i=0;i<parts.length;i++)mesh.setMatrixAt(i,parts[i].matrixWorld);
+     mesh.instanceMatrix.clearUpdateRanges();mesh.instanceMatrix.addUpdateRange(0,parts.length*16);mesh.instanceMatrix.needsUpdate=true;
+   }
+ };
+ root.userData.animate(0);
+ root.userData.dispose=()=>{for(const n of owned){n.geometry.dispose();n.material.dispose();}for(const {mesh} of previewBatches.values())mesh.dispose();previewBatches.clear();};
  root.userData.archipelago=true;
  const state={root,nodes,group,selected:null,position:{x:0,z:15.1,yaw:Math.PI},route:null,progress:1,duration:1,arrived:true};
+ state.reset=()=>{state.selected=null;state.position={x:0,z:15.1,yaw:Math.PI};state.route=null;state.progress=1;state.duration=1;state.arrived=true;};
  state.dock=stop=>{const p=mapStops[stop];if(!p)return;state.position={x:p.dx,z:p.dz,yaw:Math.PI};state.selected=stop;state.route=null;state.progress=1;state.arrived=true;};
  state.select=stop=>{
    if(stop===state.selected&&state.arrived)return;

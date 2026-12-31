@@ -93,7 +93,7 @@ export function hand(id,left){
   }
   const first=40*30,end=40*61;
   const restP=position.array.slice(first*3,end*3),restN=normal.array.slice(first*3,end*3);
-  const pt=new T.Vector3(),up=new T.Vector3(0,1,0),rot=new T.Quaternion(),q=new T.Quaternion();
+  const pt=new T.Vector3(),up=new T.Vector3(0,1,0),rot=new T.Quaternion(),q=new T.Quaternion(),previous=new T.Quaternion();let bent=false;position.setUsage(T.DynamicDrawUsage);normal.setUsage(T.DynamicDrawUsage);
   // Skin only the rings of the elbow. The two sides have independent pose
   // buffers. Leave all rigid digits and the tattoo in wrist coordinates.
   geo.userData.bend=fore=>{
@@ -101,6 +101,7 @@ export function hand(id,left){
     pt.copy(up).applyQuaternion(q);
     if(left)pt.x*=-1;
     q.setFromUnitVectors(up,pt);
+    if(bent&&previous.equals(q))return;previous.copy(q);bent=true;
     for(let i=first;i<end;i++){
       const j=(i-first)*3;
       if(i%40===0){

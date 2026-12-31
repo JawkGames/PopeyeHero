@@ -1434,7 +1434,7 @@ export function makeEnemy(index,cycle=0) {
   const hue=cycleHues[cycle%cycleHues.length]||0;
   let data=original;
   if(creatures[index].boss&&hue){
-    const key=index+':'+cycle;
+    const key=index+':'+(cycle%cycleHues.length);
     if(!paletteTemplates.has(key)){
       if(paletteTemplates.size>=12){
         const old=paletteTemplates.keys().next().value;
@@ -1463,6 +1463,7 @@ export function makeEnemy(index,cycle=0) {
     rig.add(m);
     return m;
   });
+  root.previewParts=meshes.filter(Boolean);
   const fly = flyers.has(index),
     flap = flutter.has(index),
     phase = Math.random() * TAU;

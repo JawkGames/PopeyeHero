@@ -4,6 +4,15 @@
 
 Türkçe, dikey, tek oyunculu 3B aksiyon oyunu. Popeye ile sonsuz deniz seferinde 30 biyomu keşfet. Her biyomda dört normal ada ve bir kaptan adası var. Dalgalardan sağ çıkıp bir sonraki bölümü aç.
 
+## v1.8.15 — Bütün oyun performans turu
+
+- Harita: aynı orijinal 3B modelleri ve bağımsız animasyonlarını geometrilerine göre GPU instance gruplarında birleştirir. Köz Tapınağı 85 → 47 çizim çağrısı, aynı 161.761 üçgen. 30 harita toplamında statik geometri ve tekrarlanan model vertex depolaması 3.704.354 → 1.276.987; üçgen toplamı değişmedi (3.137.476).
+- Sahne geçişleri: iki harita ve iki kara sahnesi sınırıyla LRU; aynı haritaya dönüşte modeller yeniden oluşturulmaz. Dışarıda kalan sahnenin sahip olduğu GPU kaynakları boşaltılır. Harita tıklama bölgeleri yalnız kamera/ekran değiştiğinde CSS'e yeniden yazılır.
+- Savaş: geniş faz uzamsal hücre indeksi ve güvenli süpürme sınırları, gerçek çarpışma geometrisi, temas sırası, delme/sekme/iz sürme ve itme sonrası yeni hücre indekslemesi korunur. 100 yoğun senaryo (112 düşman, 720 mermi, 20 tarama) medyanı 18,74 → 5,52 ms. Aynı 100 farklı deterministik savaşta önceki sürümle olaylar, hasarlar, ganimet ve kayıtlar birebir eşleşti.
+- GPU tamponlarına yalnız kullanılan instance aralığı gönderilir. Boş efekt grupları çizilmez; görünmeyen silahların malzeme/ölçek güncellemeleri atlanır. İndeksli statik birleştirme ve kısmi dinamik boyun/el tamponu güncellemesi. Mermi tipi başına esnek, gerektiğinde büyüyen tamponlar; dört kostümlük sınırlı önbellek, HUD ve pencere boyutu değişiklikleri için gereksiz DOM/hesap işi azaltıldı.
+- Testler: npm test; node tools/perf-parity.mjs (önceki Git commit'i erişilebilir olmalı); node tools/perf-cpu.mjs; CHROME=/path/to/chromium node tools/perf-browser.cjs; CHROME=/path/to/chromium node tools/perf-transitions.cjs.
+- 2048×1080 Chromium yazılımsal WebGL örnek ölçümü: boşta harita CPU sunumu 3,6 → 0,9 ms; önbellekli haritaya dönüş 474,6 → 5,5 ms; yoğun savaş çizim hazırlığı 8,9 → 5,0 ms. Bunlar fiziksel cihaz FPS veya GPU zamanlaması değildir; ilk soğuk sahne yüklemesi ayrıca değişkendir. Grafik kademeleri, geometri ve oyun kuralları düşürülmedi. Denetimde tekrardan bulunan çift merkez-çevirme CSS kuralı giderildi; beceri tuşu basılınca konumu değişmez.
+
 ## v1.8.14 — Tersane Hazineleri
 
 - On iki yeni özgün 512×512 alfa WebP sandık; iki sayfada altışar profesyonel ImageGen görselinden kesildi. Dört bölüm: Kaptanın hediyeleri (2), Altın sandıkları (4), Elmas hazineleri (3), Reklam ödülleri (3). Orijinal iki şeffaf PNG sayfa ayrıca teslim edildi.
