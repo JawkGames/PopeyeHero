@@ -43,6 +43,41 @@ export const itemIcon=(set,slot)=>'equip-'+set+'-'+slot;
 export const itemName=item=>mapSet.get(item.set)?.names[SLOTS.findIndex(s=>s.id===item.slot)]||'Bilinmeyen tılsım';
 export const setDef=id=>mapSet.get(id);
 export const CHEST_PRICE=900, CHEST_PITY=7, DAILY_ADS=3;
+// Every chest has its own explicit currency, price, icon and exact tier distribution.
+// Gem balance is deliberately only a wallet: no grants, drops, or payment hooks.
+const chest=(id,name,kind,price,odds,caption,ads=0)=>Object.freeze({id,name,kind,price,odds:Object.freeze(odds),caption,ads,icon:'chest-'+id});
+export const CHESTS=Object.freeze([
+ chest('token','Kaptan Sandığı','special',0,[50,30,12,6,2],'İlk zafer ve her yeni kaptan zaferi'),
+ chest('dailyFree','Günlük Hediye','special',0,[50,30,12,6,2],'Günde bir ücretsiz sandık'),
+ chest('gold','Bakır Sandık','gold',900,[50,30,12,6,2],'Temel tılsım sandığı'),
+ chest('goldSilver','Gümüş Sandık','gold',1800,[32,39,20,7,2],'Mavi ve mor şansı artar'),
+ chest('goldRoyal','Kraliyet Sandığı','gold',4500,[15,35,34,13,3],'Nadir tılsımlar için'),
+ chest('goldAdmiral','Amiral Sandığı','gold',10500,[0,25,43,25,7],'En az mavi; yüksek efsane şansı'),
+ chest('gemPearl','İnci Elmas Sandığı','gems',80,[0,38,42,16,4],'En az mavi tılsım'),
+ chest('gemAmethyst','Ametist Elmas Sandığı','gems',220,[0,0,63,29,8],'En az mor tılsım'),
+ chest('gemMythic','Mitik Elmas Sandığı','gems',500,[0,0,35,45,20],'Yüksek efsane ve mitik şansı'),
+ chest('adQuick','Denizci Reklam Sandığı','ads',1,[72,22,5,1,0],'Bir tamamlanan ödüllü reklam',1),
+ chest('dailyReward','Hazine Reklam Sandığı','ads',3,[50,30,12,6,2],'Üç tamamlanan ödüllü reklam',3),
+ chest('adGrand','Kaptanın Reklam Kasası','ads',6,[25,40,25,8,2],'Altı tamamlanan ödüllü reklam',6),
+]);
+const chestMap=new Map(CHESTS.map(c=>[c.id,c]));
+export const chestDef=id=>chestMap.get(id);
+export function chestProgress(save,id){
+ const e=save.equipment,c=chestDef(id);if(c?.kind!=='ads')return {completed:0,tokens:0};
+ return id==='dailyReward'?{completed:e.daily.ads,tokens:e.rewardTokens}:e.adChest[id]||{completed:0,tokens:0};
+}
+export function chestReady(save,id){
+ const e=save.equipment,c=chestDef(id);if(!c||e.pending)return false;
+ if(c.kind==='gold')return save.coins>=c.price;
+ if(c.kind==='gems')return save.gems>=c.price;
+ if(c.kind==='ads')return chestProgress(save,id).tokens>0;
+ return id==='token'?e.tokens>0:id==='dailyFree'&&!e.daily.free;
+}
+export function chestOdds(id,pity=0,first=false){
+ const c=chestDef(id)||chestDef('gold'),odds=[...c.odds];
+ if(first&&pity>=CHEST_PITY){odds[2]+=odds[0]+odds[1];odds[0]=odds[1]=0;}
+ return odds;
+}
 export const dayKey=(date=new Date())=>date.toISOString().slice(0,10);
 export const milestoneCount=cleared=>Number(cleared>=1)+Math.floor(Math.max(0,+cleared||0)/5);
 const validDay=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v);
@@ -84,13 +119,15 @@ export function hydrateEquipment(save,day=dayKey()){
  const discovered={};for(const [k,v] of Object.entries(old?.discovered||{})){const [set,slot]=k.split(':');if(v&&mapSet.has(set)&&mapSlot.has(slot))discovered[k]=true;}
  for(const i of inventory)discovered[i.set+':'+i.slot]=true;
  const daily=old?.daily||{},pending=old?.pending;
- const e={version:1,serial,sequence:Math.max(1,int(old?.sequence,1,1e9)),inventory,equipped,discovered,essence:int(old?.essence,0,1e9),
+ save.gems=int(save.gems,0,1e9);
+ const adChest={};for(const id of ['adQuick','adGrand']){const raw=old?.adChest?.[id];adChest[id]={completed:int(raw?.completed,0,1e9),tokens:int(raw?.tokens,0,1e9)};}
+ const e={version:2,adChest,serial,sequence:Math.max(1,int(old?.sequence,1,1e9)),inventory,equipped,discovered,essence:int(old?.essence,0,1e9),
    tokens:newVersion?1+legacyMilestone:int(old.tokens,0,1e9),milestone:newVersion?legacyMilestone:int(old?.milestone,0,1e9),rewardTokens:int(old?.rewardTokens,0,1e9),
    opened:int(old?.opened,0,1e9),pity:int(old?.pity,0,CHEST_PITY),daily:{day:validDay(daily.day)?daily.day:day,free:!!daily.free,ads:int(daily.ads,0,1e9),adIssued:!!daily.adIssued||daily.ads>=DAILY_ADS},
    pending:null
  };
  if(pending&&typeof pending.id==='string'&&Array.isArray(pending.candidates)&&pending.candidates.length===3&&pending.candidates.every(validTemplate)){
-   e.pending={id:pending.id,origin:String(pending.origin||'token'),candidates:pending.candidates.map(({set,slot,tier})=>({set,slot,tier})),rerolls:int(pending.rerolls,0,1)};
+   e.pending={id:pending.id,origin:chestDef(pending.origin)?pending.origin:'token',candidates:pending.candidates.map(({set,slot,tier})=>({set,slot,tier})),rerolls:int(pending.rerolls,0,1)};
  }
  // Old purchased training remains exactly in save.stats and is applied once by Run.
  save.equipment=e;refreshDaily(save,day);return save;
@@ -111,32 +148,42 @@ export function dailyAdReward(save,rewarded,expectedDay,expectedProgress){
  if(d.ads%DAILY_ADS===0){d.adIssued=true;e.rewardTokens++;}
  return true;
 }
-export function candidates(pity,random=Math.random){
+export function applyAdChest(save,id,rewarded,expected){
+ const c=chestDef(id);if(!rewarded||c?.kind!=='ads'||save.equipment.pending)return false;
+ if(id==='dailyReward')return dailyAdReward(save,true,save.equipment.daily.day,expected);
+ const state=save.equipment.adChest[id];if(state.completed!==expected)return false;
+ state.completed++;if(state.completed%c.ads===0)state.tokens++;
+ return true;
+}
+function sampleOdds(odds,random){let n=Math.max(0,Math.min(.999999999,random()))*100;for(let i=0;i<5;i++){n-=odds[i];if(n<0)return i;}return 4;}
+export function candidates(pity,random=Math.random,origin='gold'){
  const out=[],seen=new Set();
  for(let i=0;i<3;i++){
-  let x;for(let retry=0;retry<30;retry++){
-   const tier=i===0&&pity>=CHEST_PITY?Math.max(2,rollRarity(random)):rollRarity(random);
-   x={set:SETS[Math.min(SETS.length-1,Math.floor(random()*SETS.length))].id,slot:SLOTS[Math.min(5,Math.floor(random()*SLOTS.length))].id,tier};
-   if(!seen.has(x.set+':'+x.slot+':'+x.tier))break;
-  }
-  if(seen.has(x.set+':'+x.slot+':'+x.tier)){const start=SLOTS.findIndex(s=>s.id===x.slot);for(let j=1;j<=6;j++){const slot=SLOTS[(start+j)%6].id;if(!seen.has(x.set+':'+slot+':'+x.tier)){x={...x,slot};break;}}}
-  seen.add(x.set+':'+x.slot+':'+x.tier);out.push(x);
+   const tier=sampleOdds(chestOdds(origin,pity,i===0),random);
+   // Draw each rarity exactly once. A duplicate item at the same tier is
+   // selected from remaining items at THAT tier, never by rerolling odds.
+   const eligible=SETS.flatMap(s=>SLOTS.map(sl=>({set:s.id,slot:sl.id,tier}))).filter(x=>!seen.has(x.set+':'+x.slot+':'+tier));
+   const x=eligible[Math.min(eligible.length-1,Math.floor(Math.max(0,random())*eligible.length))];
+   seen.add(x.set+':'+x.slot+':'+tier);out.push(x);
  }
  return out;
 }
 export function openChest(save,origin,day=dayKey(),random=Math.random){
- const e=save.equipment;if(e.pending)return null;
- refreshDaily(save,day);
- if(origin==='gold'){if(save.coins<CHEST_PRICE)return null;save.coins-=CHEST_PRICE;}
- else if(origin==='token'){if(e.tokens<=0)return null;e.tokens--;}
- else if(origin==='dailyFree'){if(e.daily.free)return null;e.daily.free=true;}
- else if(origin==='dailyReward'){if(e.rewardTokens<=0)return null;e.rewardTokens--;}
- else return null;
- e.pending={id:'c'+e.sequence++,origin,rerolls:0,candidates:candidates(e.pity,random)};return e.pending;
+ const e=save.equipment,c=chestDef(origin);if(e.pending||!c)return null;
+ refreshDaily(save,day);if(!chestReady(save,origin))return null;
+ // Pick first, then debit synchronously and persist the exact offers.
+ const items=candidates(e.pity,random,origin);
+ if(c.kind==='gold')save.coins-=c.price;
+ else if(c.kind==='gems')save.gems-=c.price;
+ else if(origin==='token')e.tokens--;
+ else if(origin==='dailyFree')e.daily.free=true;
+ else if(origin==='dailyReward')e.rewardTokens--;
+ else if(c.kind==='ads')e.adChest[origin].tokens--;
+ e.pending={id:'c'+e.sequence++,origin,rerolls:0,candidates:items};return e.pending;
 }
 export function rerollChest(save,id,rewarded,random=Math.random){
  const e=save.equipment,p=e.pending;if(!rewarded||!p||p.id!==id||p.rerolls)return false;
- p.rerolls=1;p.candidates=candidates(e.pity,random);return true;
+ p.rerolls=1;p.candidates=candidates(e.pity,random,p.origin);return true;
 }
 function awardItem(e,t){
  const item={uid:'e'+e.serial++,set:t.set,slot:t.slot,tier:t.tier,rank:1};

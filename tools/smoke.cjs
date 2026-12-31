@@ -96,7 +96,7 @@ browser(
     await tap('claim:0');
     await tap('home');
     await tap('shop');
-    await tap('chestOpen:dailyFree');await tap('chestChoose:0');await tap('lootInventory');
+    await tap('chestOpen:dailyFree');await tap('skipLootReveal');await tap('chestChoose:0');await tap('lootInventory');
     let coins = await p.evaluate(() => test.save.coins);
     await p.reload();
     await p.waitForFunction(() => window.test?.page === 'home');

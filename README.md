@@ -4,6 +4,16 @@
 
 Türkçe, dikey, tek oyunculu 3B aksiyon oyunu. Popeye ile sonsuz deniz seferinde 30 biyomu keşfet. Her biyomda dört normal ada ve bir kaptan adası var. Dalgalardan sağ çıkıp bir sonraki bölümü aç.
 
+## v1.8.14 — Tersane Hazineleri
+
+- On iki yeni özgün 512×512 alfa WebP sandık; iki sayfada altışar profesyonel ImageGen görselinden kesildi. Dört bölüm: Kaptanın hediyeleri (2), Altın sandıkları (4), Elmas hazineleri (3), Reklam ödülleri (3). Orijinal iki şeffaf PNG sayfa ayrıca teslim edildi.
+- Altın: 900 / 1.800 / 4.500 / 10.500. Elmas: 80 / 220 / 500. Fiyatlar düğmede açık, satın almadan önce gerçek maliyet, mevcut/kalan bakiye, olasılıklar ve iptal sunulur.
+- Elmas cüzdanı sıfırdan başlar; harcama yolu hazır, kazanım, otomatik hediye, gerçek para ve IAP entegrasyonu yoktur. Mevcut kayıtlar bakiye ve açılmış sandıklarını korur.
+- Her sandığın kendi olasılık tablosu; Mor+ garantisi yalnız ilk seçeneğin olasılığını değiştirir. Mükerrer tılsımlar aynı rütbede yeniden seçilir, nadirlik yeniden çekilmez.
+- 1/3/6 gönüllü ödüllü reklam sandıkları; her birinin tamamlanan reklam sayacı ve hazır sandık hakkı ayrı kaydedilir. Reklam iptali ödül vermez; ilerleme ve eski üçlü sandık hakları korunur. Reklamlar arasında yapay bekleme yok.
+- Açılışta üç sıra tılsım görseli dönerek gerçek, önceden kaydedilmiş sonucu sırayla gösterir. Animasyon atlanabilir; yeniden yükleme sonucu değiştirmez veya ikinci ücret düşmez. Azaltılmış hareket tercihinde doğrudan sonuç açılır.
+- Native reklam ve gerçek ödeme test edilmedi. Web önizleme test reklamları açıkça TEST olarak belirtilir.
+
 ## v1.8.13 — Hero merkezi, ayrı Tersane ve güç rehberi
 
 - Ana ekranda altı tılsım yuvası; Hero merkezinde gerçek 3B kuşanılmış kahraman, atk/can, envanter, set bonusları, kostüm seçimi ve aktif yetenek/tuş düzeni. Tersane yalnız sandık, kostüm ve aktif yetenek satın alma/geliştirme işlemlerini barındırır; satın alınan beceri veya kostüm kendiliğinden kuşanılmaz.

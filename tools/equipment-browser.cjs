@@ -10,7 +10,7 @@ browser(async(p,u)=>{
  const advance=async()=>{await p.evaluate(()=>window.adClock+=91000);await p.waitForFunction(()=>!document.querySelector('[data-cmd="adWatch"]')?.disabled);};
  const watch=async(kind,complete=true)=>{await tap('adWatch');await panel('testAd');assert((await p.locator('.adPanel,.modal').allTextContents()).join(' ').includes(kind)||await p.getByText(kind,{exact:false}).count()>0);if(complete){await p.waitForFunction(()=>document.querySelector('[data-cmd="testAdComplete"]')&&!document.querySelector('[data-cmd="testAdComplete"]').disabled);await tap('testAdComplete');}else await tap('testAdCancel');};
  await tap('hero');console.log('inventory loaded');assert.equal(await p.locator('.gearSlot').count(),6);assert.equal(await p.getByText('Eğitim',{exact:true}).count(),0);
- await tap('shop');assert.equal(await p.locator('.chestOdds span').count(),5);
+ await tap('shop');assert.equal(await p.locator('.marketChest').count(),12);
  await tap('chestOpen:dailyFree');await panel('loot');assert.equal(await p.locator('.lootChoices .gearItem').count(),3);const first=(await state()).pending;
  await tap('closeLoot');await tap('chestResume');assert.deepEqual((await state()).pending,first);
  await tap('chestChoose:0');await panel('lootResult');assert.equal((await state()).inventory.length,1);
