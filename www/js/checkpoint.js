@@ -44,6 +44,8 @@ export function restoreRun(c,emit=()=>{}){
  const {state:s,active:a}=JSON.parse(JSON.stringify(c));
  const r=new Run(c.stage,s.stats,s.weapon,emit,c.classId,{activeSlots:a.slots,activeLevels:a.levels},s.gear);
  for(const [k,v] of Object.entries(s))if(!skip.has(k)&&safeKey(k)&&typeof r[k]!=='function')r[k]=v;
+ // Preserve attack/tempo of a run started before the hero catalog rebalance.
+ if(!Number.isFinite(s.baseAttack))r.baseAttack=1;if(!Number.isFinite(s.baseRate))r.baseRate=1;
  // New card ranks are merged into existing checkpoints without losing previous picks.
  if(!s.momentum||!Array.isArray(s.momentum.targets))r.momentum=createMomentum(r.wavePlan.reduce((sum,w)=>sum+w.quota,0),r.kills);
  r.ranks={...Object.fromEntries(upgrades.map(u=>[u.id,0])),...r.ranks};

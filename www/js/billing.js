@@ -1,11 +1,18 @@
 // USD reference catalog only. Native payment must use Play's returned localized
 // price, not these estimates. Production checkout stays closed until a secure
 // entitlement backend has been configured and verified.
+import {paidClasses,classById} from './classes.js';
 export const PRODUCTS=Object.freeze([
- {id:'hero_gems_1000',gems:1000,usd:0.99},{id:'hero_gems_2000',gems:2000,usd:1.99},
- {id:'hero_gems_5000',gems:5000,usd:4.99},{id:'hero_gems_10000',gems:10000,usd:9.99},
- {id:'hero_gems_20000',gems:20000,usd:19.99},{id:'hero_gems_50000',gems:50000,usd:49.99}
+ {id:'hero_gems_1000',base:1000,gems:1000,bonus:0,usd:0.99},{id:'hero_gems_2000',base:2000,gems:2200,bonus:10,usd:1.99},
+ {id:'hero_gems_5000',base:5000,gems:6000,bonus:20,usd:4.99},{id:'hero_gems_10000',base:10000,gems:13200,bonus:32,usd:9.99},
+ {id:'hero_gems_20000',base:20000,gems:28800,bonus:44,usd:19.99},{id:'hero_gems_50000',base:50000,gems:80000,bonus:60,usd:49.99}
 ].map(Object.freeze));
+export const HERO_PRODUCTS=Object.freeze(paidClasses().map(c=>Object.freeze({id:c.premiumSku,classId:c.id,usd:c.price})));
+export function previewHeroPurchase(save,id){
+ if(!billingTest)return false;const c=classById(id);
+ if(c.id!==id||c.mode!=='paid'||save.classOwned.includes(id))return false;
+ save.classOwned.push(id);return true;
+}
 export const SUBSCRIPTION=Object.freeze({id:'hero_no_ads_monthly',basePlan:'monthly',usd:4.99});
 export const billingTest=typeof window!=='undefined'&&
  ['http:','https:'].includes(location.protocol)&&location.hostname!=='appassets.androidplatform.net'&&
@@ -41,7 +48,7 @@ if(typeof window!=='undefined')window.__heroBillingCatalog=raw=>{
  if(!window.HeroBilling)return;
  try{
  const v=typeof raw==='string'?JSON.parse(raw):raw;
- const valid=new Set([...PRODUCTS.map(p=>p.id),SUBSCRIPTION.id]);
+ const valid=new Set([...PRODUCTS.map(p=>p.id),...HERO_PRODUCTS.map(p=>p.id),SUBSCRIPTION.id]);
  catalog={state:v.state==='ready'?'ready':'unavailable',products:(Array.isArray(v.products)?v.products:[]).filter(p=>valid.has(p.id)&&typeof p.price==='string')};
  notify();
  }catch{}

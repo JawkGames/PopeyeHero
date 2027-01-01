@@ -91,9 +91,9 @@ export const outfits = [
 const hatFit=[
   // width, crown height, depth, backward tilt, roll correction, lift, rear offset
   [.90,.90,.93,-.19,-.075,.010,-.036], // sailor
-  [.94,.95,.96,-.19,-.065,.020,-.036], // guard
+  [.96,.94,.96,-.19,-.025,.022,-.038], // guard
   [.96,.96,.96,-.15,0,.030,-.027],    // engineer / goggles
-  null,                              // diver helmet
+  [.97,.95,.96,-.16,0,.030,-.032],   // open dive cap
   [.90,.86,.93,-.14,0,.018,-.036],    // pirate / bandana
   null,                              // fur cap: front trim fitted in sculpt
   [.94,.94,.95,-.19,-.070,.020,-.035],// storm
@@ -107,9 +107,9 @@ const hatFit=[
   [.90,.87,.93,-.14,0,.017,-.035],    // tidekeeper
 ];
 export function fitHeadwear(geometry,id){
-  const rise=[3,8,11].includes(id)?0:[4,14].includes(id) ? .181 : id===10 ? .138 : .154;
+  const rise=[8,11].includes(id)?0:[4,14].includes(id) ? .181 : id===10 ? .138 : .154;
   geometry.translate(0,rise,0);
-  const fit=id>=15? [.96,.95,.96,-.11,0,.022,-.025]:hatFit[id];
+  const fit=id>=15? ({16:[.96,.96,.97,-.10,0,.022,-.025],18:[.97,.94,.96,-.13,0,.018,-.025],19:[.95,.93,.96,-.12,0,.024,-.03],20:[.94,.94,.95,-.14,0,.025,-.033],21:[.96,.94,.96,-.13,0,.024,-.027],22:[.93,.93,.94,-.16,0,.029,-.035],24:[.91,.91,.93,-.12,0,.027,-.03],25:[.96,.95,.96,-.12,0,.03,-.024],26:[.96,.95,.96,-.11,0,.025,-.025],29:[.92,.93,.94,-.15,0,.025,-.035]})[id]||[.96,.95,.96,-.11,0,.022,-.025]:hatFit[id];
   if(!fit)return geometry;
   const [w,h,d,pitch,roll,lift,back]=fit;
   const seat=.80;

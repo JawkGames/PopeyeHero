@@ -135,9 +135,10 @@ export const DRAFT_OFFERS = [
 
 // Bölüm sonu teklifleri. mult: kazanılan altının toplam katı
 export const RESULT_OFFERS = [
-  { id: 'gold2', icon: 'coin', name: 'Altını 2 kat al', ads: 1, mult: 2 },
-  { id: 'gold5', icon: 'chest', name: 'Toplu ödül: altını 5 kat al', ads: 3, mult: 5 },
+  { id: 'gold15', kind:'rewarded', icon: 'coin', name: 'Altını 1,5 kat al', ads: 1, mult: 1.5 },
+  { id: 'gold3', kind:'regular', icon: 'chest', name: 'Altını 3 kat al', ads: 1, mult: 3 },
 ];
+export const resultGold=(gold,mult=1)=>Math.round(Math.max(0,gold)*mult);
 export const REVIVE_OFFER = { id: 'revive', icon: 'heart', name: 'Kaldığın yerden devam et', desc: () => 'Canın %60 dolar ve 4 sn korunursun. Bölüm başına 1 kez.', ads: 1 };
 
 export const FIELD = {

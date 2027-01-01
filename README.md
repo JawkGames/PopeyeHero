@@ -4,6 +4,27 @@
 
 Türkçe, dikey, tek oyunculu 3B aksiyon oyunu. Popeye ile sonsuz deniz seferinde 30 biyomu keşfet. Her biyomda dört normal ada ve bir kaptan adası var. Dalgalardan sağ çıkıp bir sonraki bölümü aç.
 
+## v1.8.21 — Kahramanlar ve ekonomi
+- Dört Yöne Ateş eski Yan Ateş kimliği/simgesini korur; her rütbe sağa,
+  sola ve arkaya bir ek mermi, ön atış aynı kalır. Pause pasif listesi korunur,
+  savaşta ayrı pasif simge şeridi yoktur.
+- Bölüm sonu isteğe bağlı tek reklam: ödüllü geçiş 1,5 kat, ödüllü reklam
+  3 kat. Bir tamsayı altın ödülü, tek tamamlanan reklam/abonelik hakkı;
+  eski 3 reklam 5 kat teklifi kaldırıldı.
+- 30 karakterin ekipmansız temel canı, mermi başına saldırısı ve saniyede
+  atış oranı gerçek simülasyon verilerinden gösterilir. Altın/reklam/elmas
+  ve hazırlık aşamasındaki üç kalıcı ödeme ürünü; mevcut sahiplikler korunur.
+  Gece Kaptanı %8 can emişi, saniyede %9 can sınırı ve düşük canda %22
+  hasar avantajı. Yeni fiyatlara göre koleksiyon sıralaması; aynı karakter ID ve rig.
+- Altı elmas paketi: 1000, 2200, 6000, 13200, 28800, 80000;
+  sırasıyla %0/10/20/32/44/60 bonus. Ürün SKU'ları korunur.
+- İki saydam ImageGen referans setinden 17 gerçek ayrı portre:
+  15 yeni kostüm + Liman Muhafızı ve Derin Denizci. İki yeni açık yüzlü
+  başlık ve kostüm detayları, 15 yeni kostümde referansa göre özgün
+  giysi/başlık/aksesuar revizyonları; aynı anatomi ve kontrol iskeleti.
+- Normal ödemeler kapalı, [PLAY-BILLING.md](PLAY-BILLING.md) güvenli bağlantı
+  şartları. Ayrı testbilling önizlemesi gerçek ödeme veya sahiplik değildir.
+
 ## v1.8.20 — Darbe hissi ve saldırı okunabilirliği
 - Gerçek temas noktasında element renkli yönlü 3B kıvılcımlar, vücut-local
   flinch ve güçlü/zırhlı/normal vuruşa ayrı ses. DoT hasarı görsel/ses yığınını

@@ -59,7 +59,25 @@ function helmet(b,id,c){
   if(dive)b.loft(brass,[[1.102,.192,.194],[1.143,.186,.188],[1.188,.121,.118],[1.19,0,0]]);
 }
 export function headwear(b,id,[shirt,pants,trim,cuff,shoe,cap]){
-  if([3,8,11].includes(id))return helmet(b,id,cap);
+  if(id===1){
+    // Compact dock patrol cap: olive fabric, low crown and short dark visor.
+    const c=cap;
+    b.loft(c,[[.67,.389,.397,0],[.72,.448,.442,0],[.82,.466,.449,-.03],[.91,.437,.420,-.06],[.987,.28,.29,-.081],[1.014,0,0,-.09]],{n:48,steps:22});
+    b.loft(0x29342c,[[.661,0,0],[.663,.40,.39],[.697,.445,.435],[.76,.453,.442],[.775,.446,.435]],{n:48,steps:12});
+    const visor=(u,v)=>{const a=(u-.5)*2.34;return[(.441+.038*v)*sin(a),.695-.063*v*cos(a)+.015*v*v*sin(a)**2,(.435+.15*v*cos(a))*cos(a)]};
+    b.grid(sole,48,10,visor,false,true,.5);b.line(0x716044,.013,Array.from({length:49},(_,j)=>visor(j/48,1)),{steps:48});
+    emblem(b,gold,0,.84,.444,.09);return;
+  }
+  if(id===3){
+    // Vintage open-faced dive cap. Small raised goggles sit ABOVE eyebrows;
+    // the helmet does not encircle the jaw or hide the sailor's face.
+    b.loft(cap,[[.665,.392,.399,0],[.72,.455,.447,0],[.84,.47,.45,-.034],[.94,.37,.37,-.065],[1.02,.12,.13,-.075],[1.023,0,0,-.075]],{n:48,steps:24});
+    b.loft(leather,[[.67,0,0],[.67,.392,.397],[.715,.45,.443],[.76,.459,.443]],{n:48,steps:15});
+    for(const side of sides){b.stud(brass,side*.165,.89,.432,.142,.129,.054);b.oval(gold,.019,side*.165,.89,.474,.119,.109);b.stud(0x243e43,side*.165,.89,.479,.097,.087,.034,{finish:.92});}
+    b.line(leather,.030,[[-.055,.893,.484],[0,.924,.502],[.055,.893,.484]]);
+    b.line(leather,.034,Array.from({length:41},(_,i)=>{const a=i*tau/40;return[.461*sin(a),.825,.439*cos(a)-.035]}),{axis:[0,1,0],steps:40});return;
+  }
+  if([8,11].includes(id))return helmet(b,id,cap);
   if([4,14].includes(id))return tricorn(b,id,cap);
   const acro=id===13,tall=id===10,hard=id===2||id===7,winter=id===5;
   // The winter hat's front sits above the brow; its ear flaps and
@@ -182,14 +200,10 @@ export function insignia(b,id,[shirt,pants,trim],{buckle,piping}){
     return;
   }
   if(id===1){
-    pouch(b,-.292,.556,.353,.141,.132,shirt);
-    gem(b,.296,.589,.372,.125,0x51462a);
-    emblem(b,gold,.296,.589,.467,.096);
-    for(let i=0;i<7;i++){
-      const a=.415+i*.198,x=-.508*sin(a),z=.381*cos(a);
-      b.sweep(leather,[[x,.041,z,.05],[x,.209,z,.051]],{n:10});
-      b.sweep(gold,[[x,.176,z,.048],[x,.244,z,.044],[x,.266,z,.028],[x,.269,z,0]],{n:10});
-    }
+    // Brass toggles, raised piping, utility pockets and a rope loop as in new port guard portrait.
+    for(const k of [0,1,2]){const y=.64-k*.151;b.line(gold,.022,[[-.075,y,.425],[0,y,.45],[.075,y,.425]]);for(const side of sides)b.stud(brass,side*.095,y,.43,.035,.033,.024);}
+    for(const side of sides)pouch(b,side*.28,.125,.339,.118,.093,shirt);
+    b.line(gold,.019,[[-.42,.11,.25],[-.51,.052,.25],[-.50,-.15,.24],[-.43,-.20,.27],[-.37,-.06,.335]],{steps:30,n:8});
   }
   if(id===2){
     b.patch(pants,[[-.387,.202,.25],[-.299,.645,.352],[0,.662,.408],[.299,.645,.352],[.387,.202,.25],[0,.241,.355]],.039,pants,.016);
@@ -211,11 +225,13 @@ export function insignia(b,id,[shirt,pants,trim],{buckle,piping}){
         b.sweep(sole,hose.map(p=>[...p,.057,.057]),{steps:99,n:11,warp:([x,y,z],a,v)=>[x,y,z,.62+.43*cos(181*v)]});
       }
     }
-    gem(b,0,.627,.447,.184,id===3?sole:0x28ecfe);
-    if(id===3)for(let i=-2;i<=2;i++){
-      const p=i*.04,t=Math.sqrt(.117**2-p*p);
-      for(const s of sides)b.line(gold,.01,[[(p-t)*.707,(p+t)*.707*s+.627,.576],[(p+t)*.707,(p-t)*.707*s+.627,.576]]);
-    }
+    if(id===3){
+      // Brass collar and a circular pressure gauge with needle.
+      b.loft(brass,[[.967,.192,.17],[.985,.256,.222],[1.015,.252,.219],[1.031,.212,.185]],{n:36,steps:12,finish:.7});
+      gem(b,0,.627,.447,.143,0xdec69a);b.line(sole,.016,[[0,.627,.516],[.055,.70,.519]]);
+      b.stud(gold,0,.627,.551,.02);
+    }else gem(b,0,.627,.447,.184,0x28ecfe);
+
   }
   if(id===4||id===9||id===12){
     strap(b,leather,.145,diagonal);

@@ -6,11 +6,11 @@ başlatılmaz, canlı abonelik hakkı veya gerçek ödeme doğrulaması yoktur.
 | Tekrar satın alınabilir INAPP ürün | Elmas | ABD referans fiyatı |
 |---|---:|---:|
 | hero_gems_1000 | 1000 | $0.99 |
-| hero_gems_2000 | 2000 | $1.99 |
-| hero_gems_5000 | 5000 | $4.99 |
-| hero_gems_10000 | 10000 | $9.99 |
-| hero_gems_20000 | 20000 | $19.99 |
-| hero_gems_50000 | 50000 | $49.99 |
+| hero_gems_2000 | 2200 (+%10) | $1.99 |
+| hero_gems_5000 | 6000 (+%20) | $4.99 |
+| hero_gems_10000 | 13200 (+%32) | $9.99 |
+| hero_gems_20000 | 28800 (+%44) | $19.99 |
+| hero_gems_50000 | 80000 (+%60) | $49.99 |
 
 SUBS: `hero_no_ads_monthly`, otomatik yenilemeli `monthly` temel plan,
 P1M, $4.99/ay. Gerçek fiyat Play ProductDetails üzerinden, USD referansı
@@ -26,9 +26,10 @@ P1M, $4.99/ay. Gerçek fiyat Play ProductDetails üzerinden, USD referansı
    Hazırlanan PurchaseUpdatedListener ve foreground queryPurchasesAsync (INAPP/SUBS) işlemlerini
    backend'e ilet. Tokenları JS, log veya public kaynak koduna koyma.
 4. Google Play Developer API ile paket, ürün, durum, kullanıcı eşleşmesi,
-   miktar ve benzersiz token doğrula. PENDING ise ödül yok. Doğrulanmış INAPP
+   miktar ve benzersiz token doğrula. PENDING ise ödül yok. Doğrulanmış elmas
    kredisi sunucu işleminde tek kez yazılır; ardından consume işlemini yeniden
-   denenebilir şekilde tamamla. Aboneliği doğrula ve acknowledge et; RTDN,
+   denenebilir şekilde tamamla. Tüketilmeyen kahraman ürünü consume edilmez;
+   hak sunucuda verildikten sonra acknowledge edilir. Aboneliği doğrula ve acknowledge et; RTDN,
    expiry, iptal, grace period, hold, iade ve iptal sonrası erişimi ele al.
 5. Sunucudan doğrulanmış süreyi (geçerli imzalı, süreli offline hak ile) native `verifiedAdFreeUntil()` ile döndür (şimdi 0).
    `checkoutEnabled()` ancak backend hazırken true olmalı; UI lokalize
@@ -48,3 +49,14 @@ Geçişler reklam SDK'sını çağırmaz. Gerçek abonelik hakkı kontrollü şe
 backend'den gelecek; test simülasyonu canlı satın alma değildir.
 
 Kaynak: https://developer.android.com/google/play/billing/integrate
+
+## v1.8.21 — Kalıcı kahraman ürünleri
+Google Play tek seferlik **tüketilmeyen** ürünler. SKU ve USD referansı:
+- `hero.costume.vampire` — Gece Kaptanı, $3.99.
+- `hero.costume.inferno` — Alev Amiral, $4.99.
+- `hero.costume.astral` — Yıldız Muhafızı, $5.99.
+
+Katalog köprüsü bu SKU'ları güvenli allowlist ile sorgular. Normal web ve mevcut native build'de gerçek satın alma kapalıdır; açık `testbilling=1` yalnız ayrı test kaydında taklit satın alma yapar. Tüketilmeyen ürünler sunucu doğrulamasından sonra tekil kalıcı hak olarak kaydedilip acknowledge edilmeli, consume edilmemelidir. Eski oyun içi kazanılmış kostümleri koru; yeni gerçek satın almaları yerel kayıtla yetkilendirme. Otoritatif sunucu cüzdanı, satın alma geri yükleme, iptal/iade ve hak geri çağırma tamamlanmadan checkout açılmaz. Elmas SKU'ları değişmedi; sunucu grant tablosunu yukarıdaki yeni bonuslarla eş zamanlı güncelle.
+
+Gerçek bölgesel ProductDetails fiyatları tanımlandığında her para biriminde, daha küçük paketlerin aynı veya daha düşük fiyatla hiçbir kombinasyonunun daha büyük paketteki elmas sayısına erişmediğini doğrula. USD referanslarının bu özelliği otomatik test edilmiştir; yerel fiyatları doğrulamadan satış açılmaz.
+Ödüllü geçiş ve ödüllü reklam ayrı yerleşimlerdir; ağın reklam süresini garanti etmez, ek yapay süre kısıtı uygulanmaz.

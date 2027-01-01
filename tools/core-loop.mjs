@@ -24,9 +24,13 @@ const old={coins:100,cleared:10,equipment:{version:2,inventory:oldSlots.map((slo
 const newSave=hydrateEquipment(JSON.parse(JSON.stringify(old)),'2026-12-31');assert.equal(newSave.equipment.inventory.length,6);assert.equal(newSave.equipment.essence,42);assert.equal(newSave.equipment.tokens,8);assert.equal(newSave.equipment.pending.rerolls,1);assert.deepEqual(newSave.equipment.inventory.map(x=>x.uid),old.equipment.inventory.map(x=>x.uid));assert.deepEqual(newSave.equipment.inventory.map(x=>x.slot),Object.values(SLOT_MIGRATION));assert.equal(gearBonuses(newSave).setBonuses.vampire,6);assert(newSave.equipment.discovered['tank:bracelet']);assert(newSave.equipment.pending.candidates.every(c=>SLOTS.some(s=>s.id===c.slot)));
 const b=gearBonuses(newSave);assert.deepEqual(gearBonuses(hydrateEquipment(JSON.parse(JSON.stringify(newSave)),'2026-12-31')),b);
 const claimed=resolveChest(newSave,'p1',0);assert.equal(claimed.length,1);assert.equal(newSave.equipment.inventory.length,7);
-const profile=hydrateClasses({classOwned:['sailor','diver'],classId:'diver',classAdProgress:5,coins:1e6});assert.equal(classes.length,30);
-for(const c of classes.slice(15)){if(c.mode==='gold'){assert(unlockClass(profile,c.id));}else{assert(!finishReward(profile,c.id,false));assert.equal(classProgress(profile,c.id),0);for(let j=0;j<c.price;j++){assert(finishReward(profile,c.id,true));assert.equal(classProgress(profile,c.id),j+1);}assert(profile.classOwned.includes(c.id));assert(!finishReward(profile,c.id,true));}}
-assert.equal(classProgress(profile,'diver'),5);const restored=hydrateClasses(JSON.parse(JSON.stringify(profile)));assert.deepEqual(restored.classAds,profile.classAds);assert.equal(restored.classOwned.length,17);
+const profile=hydrateClasses({classOwned:['sailor','diver'],classId:'diver',classAdProgress:5,coins:1e6,gems:1e6});assert.equal(classes.length,30);
+for(const c of classes.slice(15)){
+ if(c.mode==='paid'){assert(!unlockClass(profile,c.id));assert(!finishReward(profile,c.id,true));continue;}
+ if(['gold','gems'].includes(c.mode)){assert(unlockClass(profile,c.id));}
+ else{assert(!finishReward(profile,c.id,false));assert.equal(classProgress(profile,c.id),0);for(let j=0;j<c.price;j++){assert(finishReward(profile,c.id,true));assert.equal(classProgress(profile,c.id),j+1);}assert(profile.classOwned.includes(c.id));assert(!finishReward(profile,c.id,true));}
+}
+assert.equal(classProgress(profile,'diver'),5);const restored=hydrateClasses(JSON.parse(JSON.stringify(profile)));assert.deepEqual(restored.classAds,profile.classAds);assert.equal(restored.classOwned.length,2+classes.slice(15).filter(c=>c.mode!=='paid').length);
 const imageKeys=[];
 for(const set of SETS)for(const slot of SLOTS){const file=fs.readFileSync(new URL('../www/art/equip-'+set.id+'-'+slot.id+'.webp',import.meta.url));assert(file.length>3000);imageKeys.push(createHash('sha256').update(file).digest('hex'));}
 assert.equal(new Set(imageKeys).size,96);

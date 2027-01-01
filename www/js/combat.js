@@ -89,7 +89,7 @@ export const upgrades = [
   ['burstfire', 'burstfire', 'Ardışık Yaylım', 'Her rütbe arka arkaya bir ek atış ekler.', 3, 1],
   ['fan', 'fan', 'Yelpaze Atışı', 'Öne doğru 3, 5, 7, 9 ve 11 mermilik yelpaze açar.', 5, 1],
   ['rear', 'rear', 'Arka Atış', 'Arkaya 1, 3 veya 5 mermilik yaylım yaparsın.', 3, 1],
-  ['cross', 'cross', 'Yan Ateş', 'Her rütbede iki yana bir ek mermi açar.', 3, 2],
+  ['cross', 'cross', 'Dört Yöne Ateş', 'Normal ön atışa ek olarak sağa, sola ve arkaya ateş eder. Ön atışı artırmaz.', 3, 2],
   ['diagonal', 'scatter', 'Çapraz Yaylım', 'Dört çapraza ateş eder; ikinci rütbede çift yaylım.', 2, 1],
   ['crescent', 'rapid', 'Hilal Atışı', 'Her üçüncü atışta öne 5, 7 veya 9 ek enerji mermisi yayar.', 3, 1],
   ['firebrand', 'firebrand', 'Alev Mermileri', 'Alevli atışlar düşmanı yakar; rütbeler yanmayı güçlendirir.', 3],
@@ -111,8 +111,14 @@ export const upgrades = [
   ['reserve', 'reserve', 'Yedek Ispanak', 'Ispanak topladığında ek can ve güç dolumu.', 3],
 
 ].map(([id, icon, name, desc, cap, rarity = 0]) => ({ id, icon, name, desc, cap, rarity }));
+export function baseClassStats(character,weapon=0){
+  const w=weapons[character.weapon??weapon]||weapons[0];
+  return {hp:Math.round(100*(character.hp||1)),hit:Math.round(w.damage*(character.attack||1)),rate:1/Math.max(w.icon==='rapid'?.065:.12,w.period/(character.rate||1))};
+}
+
 // The selection previews the offered rank; pause describes the acquired rank.
 export function upgradeDescription(u,rank){
+  if(u.id==='cross')return 'Öndeki normal atış değişmez. Sağa, sola ve arkaya '+rank+' ek mermi: toplam '+(rank*3)+' ek atış.';
   if(u.id==='anchor')return rank<=1?'Karşılıklı iki döner çapa açar.':'Bir çapa daha ekler; toplam '+(rank+1)+' çapa eşit aralıklarla döner.';
   if(u.id!=='seek')return u.desc;
   return rank>=2?'Tüm yönlerden atışlar hedefi takip eder. İlk hedef ölürse mermi bir kez daha gittiği yöndeki yakın bir düşmana yönelir.':'Her yönde atılan mermiler ilk hedefini takip eder. Hedef ölürse son yönünde düz ilerler.';
@@ -246,6 +252,7 @@ export class Run {
     this.pendingChildren=[];this.extraTotal=0;
     this.emit = emit;
     this.character = classById(classId);
+    this.baseAttack=this.character.attack||1;this.baseRate=this.character.rate||1;
     this.gear={...neutralGear(),...(gear||{})};
     this.gearClock={ward:0,evade:0,tempest:0,tide:0,leechWindow:-1,leechUsed:0};
     this.weapon = this.character.weapon ?? (weapons[weapon] && weapon < 6 ? weapon : 0);
@@ -322,7 +329,7 @@ export class Run {
   damage() {
     const r = this.ranks;
     return (
-      (1+this.stats.damage*.08)*(1+this.gear.damage)*(1+Math.min(1.05,this.gear.rage+(this.character.rage||0))*(1-this.player.hp/this.player.maxHp))*(1+r.punch*.25+r.focus*.15) * (this.player.power > 0 ? 1.45 : 1) * this.active.damage() * (this.adBuff.dmg > 0 ? 2 : 1) * 16
+      this.baseAttack*(1+this.stats.damage*.08)*(1+this.gear.damage)*(1+Math.min(1.05,this.gear.rage+(this.character.rage||0))*(1-this.player.hp/this.player.maxHp))*(1+r.punch*.25+r.focus*.15) * (this.player.power > 0 ? 1.45 : 1) * this.active.damage() * (this.adBuff.dmg > 0 ? 2 : 1) * 16
     );
   }
 
@@ -751,7 +758,7 @@ export class Run {
     }
     const extra=(yaw,lane,strength)=>emit(primaryHand,yaw,lane,strength,target,!!other);
     if (r.rear) for(let i=1-r.rear;i<r.rear;i++)extra(a+Math.PI+i*.24,0,.66);
-    if (r.cross) for (const side of [-1, 1])for(let j=0;j<r.cross;j++)extra(a+side*Math.PI/2,(j-(r.cross-1)/2)*.23,.64);
+    if (r.cross) for (const direction of [-Math.PI/2,Math.PI/2,Math.PI])for(let j=0;j<r.cross;j++)extra(a+direction,(j-(r.cross-1)/2)*.23,.64);
     if(r.diagonal)for(let k=0;k<4;k++)for(let j=0;j<r.diagonal;j++)extra(a+Math.PI/4+k*Math.PI/2,(j-(r.diagonal-1)/2)*.22,.58);
     if(r.crescent&&volleyNumber%3===0){const count=3+2*r.crescent;for(let i=0;i<count;i++)extra(a+(i-(count-1)/2)*Math.PI*.88/(count-1),0,.54);}
     if (r.surge && volleyNumber % 4 === 0){const count=4+4*r.surge;
@@ -776,7 +783,7 @@ export class Run {
       this.fireVolley(target);
       for (let i = 1; i <= r.burstfire; i++) this.pendingVolleys.push(this.time + i * 0.105);
       this.pendingVolleys.sort((a,b) => a-b);
-      this.attack = Math.max(this.weapon===7?.065:.12, w.period / (1 + this.stats.rate * 0.04) / (1 + r.haste * 0.22 + r.evolve * 0.16) / (p.power > 0 ? 1.55 : 1) / this.active.rate() / (1+this.gear.rate) / (this.adBuff.rate > 0 ? 2 : 1));
+      this.attack = Math.max(this.weapon===7?.065:.12, w.period / this.baseRate / (1 + this.stats.rate * 0.04) / (1 + r.haste * 0.22 + r.evolve * 0.16) / (p.power > 0 ? 1.55 : 1) / this.active.rate() / (1+this.gear.rate) / (this.adBuff.rate > 0 ? 2 : 1));
     }
     if (r.nova && !this.clock.nova) {
       this.clock.nova = 6.4 - r.nova * 0.75;
@@ -834,7 +841,7 @@ export class Run {
   gearHeal(amount){
     const window=Math.floor(this.time);
     if(this.gearClock.leechWindow!==window){this.gearClock.leechWindow=window;this.gearClock.leechUsed=0;}
-    const p=this.player,allowed=Math.min(Math.max(0,amount),Math.max(0,p.maxHp*.065-this.gearClock.leechUsed),Math.max(0,p.maxHp-p.hp));
+    const p=this.player,allowed=Math.min(Math.max(0,amount),Math.max(0,p.maxHp*(this.character.leechCap||.065)-this.gearClock.leechUsed),Math.max(0,p.maxHp-p.hp));
     if(allowed>0){this.heal(allowed);this.gearClock.leechUsed+=allowed;}
   }
   hurt(base) {

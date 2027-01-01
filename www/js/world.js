@@ -193,6 +193,17 @@ export class World {
     const changed=Math.abs(this.r.getPixelRatio()-ratio)>.015;
     if(changed)this.r.setPixelRatio(ratio);
     if(this.width!==innerWidth||this.height!==innerHeight){this.r.setSize(innerWidth,innerHeight,false);this.width=innerWidth;this.height=innerHeight;}
+    if(this.showroom)this.layoutShowroom();
+  }
+  layoutShowroom(){
+    if(!this.showroom)return;
+    const title=document.querySelector('.className')?.getBoundingClientRect(),closet=document.querySelector('.classCloset')?.getBoundingClientRect();
+    const w=this.r.domElement.clientWidth,h=this.r.domElement.clientHeight;
+    if(!title||!closet||!w||!h)return;
+    const wide=w>=h,top=title.bottom+8,bottom=wide?h-14:closet.top-8;
+    const height=Math.max(90,bottom-top),midX=wide?closet.left*.5:w*.5,midY=top+height*.5;
+    const z=Math.max(12.09,5.47/(w/h)),heroPixels=h*3.86/(2*z*Math.tan(39*Math.PI/360));
+    this.showroomLayout={w,h,ox:Math.round(w*.5-midX),oy:Math.round(h*.5-midY),scale:Math.max(.43,Math.min(1,height*.95/heroPixels))};
   }
   disposeLand(land){
     if(land.userData.archipelago)land.userData.dispose();
@@ -535,6 +546,10 @@ export class World {
         if(w&&h){const ox=wide?w*.255:0,oy=wide?0:h*.24,v=c.view;if(!v?.enabled||v.fullWidth!==w||v.fullHeight!==h||v.offsetX!==ox||v.offsetY!==oy)c.setViewOffset(w,h,ox,oy,w,h);}
         // The real model stays between the two rails of physical equipment slots.
         this.hero.scale.setScalar(wide?1.04:.67);
+      }else if(this.showroom&&this.showroomLayout){
+        const {w,h,ox,oy,scale}=this.showroomLayout,v=c.view;
+        if(!v?.enabled||v.fullWidth!==w||v.fullHeight!==h||v.offsetX!==ox||v.offsetY!==oy)c.setViewOffset(w,h,ox,oy,w,h);
+        this.hero.scale.setScalar(scale);
       }else if(c.view?.enabled)c.clearViewOffset();
     } else {
       let w = map ? Math.max(24.5, 29.5 * a) : mob ? Math.max(4.55, 5 * a) : Math.max(CAMERA_WIDTH, 23 * a);

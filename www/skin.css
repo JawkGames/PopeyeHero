@@ -1805,3 +1805,17 @@ button.gemPill{white-space:nowrap;cursor:pointer}
 @media(max-width:450px){.missionScroll,.billingScroll{padding:.35rem .35rem .9rem}.missionBanner .art,.premiumBanner>.art{width:3.2rem;height:3.2rem}.missionCard button{min-width:2.8rem}.missionCard>.art{width:2.2rem;height:2.2rem}.missionCard .missionInfo h3{font-size:.83rem}}
 .missionScroll,.missionScroll *,.billingScroll,.billingScroll *{touch-action:none}
 .missionScroll button:disabled,.billingScroll button:disabled{pointer-events:none}
+
+/* Hero catalog: actual base numbers, separate from passive bonuses. */
+.classInfo .classBaseStats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.25rem;margin:.3rem 0}
+.classBaseStats span{min-width:0;display:flex;flex-direction:column;align-items:center;background:#10365b;border:1px solid #65c5e5;border-radius:.45rem;padding:.18rem .1rem;text-align:center}
+.classBaseStats span small{font-size:.61rem;line-height:1.1;color:#c7e7f2;white-space:nowrap}
+.classBaseStats span b{font-size:1.02rem;color:#ffdf8a;line-height:1.18}
+.classInfo p.classTrait{font-size:.77rem;line-height:1.22;margin:.18rem 0 .08rem}
+.gemBonus{background:#0c786a;border:1px solid #63e3bd;color:#e8ffb3;border-radius:.45rem;font-size:.68rem;font-weight:bold;padding:.17rem .34rem;white-space:normal}
+.gemBonus.base{background:#204d76;border-color:#7fbed5;color:#c2d9ef}
+@media(max-height:680px){.classInfo .classBaseStats{margin:.16rem 0}.classBaseStats span{padding:.08rem}.classBaseStats span b{font-size:.89rem}.classInfo p.classTrait{font-size:.69rem}}
+@media(orientation:landscape) and (max-height:550px){.classCloset{max-width:42%;left:auto;right:2%;bottom:.5rem;gap:.16rem}.className{left:2%;right:46%;top:3.7rem}.classCloset .classInfo{max-height:38vh;overflow:auto}.classCloset .classRail{max-height:3.4rem}.classCloset .action{min-height:1.9rem}.classCloset .small{min-height:1.35rem}}
+
+@media(orientation:landscape){.classCloset{max-width:min(44%,38rem);left:auto;right:2%;margin:0;bottom:calc(var(--foot) + .4rem)}.className{left:2%;right:46%}.shade:has(.className) .mapNav{left:2%;width:49%;top:52%}.classInfo{max-height:40vh;overflow:auto;touch-action:pan-y}}
+@media(max-width:430px){.shade:has(.className) .top .shopWallet{gap:.12rem}.shade:has(.className) .top .shopWallet .pill{font-size:.64rem;padding:.16rem .25rem;min-width:0}}

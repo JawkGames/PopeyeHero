@@ -25,8 +25,8 @@ import java.util.List;
  * No purchase token or financial credential traverses the WebView.
  */
 public final class BillingBridge {
-    private static final String[] GEM_IDS = {"hero_gems_1000","hero_gems_2000",
-            "hero_gems_5000","hero_gems_10000","hero_gems_20000","hero_gems_50000"};
+    private static final String[] INAPP_IDS = {"hero_gems_1000","hero_gems_2000",
+            "hero_gems_5000","hero_gems_10000","hero_gems_20000","hero_gems_50000","hero.costume.vampire","hero.costume.inferno","hero.costume.astral"};
     private static final String SUB_ID = "hero_no_ads_monthly";
     private static final String BASE_PLAN = "monthly";
     private final Activity activity;
@@ -89,7 +89,7 @@ public final class BillingBridge {
 
     private void fetchCatalog() {
         final JSONArray products = new JSONArray();
-        query(BillingClient.ProductType.INAPP, GEM_IDS, products, () ->
+        query(BillingClient.ProductType.INAPP, INAPP_IDS, products, () ->
                 query(BillingClient.ProductType.SUBS, new String[]{SUB_ID}, products,
                         () -> publish(products.length() > 0 ? "ready" : "unavailable", products)));
     }
@@ -151,7 +151,7 @@ public final class BillingBridge {
                 item.setOfferToken(token);
             } else {
                 boolean known = false;
-                for (String sku : GEM_IDS) if (sku.equals(id)) known = true;
+                for (String sku : INAPP_IDS) if (sku.equals(id)) known = true;
                 if (!known) return;
                 ProductDetails.OneTimePurchaseOfferDetails offer = product.getOneTimePurchaseOfferDetails();
                 if (offer == null) return;

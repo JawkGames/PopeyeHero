@@ -22,6 +22,6 @@ assert.equal(save.missions.counts.casts,2);assert.equal(save.missions.counts.com
 assert.equal(missionTarget(MISSIONS.find(m=>m.id==='activeUnlock'),99),null);
 assert.deepEqual(CHESTS.filter(c=>c.kind==='gems').map(c=>c.price),[144,396,900]);
 const wallet=hydrateEquipment({coins:0,gems:900});const chest=openChest(wallet,'gemMythic');assert(chest);assert.equal(wallet.gems,0);assert(!openChest(wallet,'gemMythic'));assert(resolveChest(wallet,chest.id,0));
-assert.equal(PRODUCTS.length,6);for(const p of PRODUCTS)assert(Math.abs(p.gems/1000-p.usd)<.02);
+assert.equal(PRODUCTS.length,6);for(const p of PRODUCTS)assert(Math.abs(p.base/1000-p.usd)<.02&&p.gems>=p.base);
 assert.equal(SUBSCRIPTION.usd,4.99);assert(!billingTest&&!isAdFree());assert(!previewPurchase(wallet,PRODUCTS[0].id));
 console.log('Legacy migration, tenth reward, 1000 repeat tiers, counter persistence, finite collections, all gem chest prices and production purchase lock passed.');

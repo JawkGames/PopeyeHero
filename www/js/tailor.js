@@ -1,4 +1,4 @@
-import {expansion,newHeadwear,newRegalia,newSleeveDetails} from './costume-expansion.js';
+import {expansion,newHeadwear,newRegalia,newSleeveDetails,portraitRefinements,portraitBootDetails} from './costume-expansion.js';
 import {Sculpt,pi,tau,sin,cos,abs,mix,sample,clamp,sides,gold,brass,steel,cream,leather,sole} from './sculpt.js';
 import {headwear,insignia} from './regalia.js';
 
@@ -6,9 +6,9 @@ const navy=0x1c2340,gunmetal=0x454459,ivory=0xfff9ef;
 const fabrics=[
  // shirt, trousers, trim, sleeve, boot, headwear
  [0x191c2c,0x34598e,0xb92037,0xeee1d6,0x342931,ivory],
- [0x646033,0x5b532f,0x978550,0xd7b98a,0x4c3025,0x59532c],
+ [0x28515a,0x394630,0xb89465,0xe0cfb7,0x4c3025,0x53583a],
  [0x344265,0xb74a1e,0xd87435,0x526488,0x50332c,0xf39a21],
- [0x185563,0x173849,0x41c4b6,0x3fc6b5,0x1a3846,0x237782],
+ [0x305f62,0x254b50,0xbd9865,0xd8c6ab,0x4a372d,0x244b57],
  [0x781729,0x2b2026,gold,0x8a1e30,0x44242a,0x261c26],
  [0x2c5692,0x26344d,0xffe3bb,0xffe3bb,0x54392e,0x264778],
  [0x252e60,0x242950,gold,steel,0x273052,0x354784],
@@ -121,7 +121,7 @@ function boot(b,id,s,[shirt,pants,trim,cuff,shoe],design){
 
 function sleeve(b,id,[shirt,pants,trim,cuff]){
   const h=id===13?-.096:-.404,w=id===13 ? .24:[4,14,7].includes(id) ? .287:.244;
-  const fabric=id===1?0xc5a878:id===11?navy:shirt;
+  const fabric=id===11?navy:shirt;
   b.loft(fabric,[row(h,.184),row(h+.049,w-.012),row((h+.14)*.51,id===13 ? .219:.234,id===13 ? .221:.246),row(.021,.234,.243),row(.116,.201,.207),row(.172,.133,.144),row(.195,0)],
     {warp:([x,y,z,l],a,v)=>[x,y+.009*sin(3*a+4*v),z,l]});
   b.loft(cuff,[row(h-.023,.176),row(h-.018,w-.025,w-.025,0,0,.67),row(h+.003,w),row(h+.059,w+.006),row(h+.132,w),row(h+.145,w-.028)],
@@ -186,7 +186,7 @@ function jacket(b,id,[shirt,pants,trim,cuff,shoe,hat]){
     b.patch(collar,[[-.196,.987,.159],[0,.76,.397],[.196,.987,.159],[0,.962,.238]],.022);
     for(const s of sides){
       b.patch(collar,[[s*.03,.759,.433],[s*.104,1.038,.169],[s*(engineer ? .186:.311),.965,.205],[s*(engineer ? .188:.36),.832,.342]],.035,collar);
-      if(!engineer&&id!==9)b.patch(shirt,[[s*.026,.755,.431],[s*.294,.986,.231],[s*.442,.914,.237],[s*.306,.803,.363],[s*.364,.767,.355],[s*.147,.491,.406]],.027,id===1?0x716532:trim,.016);
+      if(!engineer&&id!==9)b.patch(shirt,[[s*.026,.755,.431],[s*.294,.986,.231],[s*.442,.914,.237],[s*.306,.803,.363],[s*.364,.767,.355],[s*.147,.491,.406]],.027,trim,.016);
     }
   }
   if(id===0||id===1||acro){
@@ -208,7 +208,7 @@ function jacket(b,id,[shirt,pants,trim,cuff,shoe,hat]){
   if(placket||[5,6].includes(id)){
     for(const s of sides){
       const edge=[[s*.152,.56,.392],[s*.117,.247,.355],[s*.155,.054,.351],[s*(.179-hem*.28),hem+.025,.333]];
-      b.line(id===1?0x53472b:trim,id===5 ? .054:.021,edge);
+      b.line(trim,id===5 ? .054:.021,edge);
       if(hem<-.24){
         b.line(trim,id===5 ? .077:.018,Array.from({length:21},(_,i)=>{
           const a=mix(.47,pi,i/20);return [s*r*sin(a),hem+.028,.357*cos(a)];
@@ -224,9 +224,9 @@ export function tailor(id,dye){
   if(!id&&dye[1]){palette[0]=dye[2];palette[1]=dye[3];palette[2]=dye[4];palette[5]=dye[5];}
   const coat=new Sculpt(),hat=new Sculpt();
   jacket(coat,base,palette);
-  if(design){newHeadwear(hat,design);newRegalia(coat,design);}else{headwear(hat,id,palette);insignia(coat,id,palette,{buckle,piping});}
+  if(design){newHeadwear(hat,design);newRegalia(coat,design);portraitRefinements(coat,design);}else{headwear(hat,id,palette);insignia(coat,id,palette,{buckle,piping});}
   return {coat:coat.geo(),hat:hat.geo(),
-    legs:sides.map(s=>{const b=new Sculpt();boot(b,base,s,palette,design);
+    legs:sides.map(s=>{const b=new Sculpt();boot(b,base,s,palette,design);if(design)portraitBootDetails(b,design);
       for(let i=0;i<b.p.length;i+=3)b.p[i+1]-=s*b.p[i]*.094*clamp((-b.p[i+1]-.945)*3.7);
       return b.geo()}),
     arms:sides.map(()=>{const b=new Sculpt();sleeve(b,base,palette);if(design)newSleeveDetails(b,design);return b.geo()})};
