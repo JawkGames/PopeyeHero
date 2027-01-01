@@ -1,0 +1,43 @@
+import assert from 'node:assert/strict';
+import {Run} from '../www/js/combat.js';
+import {captureRun,restoreRun} from '../www/js/checkpoint.js';
+import {ImpactGate,contactImpact,registerContact,advanceRecoil,reactionPose,REACTION_TIME,RECOIL_TIME} from '../www/js/impact.js';
+import {CombatFX} from '../www/js/combat-fx.js';
+import * as T from '../www/lib/three.module.js';
+const near=(a,b)=>assert(Math.abs(a-b)<1e-7,[a,b].join(' != '));
+const make=(extra={})=>({x:0,z:3,yaw:0,scale:1,r:.45,hp:100,maxHp:100,role:'chase',...extra});
+const player={x:0,z:0};
+const s={x:0,z:2.6,y:.65,yaw:0,elementMask:3};
+const impact=(e,kind='cannon',critical=false)=>contactImpact(e,kind,critical,20,s,player);
+const normal=make(),details=impact(normal);
+assert.deepEqual(details.colors,[0xff541d,0x62e9ff]);near(details.z,2.6);near(details.y,.65);
+registerContact(normal,details);assert.equal(normal.flash,REACTION_TIME);assert(normal.recoilRemaining>0);near(normal.z,3);
+for(let i=0;i<100;i++)registerContact(normal,details);
+for(let i=0;i<14;i++)advanceRecoil(normal,.01,20);
+near(normal.z,3+.22);
+const frame=make();registerContact(frame,details);advanceRecoil(frame,RECOIL_TIME,20);near(frame.z,normal.z);
+const tank=make({role:'tank'});registerContact(tank,impact(tank));advanceRecoil(tank,.14,20);near(tank.z,3+.22*.27);
+for(const extra of [{boss:true},{wind:1},{charge:1},{motion:{}},{frozen:.5},{phaseHidden:true},{air:.3},{armorTime:1},{hp:0}]){
+ const e=make(extra);registerContact(e,impact(e));advanceRecoil(e,.14,20);near(e.z,3);assert(reactionPose(e).squash>0);
+}
+const dot=make();registerContact(dot,impact(dot,'dot'));assert(!dot.recoilRemaining);assert(dot.flash<REACTION_TIME);
+const light=make();registerContact(light,impact(light,'rapid'));assert(!light.recoilRemaining);
+const edge=make({z:19.99});registerContact(edge,impact(edge));advanceRecoil(edge,.14,20);near(edge.z,20);
+const cancel=make();registerContact(cancel,impact(cancel));cancel.wind=1;advanceRecoil(cancel,.14,20);near(cancel.z,3);
+const gate=new ImpactGate();assert.equal(gate.trigger('crit',1000).ms,25);assert.equal(gate.delta(.016,1015),0);near(gate.delta(.016,1030),.005);assert.equal(gate.trigger('crit',1100),null);
+assert.equal(gate.trigger('hurt',1101).ms,0);assert.equal(gate.trigger('bossDefeat',1102).ms,0);assert.equal(gate.trigger('hurt',1103),null);
+assert.equal(gate.trigger('bossDefeat',1450).ms,42);near(gate.delta(.016,1451,true),.016);assert.equal(gate.trigger('hurt',1452,true),null);near(gate.until,0);
+let accepted=0;gate.reset();for(let i=0;i<1000;i++)if(gate.trigger('crit',2000+i*2)?.ms)accepted++;assert(accepted<=5);
+const events=[],run=new Run(1,{},0,(...args)=>events.push(args));
+const target=run.spawnEnemy(run.roster[0],0,5);target.hp=target.maxHp=1e5;
+run.shot({x:0,z:3,y:.6},'cannon',0,15,21,.20);run.moveShots(.16);
+assert(target.hp<1e5);const hit=events.find(e=>e[0]==='crit'||e[0]==='hit');assert(hit&&typeof hit[3]==='number'&&hit[4].z<5);assert(target.recoilRemaining>0);
+const saved=captureRun(run),restored=restoreRun(saved);
+near(restored.enemies[0].recoilRemaining,target.recoilRemaining);const legacy=structuredClone(saved);for(const k of Object.keys(legacy.state.enemies[0]))if(k.startsWith('recoil')||k.startsWith('impact'))delete legacy.state.enemies[0][k];const old=restoreRun(legacy);old.advanceEnemies(.01);assert(Number.isFinite(old.enemies[0].z));
+const fx=new CombatFX(new T.Group());
+for(let i=0;i<800;i++)fx.event('hit',0,3,10,details);
+assert.equal(fx.contacts.length,36);fx.begin();fx.step(.12);assert(fx.core.object.count>0,'first-contact flash survives a slow frame');fx.event('boss',0,0,1);assert.equal(fx.events.length,1);
+fx.event('hit',0,3,1,{...details,dot:true});assert.equal(fx.contacts.length,36);
+for(let quality=0;quality<4;quality++){fx.quality=quality;fx.begin();fx.step(.005);assert(fx.streak.object.count>0);assert(fx.batches.every(b=>b.object.count<=b.object.instanceMatrix.count));}
+fx.begin();fx.step(.3);assert.equal(fx.contacts.length,0);fx.clear();assert.equal(fx.events.length,0);
+console.log('Contact point/element palette, recoil by weight, 100 simultaneous hits cap, arena clamp, boss/wind/armor immunity, old/new checkpoint, actual projectile, reduced-motion gate, four quality tiers, 800-hit bounded VFX passed.');

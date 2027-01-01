@@ -2,7 +2,9 @@
 const clips = {
   click: [12.88, 0.165, 0.36, 1.18],
   shoot: [10.52, 0.14, 0.165, 1.25],
-  hit: [12.89, 0.135, 0.116, 0.68],
+  hit: [12.89, 0.135, 0.23, 0.94],
+  heavyHit: [12.89,.135,.33,.65],
+  armorHit: [10.52,.085,.25,1.55],
   hurt: [3.8, 0.53, 0.92, 0.68],
   kill: [3.85, 0.41, 0.49, 1.22],
   pickup: [5.87, 0.39, 0.55, 1.39],
@@ -110,4 +112,26 @@ export function fx(type,step=0) {
   gain.gain.setValueAtTime(vol, t + (len * 0.68) / rate);
   gain.gain.linearRampToValueAtTime(0, t + len / rate);
   src.start(t, offset, len);
+}
+
+// Separate contact foley from firing, with one shared budget across the
+// entire barrage (including criticals, armor and damage-over-time).
+let lastImpactSound=-Infinity;
+export function impact(detail,critical=false){
+ if(!ctx||mode===2||sleep||!buffers.fx)return;
+ if(detail?.dot)return; // damage numbers/status already communicate ticking damage
+ const t=ctx.currentTime;
+ if(t-lastImpactSound<.065)return;
+ lastImpactSound=t;
+ fx(critical?'crit':detail?.armor?'armorHit':detail?.heavy?'heavyHit':'hit');
+ // A short original low-frequency transient reinforces the existing dry
+ // foley only on heavy contact. At most two 75ms voices can overlap.
+ if((critical||detail?.heavy)&&!detail?.armor){
+   const osc=ctx.createOscillator(),g=ctx.createGain();
+   osc.type='triangle';osc.frequency.setValueAtTime(critical?148:112,t);
+   osc.frequency.exponentialRampToValueAtTime(48,t+.07);
+   g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(critical?.075:.055,t+.004);
+   g.gain.exponentialRampToValueAtTime(.0001,t+.074);
+   osc.connect(g).connect(ctx.destination);osc.start(t);osc.stop(t+.076);
+ }
 }

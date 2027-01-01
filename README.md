@@ -4,6 +4,22 @@
 
 Türkçe, dikey, tek oyunculu 3B aksiyon oyunu. Popeye ile sonsuz deniz seferinde 30 biyomu keşfet. Her biyomda dört normal ada ve bir kaptan adası var. Dalgalardan sağ çıkıp bir sonraki bölümü aç.
 
+## v1.8.20 — Darbe hissi ve saldırı okunabilirliği
+- Gerçek temas noktasında element renkli yönlü 3B kıvılcımlar, vücut-local
+  flinch ve güçlü/zırhlı/normal vuruşa ayrı ses. DoT hasarı görsel/ses yığınını
+  büyütmez. Mevcut 3B mermi ve silah modelleri korunur.
+- Ağır ve kritik isabette küçük, kütleye bağlı 0,22–0,36 birim geri itiş;
+  tank/elit direnci, kaptan/zırh/atılma/uyarı ve arena sınırı korunur.
+  Bir hedefin aynı anda aldığı çoklu isabetler itişi biriktirmez.
+- Çapa/bumerang/elementli mermi için kısa gerçek yönlü izler; enerji
+  odası ateş ederken parlar. Bütün kamera sarsıntıları ve 25–42 ms
+  duraklamalar tek 450 ms kapısından geçer; hareket azaltma bunları kapatır.
+  Kaptan yenilgisinin mevcut sinematik düşüşü ve kan içermeyen kırıntıları
+  korunur. Sürekli radial blur, genel ağır çekim ve gerçek kırılma fiziği yok.
+- 36 temas efektli sabit havuz, dört kalite kademesi, aynı hitbox/hasar/ödül
+  sözleşmesi; eski kayıtlar uyumlu. [Saldırı tasarımı kontrol listesi](ATTACK-DESIGN.md)
+  yalnız saldırı tasarımında okunur.
+
 ## v1.8.19 — Sonsuz görevler ve Elmas Marketi
 - 16 görev dizisi; öldürme/yıldız/zafer/dalga/seviye gibi tekrar edilebilir hedefler
   büyümeye devam eder. Aktif yetenek açma ve geliştirme ayrı görevlerdir.

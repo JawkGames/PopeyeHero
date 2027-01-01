@@ -10,6 +10,7 @@ import { makeProjectileModels } from './projectile-models.js';
 import { CombatFX } from './combat-fx.js';
 import { makeArchipelago } from './archipelago.js';
 import { mapStops } from './voyage.js';
+import { reactionPose } from './impact.js';
 import { BOSS_BALANCE } from './bosses.js';
 
 // Positive effective healing must never round to +0; show a compact amount.
@@ -74,6 +75,7 @@ const basic = (color, opacity = 1) =>
   new T.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false });
 const flatRing = new T.RingGeometry(0.878, 1, 48).rotateX(-Math.PI / 2),
   circle = new T.CircleGeometry(1, 48).rotateX(-Math.PI / 2);
+const hitTint=new T.Color(0xffb47c);
 const colors = {
   fire: 0xff570a,
   ice: 0x24dfff,
@@ -276,7 +278,7 @@ export class World {
     point.set(x, y, z).project(this.camera);
     return [(point.x + 1) * innerWidth * 0.5, (1 - point.y) * innerHeight * 0.5];
   }
-  effect(type, x, z, v) {
+  effect(type, x, z, v, impact) {
     // Merge rapid effective heals into the same short-lived popup. HP has
     // already changed in combat.js; only visual/audio event frequency changes.
     if(type==='heal'){
@@ -286,10 +288,7 @@ export class World {
       // Keep meaningful healing visible during dense hit spam, without exceeding the pool.
       if(this.texts.length>=16){const i=this.texts.findIndex(q=>q.e.className==='hit');if(i>=0){this.texts[i].e.remove();this.texts.splice(i,1);}}
     }
-    if(type==='bossDefeat'){this.fx.event('boom',x,z,3.2);this.fx.event('win',x,z,v);this.kick=.12;}else this.fx.event(type,x,z,v);
-    if(type==='hurt')this.kick=Math.max(this.kick,.13);
-    if(type==='crit')this.kick=Math.max(this.kick,.045);
-    if(type==='killChain')this.kick=Math.max(this.kick,.065);
+    if(type==='bossDefeat'){this.fx.event('boom',x,z,3.2);this.fx.event('win',x,z,v);}else this.fx.event(type,x,z,v,impact);
     if(type==='chain'||type==='grappleLink'){if(this.arcs.length<80)this.arcs.push({x,z,toX:v.x,toZ:v.z,t:0,rope:type==='grappleLink'});}
     if(type==='lootFeedback'){
       if(this.texts.length>=16){const i=this.texts.findIndex(q=>q.e.className==='hit');if(i>=0){this.texts[i].e.remove();this.texts.splice(i,1);}}
@@ -350,8 +349,10 @@ export class World {
       g.scale.setScalar(1 + 0.10*run.ranks.evolve);
       g.userData.evolution.forEach((a,k) => a.visible=run.ranks.evolve>k);
       const energy=g.userData.energy;
-      energy.visible=chosen.length>0;
-      if(chosen.length)energy.material.color.setHex(colors[chosen[Math.floor(t*4)%chosen.length]]);
+      const fire=i===0?p.firingLeft:p.firingRight;
+      energy.visible=chosen.length>0||fire>.075;
+      energy.scale.setScalar(.082*(.82+Math.min(.55,fire*2.8)));
+      if(energy.visible)energy.material.color.setHex(chosen.length?colors[chosen[Math.floor(t*4)%chosen.length]]:0xffde77);
 
     }));
     h.position.set(p.x, 0.012, p.z);
@@ -396,15 +397,16 @@ export class World {
         this.actors.set(e, m);
       }
       const k = e.scale * Math.min(1, 0.35 + e.age * 5),
-        f = e.flash > 0 ? 0.12 : 0;
+        reaction=reactionPose(e),f=reaction.squash;
       m.scale.set(k * (1 + f), k * (1 - f), k * (1 + f));
       const roll=e.rollPose||0,pivot=k*.56;
       m.position.set(e.x-pivot*sin(roll)*sin(e.yaw),.01+(e.air||0)+pivot*(1-cos(roll)),e.z-pivot*sin(roll)*cos(e.yaw));
-      m.rotation.set(roll,e.yaw,0,'YXZ');
+      m.rotation.set(roll+reaction.pitch,e.yaw,reaction.roll,'YXZ');
       m.userData.animate((t + e.index * 0.17 + e.age * 0.4)*(e.boss?BOSS_BALANCE.move:1), !a.invisible() && !e.wind && !(e.frozen>0), e.slow > 0, e.charge > 0||!!e.motion);
       m.updateMatrixWorld(true);
-      const tint=e.frozen>0?0x77dfff:e.slow>0?0xc1eaff:e.poison>0?0xd9ffb8:e.flash>0?0xffedcf:0xffffff;
+      const tint=e.frozen>0?0x77dfff:e.slow>0?0xc1eaff:e.poison>0?0xd9ffb8:0xffffff;
       batchColor.setHex(tint);
+      if(e.flash>0){batchColor.lerp(hitTint,Math.min(.67,e.flash/.155*(e.impactHeavy?.72:e.impactDot?.15:.48)));}
       for(const part of m.previewParts){
         let b=this.actorBatches.get(part.geometry);
         if(!b) {
@@ -561,7 +563,7 @@ export class World {
         tilt = 0.335;
         y = 1.14 - (w / a) * 0.083;
       } else if (run) {
-        this.kick = Math.max(0, this.kick - dt);
+        this.kick = this.reducedMotion?0:Math.max(0, (this.kick||0) - dt*.90);
         x = run.player.x + sin(t * 142) * this.kick * 0.55;
         z = run.player.z + 0.35;
         if(run.boss&&run.bossIntro>0){const k=Math.min(1,run.bossIntro/.60,(2.35-run.bossIntro)/.45);x=lerp(x,run.boss.x,k*.78);z=lerp(z,run.boss.z,k*.78);}

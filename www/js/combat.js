@@ -8,6 +8,7 @@ import { bossAt, bossProfile, bossCycle, BOSS_BALANCE } from './bosses.js';
 import { safeStage,biomeFor,progressionRegion,stopFor,isBossStage,stageRoster,stageDifficulty,stageSpeed } from './voyage.js';
 import { activeElements, elementMask } from './elements.js';
 import { ACTIVE_SKILLS, ActiveSkills } from './active-skills.js';
+import { contactImpact, registerContact, advanceRecoil } from './impact.js';
 import { ARENA_RADIUS, PLAYER_RADIUS, MAX_ENEMIES, MAX_SHOTS, MAX_DROPS, enemyLimit, muzzle } from './arena.js';
 
 const TAU = 2 * Math.PI,
@@ -861,7 +862,7 @@ export class Run {
     p.invul = 0.78;
     this.emit('hurt', p.x, p.z, dmg);
   }
-  strike(e, amount, kind = '') {
+  strike(e, amount, kind = '', source = null, allowPush = true) {
     if (e.hp <= 0) return;
     const r = this.ranks,
       proc = kind !== 'dot' && kind !== 'blast' && kind !== 'gear';
@@ -877,8 +878,9 @@ export class Run {
         if(other){this.emit('chain',e.x,e.z,{x:other.x,z:other.z});this.strike(other,this.damage()*.55*this.gear.tempest,'gear');this.emit('electric',other.x,other.z,other.r);}
       }
     }
-    e.flash = 0.095;
-    this.emit(crit ? 'crit' : 'hit', e.x, e.z, dmg);
+    const impact=contactImpact(e,kind,crit,dmg,source,this.player,r.heavy);
+    registerContact(e,impact,allowPush&&kind!=='gear');
+    this.emit(crit ? 'crit' : 'hit', e.x, e.z, dmg,impact);
     if (!proc || e.hp <= 0) return;
     if (kind === 'ice' || rnd() < r.freeze * 0.28) {
       if (e.slow <= 0) this.emit('slow', e.x, e.z, e.r);
@@ -930,7 +932,7 @@ export class Run {
     if(push){const grid=shotGrid.get(this);if(grid)grid.dirty=true;}
     for (const e of this.enemies) {
       if (e.hp <= 0 || hypot(e.x - x, e.z - z) > r + e.r) continue;
-      this.strike(e, damage, kind);
+      this.strike(e, damage, kind, {x,z,elementMask:shot?.elementMask},!push);
       if (shot) this.applyShotEffects(e, shot);
       if (push && !e.boss) {
         const a = Math.atan2(e.x - x, e.z - z);
@@ -1125,7 +1127,7 @@ export class Run {
           this.impactBomb(s, e);
           break;
         }
-        this.strike(e, s.damage, s.kind);
+        this.strike(e, s.damage, s.kind, s);
         this.impactTide(e,s);
         this.applyShotEffects(e, s);
         s.hits.add(e);
@@ -1340,6 +1342,7 @@ export class Run {
       if (e.hp <= 0) continue;
       e.age += dt;
       decay(e, enemyTimers, dt);
+      if(this.active.invisible())e.recoilRemaining=0;else advanceRecoil(e,dt,this.arenaRadius-e.r);
       if (e.fire && !e.burnTick) {
         this.strike(e, Math.max(1, e.burnPower), 'dot');
         e.burnTick = 0.56;

@@ -232,7 +232,7 @@ export class ActiveSkills {
     case 'magnet':for(const d of r.drops)d.pull=true;break;
     case 'grapple':{
       const near=r.enemies.filter(e=>e.hp>0&&dist(e,p)<7.5*f).sort((a,b)=>dist(a,p)-dist(b,p)).slice(0,Math.min(6,Math.ceil(2.4*f)));
-      for(const e of near){r.emit('grappleLink',p.x,p.z,{x:e.x,z:e.z});if(!e.boss){const a=angle(e,p),d=Math.min(dist(e,p)-e.r-1.2,3.2*f);if(d>0){e.x+=Math.sin(a)*d;e.z+=Math.cos(a)*d;}}e.slow=Math.max(e.slow,1.2);r.strike(e,damage*1.65*f,'blast');}
+      for(const e of near){r.emit('grappleLink',p.x,p.z,{x:e.x,z:e.z});if(!e.boss){const a=angle(e,p),d=Math.min(dist(e,p)-e.r-1.2,3.2*f);if(d>0){e.x+=Math.sin(a)*d;e.z+=Math.cos(a)*d;}}e.slow=Math.max(e.slow,1.2);r.strike(e,damage*1.65*f,'blast',p,false);}
       break;
     }
     case 'bubbletrap':{
@@ -295,7 +295,7 @@ export class ActiveSkills {
      const targets=r.enemies.filter(e=>e.hp>0&&dist(e,z)<z.r+e.r);
      if(z.kind==='mine'&&targets.length){r.explode(z.x,z.z,1.65*z.r+.65,z.damage,true,'blast');return false;}
      if(z.kind!=='mine'&&z.tick<=0){
-       z.tick=.75;for(const e of targets){r.strike(e,z.damage,'blast');if(z.kind==='poison'){e.poison=1.7;e.poisonPower=Math.max(e.poisonPower,z.damage*.23);}else if(z.kind==='bubble'){e.slow=Math.max(e.slow,1.2);if(!e.boss)e.frozen=Math.max(e.frozen||0,.50);}else{e.fire=1.5;e.burnPower=Math.max(e.burnPower,z.damage*.25);}}
+       z.tick=.75;for(const e of targets){r.strike(e,z.damage,'blast',z,false);if(z.kind==='poison'){e.poison=1.7;e.poisonPower=Math.max(e.poisonPower,z.damage*.23);}else if(z.kind==='bubble'){e.slow=Math.max(e.slow,1.2);if(!e.boss)e.frozen=Math.max(e.frozen||0,.50);}else{e.fire=1.5;e.burnPower=Math.max(e.burnPower,z.damage*.25);}}
      }return true;
    });
    r.skillReady=this.equipped('spinach')?this.fraction('spinach'):0;

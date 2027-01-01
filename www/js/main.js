@@ -1,3 +1,4 @@
+import { ImpactGate } from './impact.js';
 import { hydrateMissions,recordMission,missionGoals,claimMission } from './missions.js';
 import { PRODUCTS,SUBSCRIPTION,billingTest,isAdFree,subscribePreview,previewPurchase,billingCatalog,requestCatalog,nativeCheckoutReady,launchNativePurchase } from './billing.js';
 import { chainCount,joystickVector } from './momentum.js';
@@ -147,10 +148,11 @@ let page = '',
   pausedApp = false, lastCheckpoint=0, lastEnergyCheck=0;
 const actions = {},
   held = new Set();
-let impactUntil=0,lastImpact=-1e9,lastVibration=-1e9,lastLootSound=-1e9,decisionRewardUntil=0;
+const impactGate=new ImpactGate();
+let lastVibration=-1e9,lastLootSound=-1e9,decisionRewardUntil=0;
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
 function vibrate(ms){const t=performance.now();if(!save.haptics||reducedMotion.matches||t-lastVibration<350)return;lastVibration=t;try{navigator.vibrate?.(ms);}catch{}}
-function impact(ms,strength){const t=performance.now();if(reducedMotion.matches||t-lastImpact<450)return;lastImpact=t;impactUntil=t+ms;world.kick=Math.max(world.kick||0,strength);}
+function impact(type){const cue=impactGate.trigger(type,performance.now(),reducedMotion.matches);if(cue)world.kick=Math.max(world.kick||0,cue.kick);}
 let stick,
   swipe,
   dx = 0,
@@ -252,7 +254,7 @@ function goHome() {
       btn('shop', img('harbor-market') + 'Tersane') +
       btn('book', img('book') + 'Günlük') +
       btn('tasks', img('chest') + 'Görevler', goals().some((g) => g.ready) ? 'notice' : '') +
-      '</nav><small class="build-label">v1.8.19</small>',
+      '</nav><small class="build-label">v1.8.20</small>',
     'home',
   );
 }
@@ -750,18 +752,19 @@ function launch(resuming=false,replace=false) {
 
   isle = idx(s);voyageGroup=groupFor(s);launchSailing=false;
   setHero();
-  impactUntil=0;lastImpact=-1e9;lastLootSound=-1e9;decisionRewardUntil=0;
-  const emit=(type, x, z, v) => {
-    if(type==='bossDefeat'){audio.fx('boom');audio.fx('win');vibrate([28,70,40]);}
-    else if(type==='crit'){audio.fx('crit');impact(22,.045);vibrate(12);}
-    else if(type==='killChain'){audio.fx('combo',v);impact(26,.065);vibrate(20);}
+  impactGate.reset();lastLootSound=-1e9;decisionRewardUntil=0;
+  const emit=(type, x, z, v, detail) => {
+    if(type==='bossDefeat'){audio.fx('boom');audio.fx('win');impact(type);vibrate([28,70,40]);}
+    else if(type==='crit'){audio.impact(detail,true);impact(type);vibrate(12);}
+    else if(type==='killChain'){audio.fx('combo',v);impact(type);vibrate(20);}
     else if(type==='objective'||type==='waveReward'){audio.fx('reward',v.mark||v.wave);vibrate([15,35,18]);}
     else if(type==='lootFeedback'){if(performance.now()-lastLootSound>160){audio.fx(v.kind==='coin'?'coin':'reward');lastLootSound=performance.now();}}
     else if(type==='upgrade'){audio.fx('upgrade');vibrate(15);}
-    else if(type==='hurt'){audio.fx('hurt');impact(32,.13);vibrate(32);}
+    else if(type==='hurt'){audio.fx('hurt');impact(type);vibrate(32);}
     else if(type==='level'){audio.fx('level');vibrate([16,30,16]);}
+    else if(type==='hit')audio.impact(detail);
     else if(type!=='boss')audio.fx(type==='enemyShoot'?'shoot':type==='activeSkill'?(v.id==='spinach'?'click':'skill'):type);
-    world.effect(type, x, z, v);
+    world.effect(type, x, z, v, detail);
     if (type === 'wave' && Number.isInteger(v)&&v===run?.wave&&!run.boss) toast('Dalga ' + v + ' / 3 · Yeni akın geliyor!');
     if(type==='boss'){audio.bossMusic();introCaptain(v);}
     if (type === 'hurt'&&!reducedMotion.matches)
@@ -1624,8 +1627,9 @@ function frame(now) {
     let x = dx + down('KeyD', 'ArrowRight') - down('KeyA', 'ArrowLeft'),
       z = dz + down('KeyS', 'ArrowDown') - down('KeyW', 'ArrowUp');
     // Hit-stop runs on wall-clock time, never consumes enemy timers.
-    // At most 32ms once per 450ms; input continues updating while frozen.
-    const simDt=Math.max(0,Math.min(dt,(now-impactUntil)*.001));
+    // One bounded pause per 450ms; stronger cues share the same gate.
+    world.reducedMotion=reducedMotion.matches;
+    const simDt=impactGate.delta(dt,now,reducedMotion.matches);
     if (simDt&&(run.time > 0 || x || z || !save.tutorial)) run.step(simDt, x, z);
     gameTime += dt;
     if (gameTime > 0.061 || run.result || run.offers) {

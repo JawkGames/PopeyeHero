@@ -42,7 +42,7 @@ export const SKILL_FX=Object.freeze({
 });
 const EVENTS={
  hit:style(0xffb844,0xfff4b2,'blast',.42,4),crit:style(0xffbc23,0xfff6b0,'blast',.8,9),hurt:style(0xff3451,0xffbc98,'blast',.75,11),
- kill:style(0xff9e3d,0xfff6ce,'debris',1.02,15),purge:style(0x9ee5ff,0xe3ffff,'rise',.95,8),boom:style(0xff6a2e,0xffe16a,'blast',1.5,20),slow:SKILL_FX.freeze,
+ kill:style(0xffbe6b,0xfff6ce,'break',1.02,10),purge:style(0x9ee5ff,0xe3ffff,'rise',.95,8),boom:style(0xff6a2e,0xffe16a,'blast',1.5,20),slow:SKILL_FX.freeze,
  skill:SKILL_FX.spinach,heal:SKILL_FX.heal,electric:SKILL_FX.lightning,vortex:style(0x8e65ed,0xe9c5ff,'inward',2.1,15),splash:style(0xff762a,0xffe598,'blast',1.15,10),
  mergeGem:style(0x68e9ff,0xf3ffff,'rise',.48,4),pickup:style(0x65eac4,0xe7ffbc,'rise',.48,3),level:style(0xffcc40,0xfff6a5,'rise',2.25,18),wave:style(0x49c7fb,0xffffff,'wave',2,12),
  killChain:style(0xffb524,0xfff6b2,'blast',1.3,18),objective:style(0xf6cc45,0xfff4ab,'rise',1.8,18),upgrade:style(0x71eec4,0xfff6ad,'rise',1.35,12),
@@ -59,15 +59,27 @@ export class CombatFX {
   this.halo=pool(parent,flat(new T.PlaneGeometry(2,2)),ENERGY(false),MAX_SHOTS+MAX_ENEMIES*3+MAX_DROPS+410);
   this.ripple=pool(parent,flat(new T.PlaneGeometry(2,2)),ENERGY(true),MAX_SHOTS+MAX_ENEMIES+350);
   this.rim=pool(parent,flat(new T.RingGeometry(.84,1,48)),new T.MeshBasicMaterial({transparent:true,opacity:.87,depthWrite:false,toneMapped:false}),320);
-  this.batches=[this.core,this.shell,this.shard,this.streak,this.halo,this.ripple,this.rim];this.events=[];this.quality=0;
+  this.batches=[this.core,this.shell,this.shard,this.streak,this.halo,this.ripple,this.rim];this.events=[];this.contacts=[];this.quality=0;
  }
  begin(){for(const b of this.batches)b.reset();}
- clear(){this.events.length=0;this.begin();for(const b of this.batches)b.flush();}
+ clear(){this.events.length=0;this.contacts.length=0;this.begin();for(const b of this.batches)b.flush();}
  glow(x,z,r,c,y=.075){this.halo.draw(x,y,z,r,1,r,c);}
  ring(x,z,r,c,y=.083){this.ripple.draw(x,y,z,r,1,r,c);}
  arc(x,y,z,len,yaw,t,rope=false){this.streak.draw(x,y,z,.065*(1-t*3),.055,len*.66,rope?0xc19353:0xffdc42,yaw);this.core.draw(x,y,z,.028,.031,len*.58,rope?0xffd896:0xfffde2,yaw);}
  muzzle(x,y,z,r,c,yaw){this.core.draw(x,y,z,r*.68,r*.68,r*.68,0xfff8cb);this.streak.draw(x,y,z,r*.80,r*.8,r*2.0,c,yaw);this.glow(x,z,r*3.4,c);if(this.quality>0)this.ring(x,z,r*2.8,c);}
- event(type,x,z,v){
+ event(type,x,z,v,detail){
+   if((type==='hit'||type==='crit')&&detail){
+     if(detail.dot)return;
+     // Contact sparks have a separate pool budget, so rapid fire cannot
+     // evict a boss cue, ability, or pickup effect.
+     if(this.contacts.length>=36){
+       const i=this.contacts.findIndex(q=>!q.critical&&!q.heavy);
+       if(i<0&&!detail.critical)return;
+       this.contacts.splice(i<0?0:i,1);
+     }
+     this.contacts.push({...detail,t:0,fresh:true,life:detail.heavy?.22:.145});
+     return;
+   }
    if(type==='enemyShoot'){const p=style(enemyProjectileColor(v.species,0),enemyProjectileColor(v.species,0),'blast',.55,5);this.enqueue(p,x,z,v.y);return;}
    if(type==='activeSkill'){const p=SKILL_FX[v.id];if(p)this.enqueue({...p,r:p.r*(1+(v.rank-1)*.10)},x,z);return;}
    if(type==='chain'||type==='shoot')return;
@@ -81,11 +93,23 @@ export class CombatFX {
  }
  projectile(a,rendered,t){
    const {x,y,z,yaw:d,size:r,kind:k}=a,enemy=a.enemy;
-   if(k==='anchor'||k==='boulder'||k==='boomerang')return;
-   const sx=sin(d),sz=cos(d),elems=a.elements||[],n=elems.length;
+   if(k==='boulder')return;
+   const angle=a.orbit?d-Math.PI/2:d,sx=sin(angle),sz=cos(angle),elems=a.elements||[],n=elems.length;
    const c=enemy?enemyProjectileColor(a.sourceSpecies,a.sourceCycle):(n?palette[elems[Math.floor(a.age*18)%n]]:palette[k])||0xffd66b;
    // Understated fading spark points, NOT another bullet body or a cone.
    // Every projectile mesh remains an unmistakable 3D pointed silhouette.
+   if(!enemy&&(a.orbit||k==='boomerang'||n)){
+     // Tiny fading trails, not giant duplicate bullets: the solid 3D
+     // silhouette remains visible even on Low. Rotating anchors follow
+     // the tangent of the existing orbit, not the anchor's model yaw.
+     const width=Math.min(.055,r*.15),length=Math.min(.43,r*1.8);
+     this.core.draw(x-sx*r*1.95,y,z-sz*r*1.95,width,width,length,c,angle);
+     if(this.quality>0){
+       const c2=n>1?palette[elems[(Math.floor(a.age*18)+1)%n]]:c;
+       this.core.draw(x-sx*r*3.35,y,z-sz*r*3.35,width*.55,width*.55,length*.52,c2,angle);
+     }
+     return;
+   }
    if(this.quality>=1&&!a.orbit){
      this.core.draw(x-sx*r*(enemy?1.22:1.92),y,z-sz*r*(enemy?1.22:1.92),r*.12,r*.12,r*.23,c,d);
      if(this.quality>=2)this.core.draw(x-sx*r*(enemy?1.80:2.52),y,z-sz*r*(enemy?1.80:2.52),r*.072,r*.072,r*.14,c,d);
@@ -144,10 +168,32 @@ export class CombatFX {
    }
  }
  step(dt){
+   // Directional sparks are born at the real projectile/body contact, then
+   // fan out along the hit direction. 36 events, fixed instance buffers.
+   this.contacts=this.contacts.filter(q=>{
+     if(q.fresh)q.fresh=false;else q.t+=dt;
+     const u=q.t/q.life;if(u>=1)return false;
+     const fall=1-u,heavy=q.heavy?1.45:1,base=q.armor?0xbceaff:q.colors[0]||0xffc267;
+     const n=(q.heavy?5:3)+this.quality;
+     if(u<.48){const r=(.075+.10*q.power)*heavy*(1-u*1.6);
+       this.core.draw(q.x,q.y,q.z,r,r*.8,r,0xfff5dc);
+     }
+     for(let i=0;i<n;i++){
+       const a=q.yaw+(i/(n-1)-.5)*1.9+(i%2?.16:-.13);
+       const dist=(.12+u*.58)*heavy*(.5+q.power*.65);
+       const x=q.x+sin(a)*dist,z=q.z+cos(a)*dist,y=q.y+sin(u*Math.PI)*(.09+.055*(i%3));
+       const c=i%3===0?0xfff4c8:q.colors.length?q.colors[i%q.colors.length]:base;
+       const w=.025*fall*heavy,l=(.10+.16*q.power)*fall*heavy;
+       this.streak.draw(x,y,z,w,w,l,c,a,(i%3-1)*.22);
+       if(q.armor&&i%2===0&&this.quality>0)this.shard.draw(x,y,z,w*1.3,w*1.6,w,c,a,u*4);
+     }
+     if(q.heavy&&u<.75)this.glow(q.x,q.z,.28*heavy*fall,base,q.y-.03);
+     return true;
+   });
    this.events=this.events.filter(q=>{
      q.t+=dt;const u=q.t/q.life;if(u>=1)return false;
      const {p:s,x,z,y,seed}=q,fall=1-u,spread=s.r*(1-(1-u)**2),n=min(36,Math.ceil(s.count*(.65+this.quality*.24)));
-     const ground=!['speed','rise','leaf','mist','debris'].includes(s.shape);
+     const ground=!['speed','rise','leaf','mist','debris','break'].includes(s.shape);
      if(ground){this.ring(x,z,max(.15,spread),s.c);if(this.quality>0)this.ring(x,z,max(.15,spread*.78),s.edge,.095);}
      this.glow(x,z,max(.15,s.r*.65*fall),s.c);
      for(let i=0;i<n;i++){
@@ -155,6 +201,13 @@ export class CombatFX {
        const px=x+sin(a+(s.shape==='spiral'?u*2:0))*dist,pz=z+cos(a+(s.shape==='spiral'?u*2:0))*dist;
        const c=i%3===0?s.edge:s.c,b=(.05+.055*abs(sin(i*2.3)))*fall;
        switch(s.shape){
+         case 'break': {
+           // Ballistic cartoon shards/dust, not body pieces. The arc lands
+           // before the pooled effect ends, without physics bodies.
+           const elevation=Math.max(.045,.18+u*(1.22+.18*(i%3))-1.62*u*u);
+           this.shard.draw(px,elevation,pz,b*1.6,b*1.35,b,c,a+u*8,u*5);
+           break;
+         }
          case 'ice':case 'debris':case 'leaf': this.shard.draw(px,py,pz,b*1.25,b*2.3,b,c,a+u*4,u*3);break;
          case 'rise': this.core.draw(x+sin(a)*dist*.55,y+u*1.4,pz,b,b*1.8,b,c);break;
          case 'mist': this.shell.draw(px,y+u*.48,pz,b*2.4,b*1.9,b*2.4,c);break;
