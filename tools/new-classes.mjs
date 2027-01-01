@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {Run} from '../www/js/combat.js';
 import {classes} from '../www/js/classes.js';
 import {ACTIVE_SKILLS} from '../www/js/active-skills.js';
-assert.equal(classes.length,15);assert.equal(new Set(classes.map(c=>c.style)).size,15);
+assert.equal(classes.length,30);assert.equal(new Set(classes.map(c=>c.style)).size,30);
 const make=(id,gear={},skills=[])=>new Run(1,{},0,()=>{},id,{levels:Object.fromEntries(skills.map(id=>[id,1])),slots:skills.map((id,i)=>({id,x:.3+i*.15,y:.5})),capacity:7},gear);
 const b=make('berserker'),dmg=b.damage();b.player.hp=b.player.maxHp*.25;assert(b.damage()>dmg*1.4);
 const t=make('ironclad');assert(t.player.maxHp===135);const a=make('sailor');a.hurt(20);t.hurt(20);assert(t.player.maxHp-t.player.hp<100-a.player.hp);
@@ -19,4 +19,4 @@ for(const id of ['grapple','bubbletrap','anchorquake','turret','rebound','spectr
  if(id==='grapple'||id==='anchorquake'||id==='bubbletrap')assert(e.hp<1000);
  if(id==='turret'||id==='spectral'||id==='rebound')assert(r.shots.length>0);
 }
-assert.equal(ACTIVE_SKILLS.length,26);console.log('15 class traits, defensive/offensive set effects and six extra active abilities passed.');
+assert.equal(ACTIVE_SKILLS.length,26);console.log('30 class traits, defensive/offensive set effects and six extra active abilities passed.');

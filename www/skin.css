@@ -1335,8 +1335,8 @@ h2 {
 .marketTabs .art{width:1.04rem;height:1.04rem}
 .gearShop,.chestShop{width:min(96%,48rem);flex:1;min-height:0;overflow:auto;padding:.28rem .16rem calc(var(--foot) + .2rem);touch-action:pan-y;display:flex;flex-direction:column;gap:.37rem}
 .gearTop{display:grid;grid-template-columns:1.03fr 1fr;gap:.35rem;flex-shrink:0;align-items:center}
-.gearBody{display:grid;grid-template-columns:repeat(3,1fr);grid-template-areas:". head ." "leftarm torso rightarm" "leftfoot . rightfoot";gap:.20rem}
-.slot-head{grid-area:head}.slot-leftarm{grid-area:leftarm}.slot-rightarm{grid-area:rightarm}.slot-torso{grid-area:torso}.slot-leftfoot{grid-area:leftfoot}.slot-rightfoot{grid-area:rightfoot}
+.gearBody{display:grid;grid-template-columns:repeat(3,1fr);grid-template-areas:". brooch ." "bracelet necklace ring" "charm . medallion";gap:.20rem}
+.slot-brooch{grid-area:brooch}.slot-bracelet{grid-area:bracelet}.slot-ring{grid-area:ring}.slot-necklace{grid-area:necklace}.slot-charm{grid-area:charm}.slot-medallion{grid-area:medallion}
 .gearSlot,.gearItem{border:2px solid var(--rare,#8ac3db);background:linear-gradient(145deg,#527996,#244363);border-radius:.55rem;box-shadow:0 .12rem #153753;display:grid;justify-items:center;align-content:center;color:#fff8dd;position:relative;padding:.2rem;min-width:0;gap:.1rem;min-height:3.2rem}
 .gearSlot .art{width:1.9rem;height:1.9rem}.gearSlot small{font-size:.49rem;line-height:1;text-align:center}.gearSlot b,.gearItem b{font-size:.54rem;color:var(--rare,#bdeeff)}
 .vacantGear{background:#214a6c7a;border-style:dashed;color:#c8e1f0}.vacantGear .art{opacity:.4}
@@ -1525,7 +1525,7 @@ html:has(#ui.skillMarket),body:has(#ui.skillMarket),#ui.skillMarket,#ui.skillMar
 
 /* Hero headquarters: shared game art, real character in the center, six
    permanent sockets, separate shop and equipment views. */
-.homeGear{position:absolute;inset:30% max(3.2%,calc((100% - 36rem)/2)) 28%;display:grid;grid-template-columns:repeat(2,auto);grid-template-rows:repeat(3,1fr);grid-template-areas:"head torso" "leftarm rightarm" "leftfoot rightfoot";justify-content:space-between;align-items:center;pointer-events:none}
+.homeGear{position:absolute;inset:30% max(3.2%,calc((100% - 36rem)/2)) 28%;display:grid;grid-template-columns:repeat(2,auto);grid-template-rows:repeat(3,1fr);grid-template-areas:"brooch necklace" "bracelet ring" "charm medallion";justify-content:space-between;align-items:center;pointer-events:none}
 .homeGear .gearSlot{width:3.3rem;min-height:3.3rem;pointer-events:auto;box-shadow:0 .16rem #143e63,0 0 .45rem #142e4d55}
 .homeGear .gearSlot.vacantGear{background:#21496cba;border-color:#b7d7ed}
 .homeGear .gearSlot small{font-size:.52rem}
@@ -1540,7 +1540,7 @@ html:has(#ui.skillMarket),body:has(#ui.skillMarket),#ui.skillMarket,#ui.skillMar
 .heroGearShop .gearTop{display:flex;flex-direction:column;align-items:stretch;gap:5px;flex:none}
 .heroGearShop .heroModelStage{position:relative;height:clamp(133px,35dvh,330px);min-height:0;flex:none;display:flex;flex-direction:column;align-items:center;justify-content:space-between;pointer-events:none}
 .heroModelName{background:#0a3a62e8;color:#fff6d4;border:1px solid #92d5ec;border-radius:1rem;z-index:1;padding:.12rem .6rem;font-size:.85rem;text-align:center;max-width:95%}
-.heroModelStage .gearBody{flex:1;width:min(97%,27rem);display:grid;grid-template-rows:repeat(3,1fr);grid-template-columns:minmax(48px,3.5rem) 1fr minmax(48px,3.5rem);grid-template-areas:"head . torso" "leftarm . rightarm" "leftfoot . rightfoot";align-items:center;row-gap:4px;min-height:0}
+.heroModelStage .gearBody{flex:1;width:min(97%,27rem);display:grid;grid-template-rows:repeat(3,1fr);grid-template-columns:minmax(48px,3.5rem) 1fr minmax(48px,3.5rem);grid-template-areas:"brooch . necklace" "bracelet . ring" "charm . medallion";align-items:center;row-gap:4px;min-height:0}
 .heroModelStage .gearSlot{pointer-events:auto;height:100%;max-height:4.05rem;min-height:0;width:100%;background:linear-gradient(145deg,#4a779b,#153e64);border-width:2px;box-shadow:0 3px #132d4b}
 .heroModelStage .gearSlot .art{height:min(2.0rem,6dvh);width:min(2.0rem,6dvh)}
 .heroModelStage .gearSlot.vacantGear{background:#234f74dd;border-style:dashed}
@@ -1756,3 +1756,20 @@ html:has(#ui.hubMenu),body:has(#ui.hubMenu),#ui.hubMenu,#ui.hubMenu>.fill{touch-
 .openingChest{animation:chestEntrance .55s cubic-bezier(.12,.82,.23,1) both}
 @keyframes chestEntrance{0%{transform:scale(.18) rotate(-34deg);opacity:.15}65%{transform:scale(1.12) rotate(8deg);opacity:1}100%{transform:scale(1) rotate(0)}}
 @media(prefers-reduced-motion:reduce){.openingChest{animation:none}}
+
+/* Battles retain their original scene, HUD and buttons. The extra feedback
+   uses a tiny separate overlay, not a new screen or a blocking dialogue. */
+.momentumHud{position:relative;margin-top:.33rem;width:min(84%,24rem);display:flex;flex-direction:column;align-items:center;gap:.12rem;pointer-events:none;z-index:2}
+#momentumTarget{font-size:.62rem;padding:.16rem .45rem;border-radius:.5rem;color:#fff7d5;background:linear-gradient(90deg,#8b6725 var(--goal,0%),#102540b5 var(--goal,0%));text-shadow:0 1px #101b30;border:1px solid #e7b95b88;}
+#momentumChain{font-size:.87rem;background:linear-gradient(to right,#c27920 var(--chain,100%),#29455d var(--chain,100%));padding:.14rem .62rem;border:1px solid #ffe08a;border-radius:.55rem;color:#fff3ad;box-shadow:0 2px #193653;}
+#momentumChain[hidden]{display:none}
+.momentumNotice{opacity:0;min-height:1.5em;text-align:center;font-size:1.12rem;color:#ffe486;-webkit-text-stroke:.14rem #193152;paint-order:stroke fill;text-shadow:0 .09rem #172b45;font-weight:900}
+.momentumNotice.pop{animation:momentum-pop 1.6s both}
+.momentumNotice[data-type="upgrade"]{color:#8dffca}
+@keyframes momentum-pop{0%{opacity:0;transform:translateY(.5rem) scale(.75)}12%{opacity:1;transform:translateY(0) scale(1.13)}25%,78%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-.35rem)}}
+#numbers .coinFloat{color:#ffd76c;font-size:1rem}#numbers .xpFloat{color:#78ffd0;font-size:1rem}
+.runMilestones{display:flex;flex-wrap:wrap;justify-content:center;gap:.35rem;font-size:.68rem}
+.runMilestones span{padding:.25rem .35rem;background:#163958;border-radius:.4rem;color:#b6d8e9}.runMilestones b{color:#ffdb83}
+.newRecord{color:#ffe27c;font-size:.84rem;text-align:center}
+@media(prefers-reduced-motion:reduce){.momentumNotice.pop{animation:none;opacity:1}.momentumNotice:not(.pop){opacity:0}}
+@media(max-width:500px){.shade:has(.className) .top h2{font-size:clamp(.75rem,3.55vw,1rem);white-space:nowrap;line-height:1.2}}

@@ -1,3 +1,4 @@
+import { createMomentum } from './momentum.js';
 import { Run,upgrades } from './combat.js';
 import { classById } from './classes.js';
 import { MAX_ENEMIES,MAX_SHOTS,MAX_DROPS } from './arena.js';
@@ -44,6 +45,7 @@ export function restoreRun(c,emit=()=>{}){
  const r=new Run(c.stage,s.stats,s.weapon,emit,c.classId,{activeSlots:a.slots,activeLevels:a.levels},s.gear);
  for(const [k,v] of Object.entries(s))if(!skip.has(k)&&safeKey(k)&&typeof r[k]!=='function')r[k]=v;
  // New card ranks are merged into existing checkpoints without losing previous picks.
+ if(!s.momentum||!Array.isArray(s.momentum.targets))r.momentum=createMomentum(r.wavePlan.reduce((sum,w)=>sum+w.quota,0),r.kills);
  r.ranks={...Object.fromEntries(upgrades.map(u=>[u.id,0])),...r.ranks};
  if(r.offers)r.offers=r.offers.map(o=>({...o,...upgrades.find(u=>u.id===o.id),rank:o.rank}));
  r.draftPicks=Math.max(1,Math.min(r.offers?.length||1,r.draftPicks||1));

@@ -25,7 +25,7 @@ const anchor=[];
 for(let i=0;i<original.length;i+=3)if(original[i+1]<.08)anchor.push(i);
 assert(anchor.length>0);
 const point=(i)=>new T.Vector3().fromArray(p,i).multiplyScalar(face.scale.x).add(face.position).applyQuaternion(neck.quaternion);
-for(const id of [0,13,3,8,11,1,4,5,6,7,9,10,12,14,2]){
+for(const id of [0,13,3,8,11,1,4,5,6,7,9,10,12,14,2,...Array.from({length:15},(_,i)=>i+15)]){
   costume(id);pose(0,0,false,0,false,false,false);
   const anchor0=anchor.map(point);
   for(const time of [.2,.9,2.0]){
@@ -36,7 +36,7 @@ for(const id of [0,13,3,8,11,1,4,5,6,7,9,10,12,14,2]){
       assert(p[i]===original[i]&&p[i+1]===original[i+1]&&p[i+2]===original[i+2],'upper skin must stay unchanged');
     }
   }
-  if(id===0||id===13)assert(anchor.some(i=>p[i+2]-original[i+2]>.3),'open collar uses extended continuous neck');
+  if([0,13,21,24].includes(id))assert(anchor.some(i=>p[i+2]-original[i+2]>.3),'open collar uses extended continuous neck');
   else assert(anchor.every(i=>point(i).distanceTo(new T.Vector3().fromArray(original,i).multiplyScalar(face.scale.x).add(face.position))<1e-5),'closed collar must use original neck shape');
 }
-console.log('Neck rig: 15 costumes, exact unchanged facial vertices, anchored neckline, open/closed transitions passed.');
+console.log('Neck rig: 30 costumes, exact unchanged facial vertices, anchored neckline, open/closed transitions passed.');

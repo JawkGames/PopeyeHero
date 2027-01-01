@@ -34,5 +34,5 @@ for(let i=0;i<BOSS_ORDER.length;i++){
  }
 }
 assert.equal(signatures.size,33);assert(patterns.size>=20);
-for(let g=0;g<30;g++){const a=new Run(groupStage(g,4)),b=new Run(groupStage(g+60,4));assert.equal(a.bossIndex,b.bossIndex);const ae=a.spawnEnemy(a.bossIndex,0,6,true),be=b.spawnEnemy(b.bossIndex,0,6,true);assert(be.hp>ae.hp&&be.speed>ae.speed);assert.equal(a.nextXp,10);}
+for(let g=0;g<30;g++){const a=new Run(groupStage(g,4)),b=new Run(groupStage(g+60,4));assert.equal(a.bossIndex,b.bossIndex);const ae=a.spawnEnemy(a.bossIndex,0,6,true),be=b.spawnEnemy(b.bossIndex,0,6,true);assert(be.hp>ae.hp&&be.speed>ae.speed);assert.equal(a.nextXp,6);}
 console.log('33 unique 3D bosses, '+patterns.size+' attack patterns, stronger voyages and boss XP 1.5x.');

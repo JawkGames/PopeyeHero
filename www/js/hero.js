@@ -109,7 +109,7 @@ const hatFit=[
 export function fitHeadwear(geometry,id){
   const rise=[3,8,11].includes(id)?0:[4,14].includes(id) ? .181 : id===10 ? .138 : .154;
   geometry.translate(0,rise,0);
-  const fit=hatFit[id];
+  const fit=id>=15? [.96,.95,.96,-.11,0,.022,-.025]:hatFit[id];
   if(!fit)return geometry;
   const [w,h,d,pitch,roll,lift,back]=fit;
   const seat=.80;
@@ -234,7 +234,7 @@ export function rigHero(face){
   let current='';
   const hands=new Map(),costumes=new Map();
   root.userData.costume=(style,dye=0)=>{
-    const id=Number.isInteger(style)&&style>=0&&style<=14?style:0;
+    const id=Number.isInteger(style)&&style>=0&&style<=29?style:0;
     const key=id+':'+(id?0:dye);
     if(current===key)return;
     let model=costumes.get(key);
@@ -256,7 +256,7 @@ export function rigHero(face){
       g.boundingBox=null;g.boundingSphere=src.userData.bend?new T.Sphere(V(),1.1):null;
     });
     root.userData.costumeStyle=id;current=key;
-    neckFit(id===0||id===13);
+    neckFit(id===0||id===13||id===21||id===24);
   };
   root.userData.uniform=dye=>root.userData.costume(0,dye);
   root.userData.costume(0);
@@ -275,7 +275,7 @@ export function rigHero(face){
     if(roll)body.position.y+=.15*Math.sin(Math.min(pi,roll*.5));
     neck.rotation.y=home ? .525+.097*Math.sin(time*1.9):.05*Math.sin(time*1.9);
     neck.rotation.x=home?-.038+.016*Math.cos(time*2):-.12;
-    neckFit(root.userData.costumeStyle===0||root.userData.costumeStyle===13);
+    neckFit([0,13,21,24].includes(root.userData.costumeStyle));
     for(let i=0;i<2;i++){
       const s=sides[i],a=arms[i],fore=forearms[i],recoil=i?right:left;
       const step=moving?s*pace:0;

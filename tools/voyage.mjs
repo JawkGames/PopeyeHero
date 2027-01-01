@@ -33,7 +33,7 @@ for(let g=0;g<30;g++){
 assert.equal(mapSigs.size,30);assert.equal(groundSigs.size,30);
 for(let n=1;n<=600;n++){
  const r=new Run(n);assert.equal(r.bossStage,n%5===0);
- assert.equal(r.nextXp,r.bossStage?10:15);assert(r.roster.every(i=>!creatures[i].boss));
+ assert.equal(r.nextXp,r.bossStage?6:9);assert(r.roster.every(i=>!creatures[i].boss));
  if(r.bossStage)assert(creatures[r.bossIndex].boss);else assert.equal(r.bossIndex,null);
 }
 const regular=new Run(1);regular.wave=3;regular.timeLeft=0;regular.director(.016);assert.equal(regular.boss,null);assert(regular.clearing>0);regular.director(.016);assert.equal(regular.result,null);assert(regular.wavePlan.some(w=>w.spawned<w.quota));

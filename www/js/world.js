@@ -287,14 +287,21 @@ export class World {
       if(this.texts.length>=16){const i=this.texts.findIndex(q=>q.e.className==='hit');if(i>=0){this.texts[i].e.remove();this.texts.splice(i,1);}}
     }
     if(type==='bossDefeat'){this.fx.event('boom',x,z,3.2);this.fx.event('win',x,z,v);this.kick=.12;}else this.fx.event(type,x,z,v);
-    if(type==='hurt')this.kick=.115;
+    if(type==='hurt')this.kick=Math.max(this.kick,.13);
+    if(type==='crit')this.kick=Math.max(this.kick,.045);
+    if(type==='killChain')this.kick=Math.max(this.kick,.065);
     if(type==='chain'||type==='grappleLink'){if(this.arcs.length<80)this.arcs.push({x,z,toX:v.x,toZ:v.z,t:0,rope:type==='grappleLink'});}
+    if(type==='lootFeedback'){
+      if(this.texts.length>=16){const i=this.texts.findIndex(q=>q.e.className==='hit');if(i>=0){this.texts[i].e.remove();this.texts.splice(i,1);}}
+      if(this.texts.length<16){const e=document.createElement('b');e.className=v.kind==='coin'?'coinFloat':'xpFloat';e.textContent='+'+v.value+(v.kind==='coin'?' altın':' XP');this.fxNode.append(e);this.texts.push({x,z,t:0,e,life:.85});}
+    }
+    if(type==='crit'&&this.texts.length>=16){const i=this.texts.findIndex(q=>q.e.className==='hit');if(i>=0){this.texts[i].e.remove();this.texts.splice(i,1);}}
     if (['hit', 'crit', 'hurt', 'heal'].includes(type) && this.texts.length < 16) {
       const e = document.createElement('b');
       e.className = type;
-      e.textContent = type==='heal'?healPopupLabel(v):String(Math.round(v));
+      e.textContent = type==='heal'?healPopupLabel(v):type==='crit'?'KRİTİK '+Math.round(v):String(Math.round(v));
       this.fxNode.append(e);
-      this.texts.push({ x: x + Math.random() * 0.46 - 0.23, z, t: 0, e, healAmount:type==='heal'?v:0 });
+      this.texts.push({ x: x + Math.random() * 0.46 - 0.23, z, t: 0, e, healAmount:type==='heal'?v:0,life:type==='crit'||type==='hurt'?.78:.54 });
     }
   }
   battle(run, dt) {
@@ -481,13 +488,14 @@ export class World {
     this.fx.step(dt);
     this.texts = this.texts.filter((q) => {
       q.t += dt;
-      if (q.t > 0.54) {
+      if (q.t > (q.life||.54)) {
         q.e.remove();
         return false;
       }
       let [x, y] = this.project(q.x, 1.34 + q.t * 1.95, q.z);
-      q.e.style.transform = 'translate(' + x + 'px,' + y + 'px) translate(-50%,-50%)';
-      q.e.style.opacity = Math.min(1, 3 - q.t * 5.5);
+      const u=q.t/(q.life||.54),pop=1+.24*Math.sin(Math.PI*Math.min(1,u*3));
+      q.e.style.transform = 'translate(' + x + 'px,' + y + 'px) translate(-50%,-50%) scale('+pop+')';
+      q.e.style.opacity = Math.max(0,Math.min(1,(1-u)*3.2));
       return true;
     });
   }

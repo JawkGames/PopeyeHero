@@ -1,5 +1,6 @@
 // Ground-plane simulation. All times are in seconds, yaw 0 points along +Z.
 // No rendering or timers escape a Run, so pausing also suspends every attack.
+import { createMomentum,registerDefeat,pacedFraction } from './momentum.js';
 import { creatures } from './creatures.js';
 import { classById } from './classes.js';
 import { neutralGear } from './equipment.js';
@@ -276,11 +277,12 @@ export class Run {
     this.gold = 0;
     this.kills = 0;
     this.lastKillAt=-1e9;
+    this.momentum=createMomentum(this.wavePlan.reduce((sum,w)=>sum+w.quota,0));
     this.wave = 1;
     this.level = 1;
     this.xp = 0;
     this.xpFactor=this.bossStage?1/1.5:1;
-    this.nextXp=5*XP_COST_MULTIPLIER*this.xpFactor;
+    this.nextXp=3*XP_COST_MULTIPLIER*this.xpFactor; // first meaningful choice sooner; later thresholds stay unchanged
     this.result = null;
     this.offers = null;this.draftPicks=1;this.draftBonus=false;this.pity={};this.offenseFallback=false;
     this.adBuff = { xp: 0, dmg: 0, rate: 0, magnet: 0, guard: 0 }; // ödüllü reklam güçleri (sn)
@@ -328,7 +330,7 @@ export class Run {
       st = this.stats;
     if (this.xp < this.nextXp || this.result || this.offers) return;
     this.xp -= this.nextXp;
-    this.nextXp += XP_COST_MULTIPLIER * (3 + Math.floor(this.level / 6))*this.xpFactor;
+    this.nextXp += XP_COST_MULTIPLIER * (3 + Math.floor(this.level / 6)+(this.level===1?2:0))*this.xpFactor;
     this.level++;
     this.rollOffers();
   }
@@ -563,7 +565,7 @@ export class Run {
     for(let i=0;i<this.wavePlan.length;i++){
       const w=this.wavePlan[i];
       if(i<index||this.clearing)w.due=w.quota;
-      else if(i===index)w.due=Math.min(w.quota,Math.max(w.due,Math.ceil(w.quota*(1-this.timeLeft/this.duration))));
+      else if(i===index)w.due=Math.min(w.quota,Math.max(w.due,Math.ceil(w.quota*pacedFraction(1-this.timeLeft/this.duration,this.wave))));
     }
   }
   spawnPace(){
@@ -619,7 +621,11 @@ export class Run {
         }else{this.clearing=1;this.updateSpawnDue();this.scheduledSpawns(pacedDt);this.completeStage();return;}
       }else{
         this.wave++;this.setWave();this.timeLeft=Math.max(0,this.timeLeft-overflow);this.spawn=1.3;this.heal(6);
-        this.updateSpawnDue();this.emit('wave',this.player.x,this.player.z,this.wave);
+        this.updateSpawnDue();
+        // Reward surviving a real wave transition without vacuuming the field.
+        const xp=Math.max(1,Math.round(this.nextXp*.18));this.xp+=xp;
+        this.emit('waveReward',this.player.x,this.player.z,{xp,wave:this.wave});
+        this.emit('wave',this.player.x,this.player.z,this.wave);
       }
     }
     if(this.local===2&&this.timeLeft%9<2)this.burst=.3;
@@ -1470,6 +1476,14 @@ export class Run {
         this.kills++;
         this.lastKillAt=this.time;
         this.emit('kill', e.x, e.z, e.index);
+        const progress=registerDefeat(this.momentum,this.time,this.kills);
+        if(progress.announcement)this.emit('killChain',e.x,e.z,progress.streak);
+        if(progress.gold){
+          this.gold+=progress.gold;
+          const xp=Math.max(2,Math.round(this.nextXp*.25*progress.cleared));
+          this.xp+=xp;
+          this.emit('objective',this.player.x,this.player.z,{gold:progress.gold,xp,mark:this.momentum.rewards});
+        }
         if (this.ranks.regain && this.kills % 8 === 0) this.heal(4 * this.ranks.regain);
         if(this.gear.killHeal>0&&!e.baby&&!e.exploded)this.gearHeal(this.gear.killHeal);
         if (e.boss) {
@@ -1541,8 +1555,10 @@ export class Run {
       if (d.kind === 'heart') this.heal(p.maxHp*.10*heartCount(d));
       if (d.kind === 'spinach') this.active.spinachPickup(d.value);
       if (d.kind === 'coin') this.gold += d.value;
+      const xpBefore=this.xp;
       if (d.kind === 'gem') this.xp = Math.round((this.xp + d.value * GEM_XP_MULTIPLIER*(1+Math.min(.30,this.gear.xp+(this.character.xp||0)))*(1+.5*this.ranks.gem) * (this.adBuff.xp > 0 ? 2 : 1))*1000)/1000;
       this.emit('pickup', d.x, d.z, d.kind);
+      if(d.kind==='coin'||(d.kind==='gem'&&d.value>=5))this.emit('lootFeedback',p.x,p.z,{kind:d.kind,value:d.kind==='gem'?Math.round((this.xp-xpBefore)*1000)/1000:d.value});
       return false;
     });
     if(this.time>=(this.gemMergeAt||0)){this.gemMergeAt=this.time+2;this.mergeGems();}

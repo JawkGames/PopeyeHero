@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {classes,classById,hydrateClasses,unlockClass,finishReward} from '../www/js/classes.js';
 import {Run,rollTier,upgrades,weapons,GEM_XP_MULTIPLIER,bossForStage} from '../www/js/combat.js';
-assert.equal(classes.length,15);assert.equal(new Set(classes.slice(1).map(c=>c.weapon)).size,10);
+assert.equal(classes.length,30);assert.equal(new Set(classes.slice(1).map(c=>c.weapon)).size,10);
 const save=hydrateClasses({coins:5000,outfit:4,classId:'inferno'});
 assert.equal(save.classId,'sailor');assert.equal(save.outfit,4);
 assert(!unlockClass(save,'inferno'));assert.equal(save.coins,5000);
@@ -42,7 +42,7 @@ for(let i=0;i<10000;i++){
  r.level=3;r.xp=r.nextXp;r.offers=null;r.draft();if(r.offers?.some(c=>c.id==='dual'))dual++;
 }
 Math.random=random;assert.equal(firstDual,0);assert(dual>0&&dual<400);
-console.log('15 models/classes, costs, five rewards, no duplicate charge, class-specific weapons, intrinsic effects, XP 1, 90 captain HP values, tier roll 60/28/10/2; dual offers',dual/100+'%');
+console.log('30 models/classes, costs, five rewards, no duplicate charge, class-specific weapons, intrinsic effects, XP 1, 90 captain HP values, tier roll 60/28/10/2; dual offers',dual/100+'%');
 {
  const r=new Run(1);
  for(let i=0;i<6;i++)r.spawnGroup();

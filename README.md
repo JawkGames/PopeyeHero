@@ -4,6 +4,17 @@
 
 Türkçe, dikey, tek oyunculu 3B aksiyon oyunu. Popeye ile sonsuz deniz seferinde 30 biyomu keşfet. Her biyomda dört normal ada ve bir kaptan adası var. Dalgalardan sağ çıkıp bir sonraki bölümü aç.
 
+## v1.8.17 — Savaş hissi, ganimet döngüsü ve 30 kostüm
+
+- İlk yetenek seçimi için gerekli XP normal adada 15 → 9, kaptan adasında 10 → 6; sonraki eşikler korunur. Gerçek öldürme zincirleri 4,5 saniyelik pencereyle kombo oluşturur. Dört ayrı ganimet hedefi toplam en çok 43 ek altın ve kademeli XP verir; dalga atlatma da XP kazandırır. Ödüller tekrar yüklenince yeniden verilmez. Uzak kristaller kendiliğinden çekilmez.
+- Dalgaların başlangıç, dinlenme ve yoğunlaşma ritmi değişkendir; 3 dalga, süre ve gerçek düşman kotaları ile önceki kaptan canı/hızı/hasarı korunur. Son düşman ve bölünen yavru kalmadan zafer olmaz.
+- Kritik vuruş, kombo, hasar, yükseltme, ganimet için güçlendirilmiş ses/partikül/animasyonlar, 22–32 ms sınırlı darbe duraklaması, isteğe bağlı titreşim, ayrı kombo ve hedef çubuğu. Tek dokunuşta yeniden deneme (1 enerji) geçiş reklamı beklemez; gönüllü canlanma ve diğer reklam seçenekleri korunur. Kişisel bölüm rekoru ve sonraki kaptan ganimeti gösterilir.
+- Sürükleme kontrolü 3 piksel ölü bölge ve 28 piksel kademeli tam hızla daha erken tepki verir. Dokunmatik yakalama, klavye, aktifte bağımsız ikinci parmak, O tam ekran ve kayıtlı sefer seçenekleri korunur.
+- Koleksiyon 15 → 30 gerçek 3B kostüm: keşif, çöl, saatçi, şövalye, samuray, büyücü, mercan, şerif, oduncu, soytarı, kuzey ışıkları, firavun, demirci, yıldız muhafızı, sirk kaptanı. Her birinin kendine ait silah/başlangıç özellikleri ve omuz/başlık/kıyafet geometrisi vardır. Üç yeni gönüllü reklamlı kostümün sayaçları birbirinden bağımsız, diğer 12 altınla açılır.
+- Eski altı ekipman yeri bire bir Broş, Yüzük, Bileklik, Kolye, Madalyon, Tılsım türlerine taşınır. 16 set × 6 = 96 ayrı saydam görsel. UID, rütbe, kalite, takılı durum, set etkileri ve bekleyen sandık seçenekleri korunur; eski kayıtların hasar/can/zırh/hız/mıknatıs/kritik bonusları aynı kalır.
+- 15 kostüm konsepti 3 görselden modellendi; koleksiyon portreleri canlı oyun 3B modellerinden, 96 aksesuar simgesi 4 özgün ImageGen sayfasından üretildi. Var olan sahne, karakter gövdesi, ortam, efekt kalite kademeleri ve diğer 15 kostüm değiştirilmedi.
+- Testler: npm test; node tools/core-loop.mjs; CHROME=/path/to/chromium node tools/core-loop-browser.cjs. Web önizleme native reklam, fiziksel telefon FPS veya titreşim motoru testi değildir.
+
 ## v1.8.16 — Daha güçlü kaptanlar, kayıttan başlangıç seçimi
 
 - 33 kaptanın yürüyüşü ve normal hareketi 1,5×; saldırıya hazırlık, saldırılar arası bekleme, atılma, sıçrama, yuvarlanma, mermi uçuşu ve gökten düşen/işaretli alan saldırısı 2× hızlı. Mermi ömrü aynı menzili koruyacak şekilde ayarlanır; hızlı kaptan mermisi için süpürme çarpışması. Yeni kaptanların canı 1,25×, saldırı hasarı 1,30×. Normal düşmanlar, boss animasyonları ve saldırı desenleri korunur.

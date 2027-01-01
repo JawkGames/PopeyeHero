@@ -44,12 +44,12 @@ assert(f.hp<1000);
 assert.equal(upgrades.length,76);assert.equal(weapons.length,10);
 console.log('Chaos: sixfold arena, dense safe spawns, distinct dual-hand trajectories, delayed volleys, bomb element effects, electric chain and 76 cards passed.');
 
-// Every successive XP threshold is exactly three times the original curve.
+// The first draft arrives earlier; every later threshold matches the prior curve.
 r=new Run(1);
 let originalCost=5;
 for(let level=1;level<=30;level++){
   assert.equal(r.level,level);
-  assert.equal(r.nextXp,originalCost*3);
+  assert.equal(r.nextXp,(level===1?3:originalCost)*3);
   r.xp=r.nextXp-1;
   r.draft();
   assert.equal(r.level,level);
@@ -62,8 +62,8 @@ for(let level=1;level<=30;level++){
   if(r.offers)r.choose(0);
   originalCost+=3+Math.floor(level/6);
 }
-assert.equal(new Run(150).nextXp,10);assert.equal(new Run(151).nextXp,15);
-console.log('XP: 30 consecutive thresholds verified at exactly 3x; no first-level dual-wield offer and new-stage reset preserved.');
+assert.equal(new Run(150).nextXp,6);assert.equal(new Run(151).nextXp,9);
+console.log('XP: early first draft and 29 unchanged later thresholds verified; no first-level dual-wield offer and new-stage reset preserved.');
 
 // Regression: ricochet entirely precedes penetration, with a target far beyond
 // the previous five-metre limit and the first collision at high projectile speed.

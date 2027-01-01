@@ -17,6 +17,11 @@ const clips = {
   splash: [3.85, 0.26, 0.20, 0.96],
   vortex: [7.7, 0.78, 0.25, 1.25],
   slow: [5.87, 0.24, 0.12, 1.65],
+  crit: [12.89,.135,.33,1.34],
+  combo: [5.87,.39,.62,1.42],
+  coin: [5.87,.17,.42,1.86],
+  reward: [.99,.70,.42,1.40],
+  upgrade: [7.7,.65,.30,1.18],
 };
 let ctx,
   buffers = {},
@@ -89,7 +94,7 @@ export function suspend(value) {
   sleep = value;
   if (ctx) value ? ctx.suspend() : ctx.resume();
 }
-export function fx(type) {
+export function fx(type,step=0) {
   if (!buffers.fx || mode === 2 || !clips[type] || sleep) return;
   let t = ctx.currentTime;
   if (t - (last[type] ?? -1) < (type === 'shoot' ? 0.083 : 0.054)) return;
@@ -98,7 +103,7 @@ export function fx(type) {
   let src = ctx.createBufferSource(),
     gain = ctx.createGain();
   src.buffer = buffers.fx;
-  let rate = pitch * (0.96 + 0.08 * Math.random());
+  let rate = pitch * (0.96 + 0.08 * Math.random()) *(type==='combo'?1+Math.min(.26,Math.log2(Math.max(1,step))*.033):type==='reward'?1+Math.min(.18,step*.04):1);
   src.playbackRate.value = rate;
   src.connect(gain).connect(ctx.destination);
   gain.gain.value = vol;

@@ -42,9 +42,10 @@ export const SKILL_FX=Object.freeze({
 });
 const EVENTS={
  hit:style(0xffb844,0xfff4b2,'blast',.42,4),crit:style(0xffbc23,0xfff6b0,'blast',.8,9),hurt:style(0xff3451,0xffbc98,'blast',.75,11),
- kill:style(0xff9e3d,0xfff6ce,'debris',.9,12),purge:style(0x9ee5ff,0xe3ffff,'rise',.95,8),boom:style(0xff6a2e,0xffe16a,'blast',1.5,20),slow:SKILL_FX.freeze,
+ kill:style(0xff9e3d,0xfff6ce,'debris',1.02,15),purge:style(0x9ee5ff,0xe3ffff,'rise',.95,8),boom:style(0xff6a2e,0xffe16a,'blast',1.5,20),slow:SKILL_FX.freeze,
  skill:SKILL_FX.spinach,heal:SKILL_FX.heal,electric:SKILL_FX.lightning,vortex:style(0x8e65ed,0xe9c5ff,'inward',2.1,15),splash:style(0xff762a,0xffe598,'blast',1.15,10),
  mergeGem:style(0x68e9ff,0xf3ffff,'rise',.48,4),pickup:style(0x65eac4,0xe7ffbc,'rise',.48,3),level:style(0xffcc40,0xfff6a5,'rise',2.25,18),wave:style(0x49c7fb,0xffffff,'wave',2,12),
+ killChain:style(0xffb524,0xfff6b2,'blast',1.3,18),objective:style(0xf6cc45,0xfff4ab,'rise',1.8,18),upgrade:style(0x71eec4,0xfff6ad,'rise',1.35,12),
  boss:style(0xff3b58,0xffd29b,'blast',2.4,20),win:style(0x71eec4,0xfff3ad,'rise',3,24),lose:style(0xff5265,0xffd2ab,'mist',1.5,12)
 };
 const ENERGY=(c)=>new T.MeshBasicMaterial({map:tex(c),transparent:true,opacity:c?.67:.72,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false,side:T.DoubleSide});

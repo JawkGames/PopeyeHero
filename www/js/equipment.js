@@ -1,15 +1,18 @@
 // Permanent six-slot talismans. No visual attachment to the Popeye rig.
 // The inventory owns individual instances; all combat bonuses are derived from
 // the equipped validated IDs. Chest transactions survive a reload.
+export const SLOT_MIGRATION=Object.freeze({head:'brooch',rightarm:'ring',leftarm:'bracelet',torso:'necklace',rightfoot:'medallion',leftfoot:'charm'});
+const adaptSlot=slot=>SLOT_MIGRATION[slot]||slot;
+const adaptItem=i=>i?{...i,slot:adaptSlot(i.slot)}:i;
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const int=(n,min,max)=>clamp(Math.floor(Number(n)||0),min,max);
 export const SLOTS=Object.freeze([
- {id:'head',name:'Baş',stat:'crit',amount:.012},
- {id:'rightarm',name:'Sağ kol',stat:'damage',amount:.022},
- {id:'leftarm',name:'Sol kol',stat:'armor',amount:.012},
- {id:'torso',name:'Gövde',stat:'hp',amount:5},
- {id:'rightfoot',name:'Sağ ayak',stat:'speed',amount:.018},
- {id:'leftfoot',name:'Sol ayak',stat:'magnet',amount:.12},
+ {id:'brooch',name:'Broş',stat:'crit',amount:.012},
+ {id:'ring',name:'Yüzük',stat:'damage',amount:.022},
+ {id:'bracelet',name:'Bileklik',stat:'armor',amount:.012},
+ {id:'necklace',name:'Kolye',stat:'hp',amount:5},
+ {id:'medallion',name:'Madalyon',stat:'speed',amount:.018},
+ {id:'charm',name:'Tılsım',stat:'magnet',amount:.12},
 ]);
 export const RARITIES=Object.freeze([
  {id:'white',name:'Beyaz · Yaygın',weight:25,odds:50,color:'#eaf2f8',factor:1},
@@ -39,8 +42,8 @@ export const SETS=Object.freeze([
 
 ]);
 const mapSet=new Map(SETS.map(s=>[s.id,s])),mapSlot=new Map(SLOTS.map(s=>[s.id,s]));
-export const itemIcon=(set,slot)=>'equip-'+set+'-'+slot;
-export const itemName=item=>mapSet.get(item.set)?.names[SLOTS.findIndex(s=>s.id===item.slot)]||'Bilinmeyen tılsım';
+export const itemIcon=(set,slot)=>'equip-'+set+'-'+adaptSlot(slot);
+export const itemName=item=>{const set=mapSet.get(item.set),slot=mapSlot.get(item.slot);return set&&slot?set.name+' · '+slot.name:'Bilinmeyen tılsım';};
 export const setDef=id=>mapSet.get(id);
 export const CHEST_PRICE=900, CHEST_PITY=7, DAILY_ADS=3;
 // Every chest has its own explicit currency, price, icon and exact tier distribution.
@@ -108,20 +111,21 @@ export function hydrateEquipment(save,day=dayKey()){
  const old=save.equipment&&typeof save.equipment==='object'?save.equipment:null;
  const seen=new Set(),inventory=[],legacyMilestone=milestoneCount(save.cleared),newVersion=!old;
  let serial=Math.max(1,int(old?.serial,1,1e9));
- for(const i of Array.isArray(old?.inventory)?old.inventory:[]){
+ for(const raw of Array.isArray(old?.inventory)?old.inventory:[]){
+  const i=adaptItem(raw);
   if(!validTemplate(i))continue;
   let uid=String(i.uid??'');if(!/^e\d+$/.test(uid)||seen.has(uid)){while(seen.has('e'+serial))serial++;uid='e'+serial++;}
   seen.add(uid);serial=Math.max(serial,Number(uid.slice(1))+1);
   inventory.push({uid,set:i.set,slot:i.slot,tier:i.tier,rank:int(i.rank,1,5)});
  }
  const byId=new Map(inventory.map(i=>[i.uid,i])),equipped={};
- for(const s of SLOTS){const uid=old?.equipped?.[s.id],i=byId.get(uid);if(i&&i.slot===s.id)equipped[s.id]=uid;}
- const discovered={};for(const [k,v] of Object.entries(old?.discovered||{})){const [set,slot]=k.split(':');if(v&&mapSet.has(set)&&mapSlot.has(slot))discovered[k]=true;}
+ for(const s of SLOTS){const legacy=Object.keys(SLOT_MIGRATION).find(k=>SLOT_MIGRATION[k]===s.id);const uid=old?.equipped?.[s.id]??old?.equipped?.[legacy],i=byId.get(uid);if(i&&i.slot===s.id)equipped[s.id]=uid;}
+ const discovered={};for(const [k,v] of Object.entries(old?.discovered||{})){const [set,oldSlot]=k.split(':');const slot=adaptSlot(oldSlot);if(v&&mapSet.has(set)&&mapSlot.has(slot))discovered[set+':'+slot]=true;}
  for(const i of inventory)discovered[i.set+':'+i.slot]=true;
- const daily=old?.daily||{},pending=old?.pending;
+ const daily=old?.daily||{},pending=old?.pending?{...old.pending,candidates:Array.isArray(old.pending.candidates)?old.pending.candidates.map(adaptItem):old.pending.candidates}:null;
  save.gems=int(save.gems,0,1e9);
  const adChest={};for(const id of ['adQuick','adGrand']){const raw=old?.adChest?.[id];adChest[id]={completed:int(raw?.completed,0,1e9),tokens:int(raw?.tokens,0,1e9)};}
- const e={version:2,adChest,serial,sequence:Math.max(1,int(old?.sequence,1,1e9)),inventory,equipped,discovered,essence:int(old?.essence,0,1e9),
+ const e={version:3,adChest,serial,sequence:Math.max(1,int(old?.sequence,1,1e9)),inventory,equipped,discovered,essence:int(old?.essence,0,1e9),
    tokens:newVersion?1+legacyMilestone:int(old.tokens,0,1e9),milestone:newVersion?legacyMilestone:int(old?.milestone,0,1e9),rewardTokens:int(old?.rewardTokens,0,1e9),
    opened:int(old?.opened,0,1e9),pity:int(old?.pity,0,CHEST_PITY),daily:{day:validDay(daily.day)?daily.day:day,free:!!daily.free,ads:int(daily.ads,0,1e9),adIssued:!!daily.adIssued||daily.ads>=DAILY_ADS},
    pending:null
