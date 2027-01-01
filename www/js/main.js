@@ -169,7 +169,7 @@ let hudNodes=null;
 function display(id, body, cls = 'backdrop') {
   hudNodes=null;
   if(skillDrag){save.activeSlots=skillDrag.oldSlots;skillDrag=null;}
-  listDrag=null;cancelAnimationFrame(scrollMomentum);
+  listDrag=null;suppressListClick=false;cancelAnimationFrame(scrollMomentum);
   page = id;
   ui.classList.toggle('hubMenu',id==='shop'||id==='catalog');
   world.heroHub=id==='shop'&&hubMode==='hero'&&tab===0&&!gearCollection;
@@ -181,6 +181,7 @@ function display(id, body, cls = 'backdrop') {
   $('#toast').classList.remove('on');
 }
 function modal(id, txt, cls = '') {
+  listDrag=null;cancelAnimationFrame(scrollMomentum);
   close();
   panel = id;
   release();
@@ -248,7 +249,7 @@ function goHome() {
       btn('shop', img('harbor-market') + 'Tersane') +
       btn('book', img('book') + 'Günlük') +
       btn('tasks', img('chest') + 'Görevler', goals().some((g) => g.ready) ? 'notice' : '') +
-      '</nav><small class="build-label">v1.8.17</small>',
+      '</nav><small class="build-label">v1.8.18</small>',
     'home',
   );
 }
@@ -361,7 +362,7 @@ function colors(i=save.outfit) {
     'shade',
   );
 }
-let selectedSkill='dash', skillDrag=null, listDrag=null, scrollMomentum=0, suppressSkillClick=false, pendingSkillReward=null, pendingReplace=null,selectedLayout=null,layoutScroll=0;
+let selectedSkill='dash', skillDrag=null, listDrag=null, scrollMomentum=0, suppressListClick=false, pendingSkillReward=null, pendingReplace=null,selectedLayout=null,layoutScroll=0;
 const activeLevel=id=>skillLevel(save,id,previewUnlock.active);
 const slotPosition=(x,y,size=1)=>'--slot-x:'+x*100+'%;--slot-y:'+y*100+'%;--slot-size:'+size;
 function slotGeometry(box,node=box.querySelector('.editorSkill')){
@@ -505,13 +506,15 @@ function lootReveal(){
  // and persisted by openChest; timing, skipping and reload cannot affect them.
  const seed=Array.from(id).reduce((a,v)=>a+v.charCodeAt(0),p.rerolls*177);
  const lanes=p.candidates.map((winner,i)=>{
-   const count=8+i*2;
-   const previews=Array.from({length:count},(_,j)=>{
+   const count=8+i*2,lead=7,tail=7,winnerIndex=lead+count;
+   // Decorative padding fills both sides even after the committed winner stops.
+   // The pending reward is always inserted at the exact center index.
+   const previews=Array.from({length:winnerIndex+tail+1},(_,j)=>{
+     if(j===winnerIndex)return winner;
      const set=SETS[(seed+j*7+i*3)%SETS.length],slot=SLOTS[(seed+j*5+i)%SLOTS.length],tier=(seed+j*3+i)%5;
      return {set:set.id,slot:slot.id,tier};
    });
-   previews.push(winner);
-   return '<div class="lootReel"><div class="reelTrack" style="--steps:'+count+';--spin:'+ (1.35+i*.39)+'s">'+previews.map((item,j)=>'<span class="reelCell '+(j===count?'reelWinner':'')+'" style="--rare:'+RARITIES[item.tier].color+'">'+img(itemIcon(item.set,item.slot))+'</span>').join('')+'</div><div class="reelMarker"></div></div>';
+   return '<div class="lootReel"><div class="reelTrack" style="--lead:'+lead+';--steps:'+winnerIndex+';--spin:'+ (1.35+i*.39)+'s">'+previews.map((item,j)=>'<span class="reelCell rarity'+item.tier+' '+(j===winnerIndex?'reelWinner':'')+'" data-tier="'+item.tier+'" style="--rare:'+RARITIES[item.tier].color+'" aria-label="'+RARITIES[item.tier].name+'">'+img(itemIcon(item.set,item.slot))+'<small class="reelTier">'+RARITIES[item.tier].name.split(' · ')[1]+'</small></span>').join('')+'</div><div class="reelMarker"></div></div>';
  }).join('');
  modal('lootReveal','<div class="openingChest">'+img(c.icon)+'</div><h2>'+c.name+'</h2><p>Üç tılsım ortaya çıkıyor…</p><div class="lootReels">'+lanes+'</div>'+btn('skipLootReveal','Sonucu göster','small yellow')+'<small>Ödüller kaydedildi. Animasyonu atlamak sonucu değiştirmez.</small>','lootRevealPanel');
  const isCurrent=()=>panel==='lootReveal'&&save.equipment.pending?.id===id&&save.equipment.pending?.rerolls===rerolls;
@@ -695,7 +698,7 @@ function renderSettings(){
       (!adsNative()&&location.hostname!=='appassets.androidplatform.net'&&location.protocol!=='file:'?btn('fullscreen',img('ui-fullscreen','uiGlyph')+' Tam ekran · O','option'):'')+
       btn('help', 'Nasıl oynanır?', 'option yellow') +
       btn('applySettings', img('ui-check','uiGlyph')+' Tamam', 'action go') +
-      btn('cancelSettings',img('ui-back','uiGlyph')+' Geri','option')+'<small>Jawk · Popeye Hero 1.8.17</small>',
+      btn('cancelSettings',img('ui-back','uiGlyph')+' Geri','option')+'<small>Jawk · Popeye Hero 1.8.18</small>',
   );
 }
 function help() {
@@ -1459,7 +1462,7 @@ function bind() {
   ui.addEventListener('click', (e) => {
     let b = e.target.closest('[data-cmd]');
     if (!b || b.disabled) return;
-    if(suppressSkillClick&&b.closest('.skillList,.skillSide')){suppressSkillClick=false;return;}
+    if(suppressListClick&&e.detail>0&&b.closest('.skillList,.skillSide,.richChestShop')){suppressListClick=false;return;}
     let [name, v] = b.dataset.cmd.split(':');
     // Battle abilities are consumed on pointerdown, and keyboard/programmatic
     // activation still arrives as a detail=0 click. Never cast twice.
@@ -1488,10 +1491,10 @@ function bind() {
       const rect=node.getBoundingClientRect();
       selectedLayout=slot.id;skillDrag={id:e.pointerId,slot:slot.id,node,box,x:e.clientX,y:e.clientY,dx:e.clientX-(rect.left+rect.width/2),dy:e.clientY-(rect.top+rect.height/2),g:slotGeometry(box,node),moved:false,original:slot.link,oldSlots:save.activeSlots.map(s=>({...s}))};return;
     }
-    const list=e.target.closest('.skillList,.skillSide');
-    if(list&&page==='shop'&&tab===1&&!panel){
+    const list=e.target.closest('.skillList,.skillSide,.richChestShop');
+    if(list&&page==='shop'&&!panel&&(tab===1||tab===2&&list.matches('.richChestShop'))){
       if(listDrag)return;
-      cancelAnimationFrame(scrollMomentum);suppressSkillClick=false;
+      cancelAnimationFrame(scrollMomentum);suppressListClick=false;
       listDrag={id:e.pointerId,list,y:e.clientY,top:list.scrollTop,moved:false,touch:e.pointerType==='touch',lastY:e.clientY,lastTime:performance.now(),velocity:0};return;
     }
     if (e.target.closest('button') || panel) return;
@@ -1515,7 +1518,7 @@ function bind() {
     if(listDrag?.id===e.pointerId){
       const d=listDrag;
       if(!d.moved&&Math.abs(e.clientY-d.y)<5)return;
-      if(!d.moved){d.moved=true;suppressSkillClick=true;try{d.list.setPointerCapture(e.pointerId);}catch{}}
+      if(!d.moved){d.moved=true;suppressListClick=true;try{d.list.setPointerCapture(e.pointerId);}catch{}}
       const now=performance.now(),elapsed=Math.max(8,now-d.lastTime);
       d.velocity=.45*d.velocity+.55*(d.lastY-e.clientY)/elapsed;d.lastY=e.clientY;d.lastTime=now;
       d.list.scrollTop=d.top+d.y-e.clientY;e.preventDefault();return;

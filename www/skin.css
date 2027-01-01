@@ -1504,7 +1504,7 @@ h2 {
 /* v1.8.12: actual safe-width control canvas, shared without any invisible
    touch-blocking panel. Native touch scrolling in the market is independent. */
 html:has(#ui.skillMarket),body:has(#ui.skillMarket),#ui.skillMarket,#ui.skillMarket>.fill{touch-action:pan-y}
-.skillMarket .skillList,.skillMarket .skillList *,.skillMarket .skillSide,.skillMarket .skillSide *{touch-action:none}
+.skillMarket .skillList,.skillMarket .skillList *,.skillMarket .skillSide,.skillMarket .skillSide *,#ui.hubMenu .richChestShop,#ui.hubMenu .richChestShop *{touch-action:none}
 .skillMarket .skillList,.skillMarket .skillSide{overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch}
 .skillMarket .skillList{cursor:grab}
 .battleLayout,#skillEditor.fullEditor{
@@ -1629,7 +1629,8 @@ html:has(#ui.hubMenu),body:has(#ui.hubMenu),#ui.hubMenu,#ui.hubMenu>.fill{touch-
 .shopWallet .pill .art{width:1.12rem;height:1.12rem}
 .home .top .gemPill{padding:.12rem .3rem;gap:.1rem;min-width:0;font-size:.76rem}
 .home .top .gemPill .art{width:1.1rem;height:1.1rem}
-.richChestShop{width:min(96vw,1170px)!important;max-width:100%;padding:8px 4px 14px!important;gap:.65rem;overflow-y:auto;touch-action:pan-y;overscroll-behavior-y:contain;scrollbar-width:thin;scrollbar-color:#71accb #153d62}
+.richChestShop{width:min(96vw,1170px)!important;max-width:100%;padding:8px 4px 14px!important;gap:.65rem;overflow-y:auto;touch-action:pan-y;overscroll-behavior-y:contain;scrollbar-width:thin;scrollbar-color:#71accb #153d62;-webkit-overflow-scrolling:touch;cursor:grab}
+.richChestShop button:disabled{pointer-events:none}
 .chestWelcome{display:grid;grid-template-columns:minmax(0,1fr) minmax(150px,.65fr);align-items:center;gap:.42rem;background:linear-gradient(128deg,#18375c,#2b76a0);border:2px solid #e7bd66;border-radius:.8rem;box-shadow:inset 0 1px #fff6,0 3px #102e4c;padding:.4rem .55rem}
 .chestWelcome>div:first-child{display:flex;gap:.35rem;align-items:center;min-width:0}
 .chestWelcome>div:first-child>.art{width:clamp(60px,8vw,100px);height:clamp(60px,8vw,100px);filter:drop-shadow(0 4px 4px #0827448c)}
@@ -1706,12 +1707,22 @@ html:has(#ui.hubMenu),body:has(#ui.hubMenu),#ui.hubMenu,#ui.hubMenu>.fill{touch-
 @keyframes chestBob{0%{transform:translateY(2px) rotate(-4deg)}100%{transform:translateY(-5px) rotate(3deg)}}
 .lootReels{width:100%;display:flex;flex-direction:column;gap:.26rem;padding:.3rem;background:#123b60;border:2px solid #ce9b45;border-radius:.7rem;box-shadow:inset 0 2px 12px #021b30}
 .lootReel{--reel-item:clamp(44px,3.4rem,76px);position:relative;width:100%;height:var(--reel-item);overflow:hidden;border-radius:.45rem;background:linear-gradient(#0d2947,#2b597c,#0b2745);border:1px solid #77b5d8;isolation:isolate}
-.reelTrack{position:absolute;top:0;bottom:0;left:50%;display:flex;gap:0;will-change:transform;transform:translateX(calc(-1 * var(--reel-item) * var(--steps) - var(--reel-item) / 2));animation:lootRoll var(--spin) cubic-bezier(.10,.72,.14,1) both}
-.reelCell{flex:0 0 var(--reel-item);width:var(--reel-item);height:100%;padding:3px;border:1px solid var(--rare);background:radial-gradient(#5683a4,#254b75);border-radius:.35rem;display:grid;place-items:center}
-.reelCell .art{width:88%;height:88%;object-fit:contain}
+.reelTrack{position:absolute;top:0;bottom:0;left:50%;width:max-content;display:flex;gap:0;will-change:transform;transform:translateX(calc(-1 * var(--reel-item) * var(--steps) - var(--reel-item) / 2));animation:lootRoll var(--spin) cubic-bezier(.10,.72,.14,1) both}
+/* Full rarity-colored fills, matching the reward-choice family, with a clear label
+   so color is not the only cue. Icon art and actual reward odds are unchanged. */
+.reelCell{flex:0 0 var(--reel-item);width:var(--reel-item);height:100%;padding:2px;border:1px solid var(--rare);border-radius:.35rem;display:grid;grid-template-rows:minmax(0,1fr) auto;place-items:center;overflow:hidden;box-shadow:inset 0 1px #ffffff65,inset 0 -2px #0003}
+.reelCell.rarity0,.lootResultItems>.rarity0{background:linear-gradient(145deg,#e7edf2,#8295a7);--tier-ink:#172d42;--tier-tag:#eef4fae6}
+.reelCell.rarity1,.lootResultItems>.rarity1{background:linear-gradient(145deg,#69caff,#245a9d);--tier-ink:#f9fcff;--tier-tag:#143b76ee}
+.reelCell.rarity2,.lootResultItems>.rarity2{background:linear-gradient(145deg,#d29cfe,#6935a5);--tier-ink:#fff6ff;--tier-tag:#4a247deb}
+.reelCell.rarity3,.lootResultItems>.rarity3{background:linear-gradient(145deg,#fff19a,#d89a23);--tier-ink:#412703;--tier-tag:#fff1b9ed}
+.reelCell.rarity4,.lootResultItems>.rarity4{background:linear-gradient(145deg,#ffc17a,#cf5a20);--tier-ink:#fff8e8;--tier-tag:#8b3614ee}
+.reelCell .art{width:90%;height:100%;min-height:0;object-fit:contain;filter:drop-shadow(0 1px 2px #12213b66)}
+.lootRevealPanel .reelTier{font:800 clamp(8px,.48rem,11px)/1.05 Body,sans-serif;color:var(--tier-ink);background:var(--tier-tag);padding:1px 2px;border-radius:4px;max-width:100%;white-space:nowrap}
+.lootResultItems>div{color:var(--tier-ink,#fff8dd)}
+
 .reelMarker{position:absolute;z-index:3;inset:0 auto 0 50%;width:var(--reel-item);transform:translateX(-50%);border:2px solid #fff5a6;box-shadow:0 0 6px #ffdd5b,inset 0 0 9px #ffdb6055;border-radius:.35rem;pointer-events:none}
 .lootReel::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#12324abd,transparent 22%,transparent 78%,#12324abd);z-index:2;pointer-events:none}
-@keyframes lootRoll{from{transform:translateX(calc(-1 * var(--reel-item)/2))}to{transform:translateX(calc(-1 * var(--reel-item) * var(--steps) - var(--reel-item)/2))}}
+@keyframes lootRoll{from{transform:translateX(calc(-1 * var(--reel-item) * var(--lead) - var(--reel-item)/2))}to{transform:translateX(calc(-1 * var(--reel-item) * var(--steps) - var(--reel-item)/2))}}
 .lootRevealPanel .small{min-height:2rem;min-width:6rem;font-size:.84rem}.lootRevealPanel small{font:700 .68rem/1.2 Body,sans-serif;color:#294f6a;text-align:center}
 @media(min-width:700px) and (orientation:landscape){
  .richChestShop .marketChestGrid{grid-template-columns:repeat(4,minmax(0,1fr))}

@@ -4,6 +4,12 @@
 
 Türkçe, dikey, tek oyunculu 3B aksiyon oyunu. Popeye ile sonsuz deniz seferinde 30 biyomu keşfet. Her biyomda dört normal ada ve bir kaptan adası var. Dalgalardan sağ çıkıp bir sonraki bölümü aç.
 
+## v1.8.18 — Sandık nadirlik renkleri ve akıcı market kaydırma
+
+- Üç açılış şeridindeki her tılsımın beyaz, mavi, mor, sarı veya turuncu tam renk dolgusu ve okunabilir nadirlik adı vardır; son ödül tam işaretçinin altında durur. Şeritlerin iki yanında dekoratif kartlar kalır; kayıtlı adaylar ve oranlar değişmez.
+- Sandık marketi, aktif yetenek marketinin kaydırma hareketi ve momentumu ile çalışır; mobil sürükleme ile yanlış açılış/reklam çağrısı yapılmaz. Kaydırma konumu ve alışveriş doğrulaması korunur.
+- Test: `CHROME=/path/to/chromium node tools/chest-scroll-browser.cjs`; mevcut sandık satın alma/kayıt ve reklam testleri.
+
 ## v1.8.17 — Savaş hissi, ganimet döngüsü ve 30 kostüm
 
 - İlk yetenek seçimi için gerekli XP normal adada 15 → 9, kaptan adasında 10 → 6; sonraki eşikler korunur. Gerçek öldürme zincirleri 4,5 saniyelik pencereyle kombo oluşturur. Dört ayrı ganimet hedefi toplam en çok 43 ek altın ve kademeli XP verir; dalga atlatma da XP kazandırır. Ödüller tekrar yüklenince yeniden verilmez. Uzak kristaller kendiliğinden çekilmez.
