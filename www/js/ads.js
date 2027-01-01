@@ -1,6 +1,7 @@
 // Popeye Hero reklam sistemi: tek ortak göster / ödül akışı ve tüm reklam teklifleri tek tabloda.
 // Android uygulamasında gerçek AdMob (MainActivity -> AdBridge, window.HeroAds),
 // Tarayıcı normal modunda ödül yok. ?testads=1 geliştirici önizlemesinde açık test akışı.
+import { isAdFree } from './billing.js';
 import { RewardGate } from './reward-policy.js';
 export const AD_CONFIG = {
   appId: 'ca-app-pub-7983529419004158~6500007192',
@@ -19,7 +20,7 @@ const gate=new RewardGate(adStorage);
 export const rewardWait=()=>gate.seconds();
 const bridge = () => (window.HeroAds && typeof window.HeroAds.show === 'function' ? window.HeroAds : null);
 export const adsNative = () => !!bridge();
-export const rewardSupported=(kind='rewarded')=>testMode||(adsNative()&&(kind!=='regular'||!!AD_CONFIG.regularRewarded));
+export const rewardSupported=(kind='rewarded')=>isAdFree()||testMode||(adsNative()&&(kind!=='regular'||!!AD_CONFIG.regularRewarded));
 const pending = new Map();
 let seq = 0,
   lastInterstitial = 0,
@@ -46,9 +47,14 @@ function show(type) {
   });
 }
 
+let initialized=false;
+function ensureAds(){
+  const b=bridge();if(!b||initialized||isAdFree())return;
+  if(typeof b.init==='function'){try{b.init(AD_CONFIG.interstitial,AD_CONFIG.rewardedInterstitial,AD_CONFIG.regularRewarded);initialized=true;}catch{}}
+}
 export function initAds() {
   const b = bridge();
-  if (b && typeof b.init === 'function') b.init(AD_CONFIG.interstitial,AD_CONFIG.rewardedInterstitial,AD_CONFIG.regularRewarded);
+  ensureAds();
   // Eski ödül akışları (kostüm, yetenek) aynı ortak sistemi kullanır.
   if (b) window.HeroRewardBridge = { request: () => rewardAd().then((rewarded) => ({ rewarded })) };
 }
@@ -57,7 +63,9 @@ export function initAds() {
 export function rewardReady(kind='rewarded') {
   const b = bridge();
   if(gate.seconds()>0||gate.active!==null)return false;
+  if (isAdFree()) return true;
   if (!b) return testMode;
+  ensureAds();
   try {
     return rewardSupported(kind)&&!!b.ready(kind==='regular'?'regular':'rewarded');
   } catch (e) {
@@ -68,6 +76,7 @@ export function rewardReady(kind='rewarded') {
 // Voluntary ads have no imposed cooldown; only confirmed reward completion counts.
 export async function rewardAd(kind='rewarded') {
   if(!rewardReady(kind))return false;
+  if(isAdFree())return true;
   const token=gate.begin();if(token===null)return false;
   let r={shown:false,rewarded:false};
   try{if(bridge())r=await show(kind==='regular'?'regular':'rewarded');else if(testMode&&typeof window.HeroTestRewardPrompt==='function')r=await window.HeroTestRewardPrompt(kind);}catch{}
@@ -78,8 +87,9 @@ export async function rewardAd(kind='rewarded') {
 // Bölüm sonu geçiş reklamı: ilk 3 bölümde yok, sonra aralıklı.
 export async function interstitialAd(stage) {
   const now = Date.now();
-  if (!bridge() || stage <= AD_CONFIG.interstitialFreeStages || gate.seconds()>0 || gate.active!==null) return false;
+  if (isAdFree() || !bridge() || stage <= AD_CONFIG.interstitialFreeStages || gate.seconds()>0 || gate.active!==null) return false;
   if (now - lastInterstitial < AD_CONFIG.interstitialGapMs || now - lastReward < AD_CONFIG.afterRewardGapMs) return false;
+  ensureAds();
   let ready = false;
   try {
     ready = !!bridge().ready('interstitial');

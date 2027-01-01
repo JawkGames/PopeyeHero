@@ -4,6 +4,20 @@
 
 Türkçe, dikey, tek oyunculu 3B aksiyon oyunu. Popeye ile sonsuz deniz seferinde 30 biyomu keşfet. Her biyomda dört normal ada ve bir kaptan adası var. Dalgalardan sağ çıkıp bir sonraki bölümü aç.
 
+## v1.8.19 — Sonsuz görevler ve Elmas Marketi
+- 16 görev dizisi; öldürme/yıldız/zafer/dalga/seviye gibi tekrar edilebilir hedefler
+  büyümeye devam eder. Aktif yetenek açma ve geliştirme ayrı görevlerdir.
+  Eski talep edilmiş görevler taşınır; her 10. görev ödülü 5 veya 10 elmas,
+  diğer basamaklar ölçekli altın verir. Sonlu koleksiyonlar dürüstçe tamamlanır.
+- Elmas sandığı fiyatları %80 artar (144 / 396 / 900); nadirlik oranları değişmez.
+- Elmas Marketi 6 paket, $4.99/ay Reklamsız Kaptan. Normal linkte gerçek ödeme kapalı;
+  ayrı `testbilling=1` önizlemesi, tüm ödül yollarında reklamsız doğrudan kazanım.
+  Native Play katalog köprüsü ve güvenli satış bağlantısı için [PLAY-BILLING.md](PLAY-BILLING.md).
+- Ekonomi hipotezi: 10 görevde 5/10 elmas, erken 144 elmas sandığı uzun vadeli
+  bir hedef; ücretsiz altın/hediye sandıkları ve normal oynanış değişmez.
+  İlk 10/20/50 görev tamamlama süreleri, elmas kaynak/gideri, terk oranı ve
+  D1/D7 retention gerçek oyuncu verisi geldiğinde ölçülecek.
+
 ## v1.8.18 — Sandık nadirlik renkleri ve akıcı market kaydırma
 
 - Üç açılış şeridindeki her tılsımın beyaz, mavi, mor, sarı veya turuncu tam renk dolgusu ve okunabilir nadirlik adı vardır; son ödül tam işaretçinin altında durur. Şeritlerin iki yanında dekoratif kartlar kalır; kayıtlı adaylar ve oranlar değişmez.

@@ -1784,3 +1784,24 @@ html:has(#ui.hubMenu),body:has(#ui.hubMenu),#ui.hubMenu,#ui.hubMenu>.fill{touch-
 .newRecord{color:#ffe27c;font-size:.84rem;text-align:center}
 @media(prefers-reduced-motion:reduce){.momentumNotice.pop{animation:none;opacity:1}.momentumNotice:not(.pop){opacity:0}}
 @media(max-width:500px){.shade:has(.className) .top h2{font-size:clamp(.75rem,3.55vw,1rem);white-space:nowrap;line-height:1.2}}
+/* Persistent mission ladders and storefront: same nautical theme, legible narrow screens. */
+.missionScroll,.billingScroll{width:min(100%,42rem);padding:.55rem .65rem 1.2rem;gap:.48rem}
+.missionBanner,.premiumBanner{background:linear-gradient(135deg,#153c69,#206c93);border:2px solid #f3c95b;border-radius:1rem;padding:.65rem;color:#fff6dc;box-shadow:0 .17rem #09294a}
+.missionBanner>div:first-child,.premiumBanner{display:flex;align-items:center;gap:.55rem}
+.missionBanner .art,.premiumBanner>.art{width:4rem;height:4rem;object-fit:contain;flex:none}
+.missionBanner h2,.premiumBanner h2{font-size:1.15rem;margin:0;color:#fff0c2}
+.missionBanner p,.premiumBanner p{font-size:.74rem;margin:.2rem 0;line-height:1.35}
+.missionBanner b,.premiumBanner b{display:block;color:#ffdc6d;font-size:.86rem}.premiumBanner small{display:block;font-size:.65rem;margin:.3rem 0}
+.missionMeter{height:.35rem;background:#102d4c66;border-radius:1rem;overflow:hidden;margin:.3rem 0}
+.missionMeter i{display:block;height:100%;border-radius:1rem;background:linear-gradient(90deg,#3fc6d7,#a2ed73,#ffdc6d)}
+.missionCard{padding:.45rem;gap:.42rem;min-height:3.9rem}.missionCard>.art{width:2.6rem;height:2.6rem;flex:none}
+.missionCard .missionInfo{min-width:0}.missionCard h3{font-size:.88rem;margin:0;line-height:1.15}.missionInfo small{font-size:.65rem;color:#445772}.missionCard p{margin:.12rem 0;font-size:.72rem}
+.missionCard button{min-width:3.4rem;white-space:nowrap;flex:none;font-size:.77rem}.missionCard button .art{width:1rem;height:1rem}
+.missionReady{outline:2px solid #a9ed55}.billingGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.45rem}
+.billingPack{display:flex;flex-direction:column;align-items:center;text-align:center;padding:.5rem;gap:.3rem}
+.billingPack>.art{height:3rem;width:3rem;object-fit:contain}.billingPack h3{margin:0;font-size:.95rem}.billingPack b{color:#ffe28b}.billingPack button{width:100%}
+.billingTestNotice{font-size:.75rem;color:#ffe89c;background:#173657;border:1px solid #ffd05c;border-radius:.65rem;padding:.4rem;text-align:center}
+button.gemPill{white-space:nowrap;cursor:pointer}
+@media(max-width:450px){.missionScroll,.billingScroll{padding:.35rem .35rem .9rem}.missionBanner .art,.premiumBanner>.art{width:3.2rem;height:3.2rem}.missionCard button{min-width:2.8rem}.missionCard>.art{width:2.2rem;height:2.2rem}.missionCard .missionInfo h3{font-size:.83rem}}
+.missionScroll,.missionScroll *,.billingScroll,.billingScroll *{touch-action:none}
+.missionScroll button:disabled,.billingScroll button:disabled{pointer-events:none}

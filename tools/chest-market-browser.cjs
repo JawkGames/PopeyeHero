@@ -9,7 +9,7 @@ browser(async(p,u)=>{
  const state=()=>p.evaluate(()=>JSON.parse(JSON.stringify({coins:test.save.coins,gems:test.save.gems,e:test.save.equipment})));
  const openShop=async()=>{await tap('shop');await p.waitForSelector('.richChestShop');};
  await openShop();assert.equal(await p.locator('.marketChest').count(),12);assert.equal((await state()).gems,0);
- for(const [cmd,price] of [['chestOpen:gold','900'],['chestOpen:goldSilver','1.800'],['chestOpen:goldRoyal','4.500'],['chestOpen:goldAdmiral','10.500'],['chestOpen:gemPearl','80'],['chestOpen:gemAmethyst','220'],['chestOpen:gemMythic','500']])assert((await p.locator('[data-cmd="'+cmd+'"]').textContent()).includes(price));
+ for(const [cmd,price] of [['chestOpen:gold','900'],['chestOpen:goldSilver','1.800'],['chestOpen:goldRoyal','4.500'],['chestOpen:goldAdmiral','10.500'],['chestOpen:gemPearl','144'],['chestOpen:gemAmethyst','396'],['chestOpen:gemMythic','900']])assert((await p.locator('[data-cmd="'+cmd+'"]').textContent()).includes(price));
  assert(await p.locator('[data-cmd="chestOpen:gemPearl"]').isDisabled());
  for(const [w,h] of [[390,844],[844,390],[1280,720],[360,640]]){
    await p.setViewportSize({width:w,height:h});await p.evaluate(()=>document.querySelector('.richChestShop').scrollTop=0);
@@ -30,7 +30,7 @@ browser(async(p,u)=>{
  await tap('chestChoose:1');await panel('lootResult');assert.equal((await state()).e.inventory.length,1);await tap('closeLoot');
  // Diamonds do not drop or come free. Inject a future balance solely to test
  // that the purchase UI and debit are genuinely functional.
- await p.evaluate(()=>{test.save.gems=250;test.store();test.actions.shop();});await tap('chestOpen:gemAmethyst');await panel('chestConfirm');assert.equal((await state()).gems,250);const skipped=await p.evaluate(()=>{document.querySelector('[data-cmd="chestConfirmBuy:gemAmethyst"]').click();const b=document.querySelector('[data-cmd=skipLootReveal]');if(!b)return false;b.click();return true;});assert(skipped);await panel('loot');assert.equal((await state()).gems,30);await tap('chestChoose:0');await panel('lootResult');await tap('closeLoot');
+ await p.evaluate(()=>{test.save.gems=450;test.store();test.actions.shop();});await tap('chestOpen:gemAmethyst');await panel('chestConfirm');assert.equal((await state()).gems,450);const skipped=await p.evaluate(()=>{document.querySelector('[data-cmd="chestConfirmBuy:gemAmethyst"]').click();const b=document.querySelector('[data-cmd=skipLootReveal]');if(!b)return false;b.click();return true;});assert(skipped);await panel('loot');assert.equal((await state()).gems,54);await tap('chestChoose:0');await panel('lootResult');await tap('closeLoot');
  // One-ad chest, plus partial multi-ad progress and a resumed bundle.
  async function watch(ok=true){await tap('adWatch');await panel('testAd');if(ok){await p.waitForFunction(()=>!document.querySelector('[data-cmd=testAdComplete]')?.disabled);await tap('testAdComplete');}else await tap('testAdCancel');}
  await tap('chestAd:adQuick');await panel('adOffer');await watch(false);await panel('adOffer');assert.equal((await state()).e.adChest.adQuick.tokens,0);await tap('adSkip');await tap('chestAd:adQuick');await watch();await p.waitForFunction(()=>test.save.equipment.adChest.adQuick.tokens===1);await tap('chestOpen:adQuick');await p.evaluate(()=>document.querySelector('[data-cmd=skipLootReveal]')?.click());await panel('loot');await tap('chestChoose:0');await panel('lootResult');await tap('closeLoot');

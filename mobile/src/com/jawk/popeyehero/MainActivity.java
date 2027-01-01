@@ -24,6 +24,7 @@ public final class MainActivity extends Activity {
     private static final String HOST = "appassets.androidplatform.net";
     private static final String START = "https://" + HOST + "/index.html";
     private WebView game;
+    private Object billingBridge;
 
     // Same-origin HTTPS lets modules, fetch and localStorage work offline.
     // The APK has no network permission and never passes requests to a server.
@@ -105,6 +106,7 @@ public final class MainActivity extends Activity {
         game.setWebChromeClient(new WebChromeClient());
         game.setWebViewClient(new OfflineClient());
         attachAds();
+        attachBilling();
         setContentView(game);
         immersive();
         game.loadUrl(START);
@@ -118,6 +120,15 @@ public final class MainActivity extends Activity {
             game.addJavascriptInterface(bridge, "HeroAds");
         } catch (Throwable ignored) {
         }
+    }
+
+    // Play catalog is optional; the offline APK remains buildable without Billing.
+    private void attachBilling() {
+        try {
+            billingBridge = Class.forName("com.jawk.popeyehero.BillingBridge")
+                .getConstructor(Activity.class, WebView.class).newInstance(this, game);
+            game.addJavascriptInterface(billingBridge, "HeroBilling");
+        } catch (Throwable ignored) {}
     }
 
     @SuppressWarnings("deprecation")
@@ -154,6 +165,10 @@ public final class MainActivity extends Activity {
         game.onResume();
         immersive();
         dispatch("androidresume");
+        if (billingBridge != null) {
+            try { billingBridge.getClass().getMethod("refreshOwned").invoke(billingBridge); }
+            catch (Throwable ignored) {}
+        }
     }
     @Override protected void onPause() {
         dispatch("androidpause");
@@ -161,6 +176,11 @@ public final class MainActivity extends Activity {
         super.onPause();
     }
     @Override protected void onDestroy() {
+        if (billingBridge != null) {
+            try { billingBridge.getClass().getMethod("destroy").invoke(billingBridge); }
+            catch (Throwable ignored) {}
+            billingBridge = null;
+        }
         game.stopLoading();
         game.destroy();
         game = null;
